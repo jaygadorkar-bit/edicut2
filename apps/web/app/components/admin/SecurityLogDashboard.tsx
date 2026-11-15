@@ -273,7 +273,7 @@ export function SecurityLogDashboard({ kind, snapshot, applicationErrors }: {
   }, [entries, query, category]);
 
   if (snapshot.status !== "available") return (
-    <div className="space-y-5">
+    <div className="security-dashboard space-y-5">
       {isErrorLog && applicationErrors ? <ApplicationErrorLogPanel snapshot={applicationErrors} /> : null}
       <ProviderState kind={kind} status={snapshot.status} />
     </div>
@@ -287,7 +287,7 @@ export function SecurityLogDashboard({ kind, snapshot, applicationErrors }: {
   const uniqueSources = new Set(entries.filter((entry): entry is CloudflareThreatLogEntry => !isErrorEntry(entry)).map((entry) => entry.source)).size;
 
   return (
-    <div className="space-y-5">
+    <div className="security-dashboard space-y-5">
       {isErrorLog && applicationErrors ? <ApplicationErrorLogPanel snapshot={applicationErrors} /> : null}
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={`${isErrorLog ? "Error" : "Threat"} log summary`}>
         <Metric label="Events in sample" value={entries.length} hint={`Up to ${snapshot.limit} recent Cloudflare events.`} icon={isErrorLog ? "error" : "shield"} />

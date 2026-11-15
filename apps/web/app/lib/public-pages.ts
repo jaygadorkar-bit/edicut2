@@ -7,6 +7,7 @@ export const PUBLIC_PAGE_PATHS = [
   "/services",
   ...SERVICE_PAGES.map((service) => `/services/${service.slug}`),
   "/pricing",
+  "/pricing/monthly-packages",
   "/portfolio",
   "/faq",
   "/contact",

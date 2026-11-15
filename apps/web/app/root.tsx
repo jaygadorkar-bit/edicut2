@@ -63,7 +63,11 @@ const COOKIE_CONSENT_BOOTSTRAP = `try {
     const consent = JSON.parse(saved);
     if (consent && typeof consent.analytics === "boolean" && typeof consent.marketing === "boolean") {
       document.documentElement.dataset.edicutConsent = "saved";
+    } else if (sessionStorage.getItem("edicut-cookie-consent-dismissed") === "true") {
+      document.documentElement.dataset.edicutConsent = "dismissed";
     }
+  } else if (sessionStorage.getItem("edicut-cookie-consent-dismissed") === "true") {
+    document.documentElement.dataset.edicutConsent = "dismissed";
   }
 } catch {}`;
 
@@ -326,7 +330,7 @@ export const headers: HeadersFunction = ({ loaderHeaders, parentHeaders, errorHe
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-edicut-consent="pending" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -350,7 +354,7 @@ export default function AppRoot() {
   const navigation = useNavigation();
   const fetchers = useFetchers();
   const showAdminToolbar = shouldShowAdminToolbar(location.pathname, data.isAdminSignedIn, data.adminToolbarEnabled);
-  const includeStructuredData = location.pathname === "/" && shouldIndexPage({
+  const includeStructuredData = data.seoPageOverride?.indexable !== false && shouldIndexPage({
     pathname: location.pathname,
     crawlingEnabled: data.searchCrawlingEnabled,
     maintenanceModeEnabled: data.maintenanceModeEnabled,

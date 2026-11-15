@@ -11,6 +11,33 @@ describe("deployed response security", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.text()).toBe("Unavailable");
   });
+  it("marks HTML not-found responses noindex and prevents caching", () => {
+    const response = withSecurityHeaders(new Response("Not found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+        "CDN-Cache-Control": "public, max-age=300",
+        "Cloudflare-CDN-Cache-Control": "public, max-age=300",
+        Expires: "Wed, 21 Oct 2026 07:28:00 GMT",
+      },
+    }), new Request("https://edicut.com/does-not-exist"));
+
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("CDN-Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("no-store");
+    expect(response.headers.has("Expires")).toBe(false);
+  });
+  it("does not add crawler directives to non-HTML not-found responses", () => {
+    const response = withSecurityHeaders(new Response('{"error":"not found"}', {
+      status: 404,
+      headers: { "Content-Type": "application/json" },
+    }), new Request("https://edicut.com/missing.json"));
+
+    expect(response.headers.has("X-Robots-Tag")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toBeNull();
+  });
   it("preserves conditional asset responses", () => {
     const response = withStaticCacheHeaders(new Response(null, {
       status: 304,
@@ -34,6 +61,19 @@ describe("deployed response security", () => {
   it.each(["/dashboard", "/dashboard.data", "/dashboard/projects", "/checkout/creator", "/api/chat", "/auth/google", "/signout", "/site/node-logmin"]) ("prevents private responses and redirects from being cached: %s", path => {
     const response = withSecurityHeaders(new Response(null, { status: 302, headers: { Location: "/signin", "Cache-Control": "public, max-age=3600" } }), new Request(`https://edicut.com${path}`));
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+  it.each(["/", "/pricing", "/pricing/creator-pro", "/portfolio"])("does not cache live pricing content: %s", path => {
+    const response = withSecurityHeaders(new Response("page", { headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+      "CDN-Cache-Control": "public, max-age=300",
+      "Cloudflare-CDN-Cache-Control": "public, max-age=300",
+      Expires: "Wed, 21 Oct 2026 07:28:00 GMT",
+    } }), new Request(`https://edicut.com${path}`));
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("CDN-Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe("no-store");
+    expect(response.headers.has("Expires")).toBe(false);
   });
   it("allows the Google OAuth form redirect while keeping form targets allowlisted", () => {
     const response = withSecurityHeaders(

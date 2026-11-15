@@ -1,0 +1,321 @@
+/* Admin density contract: mobile gutters, padding and margins never exceed 4px.
+   Dimensions preserve usable controls; page-specific files handle reflow. */
+@media (max-width: 1023px) {
+  .neo-workspace[data-workspace-scope="admin"] {
+    --neo-workspace-gutter: 4px;
+    --workspace-surface: #fff;
+    --workspace-inset: #f1f4f7;
+    --workspace-line: #dce3ea;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .neo-app-shell .neo-workspace[data-workspace-scope="admin"] :where(*) {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :where(div, section, article, form, fieldset, header, footer, nav) {
+    min-width: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__main {
+    width: 100%;
+    min-width: 0;
+    transition: none;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__header,
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__content {
+    padding: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__content {
+    min-height: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__header-inner {
+    width: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__header-actions {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: calc(100% - 48px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__header-actions > :is(a, button) {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 4px !important;
+    font-size: 12px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.neo-workspace__panel, .neo-workspace__profile-card, .neo-workspace__project-card) {
+    padding: 4px !important;
+    border: 1px solid var(--workspace-line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__content :is(h1, h2):not(.site-section-title) {
+    font-size: 19px;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__content h3 {
+    line-height: 1.3;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(button, summary, .neo-button, .neo-workspace__nav-item) {
+    padding: 4px !important;
+  }
+
+  .neo-app-shell .neo-workspace[data-workspace-scope="admin"] :is(button, a).neo-button {
+    padding: 4px !important;
+    margin: 0 !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-metric > .neo-icon-badge,
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-sender > .neo-icon-badge {
+    display: none !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-controls > form { display: none; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-selection { flex: 1 1 0%; order: 0; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-import { flex: 0 0 44px; order: 1; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-import:not([open]) > summary { width: 44px; font-size: 0; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-import:not([open]) > summary > :last-child { display: none; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiries-import[open] { flex-basis: 100%; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-message--desktop { display: none; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message { display: block; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message > summary { display: block; list-style: none; cursor: pointer; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-message-preview {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-message-toggle { display: flex; align-items: center; min-height: 32px; font-size: 12px; font-weight: 700; color: #536779; }
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message[open] .enquiry-message-preview { display: none; }
+
+  .neo-workspace[data-workspace-scope="admin"] .project-card__description { min-height: 0; line-height: 1.4; }
+  .neo-workspace[data-workspace-scope="admin"] .project-card__icon { width: 28px; height: 28px; border-radius: 6px; }
+
+  /* Icon fields become two real columns instead of requiring large input padding. */
+  .neo-workspace[data-workspace-scope="admin"] .relative:has(> span.absolute):has(> input) {
+    display: flex;
+    align-items: center;
+  }
+  .neo-workspace[data-workspace-scope="admin"] .relative:has(> input) > span.absolute {
+    position: static;
+    transform: none;
+    flex: 0 0 20px;
+  }
+  .neo-workspace[data-workspace-scope="admin"] .relative:has(> span.absolute) > input { flex: 1 1 0%; width: 0; }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 4px !important;
+    font-size: 16px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(th, td) {
+    padding: 4px !important;
+    vertical-align: top;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__mobile-drawer {
+    width: min(100%, 360px);
+    padding: 4px !important;
+    border-radius: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__mobile-drawer-nav[aria-label="Workspace navigation"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .neo-workspace__mobile-drawer-nav .neo-workspace__nav-item {
+    min-height: 44px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  .neo-app-shell:has(.neo-workspace[data-workspace-scope="admin"]) .neo-admin-toolbar__inner {
+    padding: 4px !important;
+    margin: 0 !important;
+    gap: 4px;
+  }
+
+  .neo-app-shell:has(.neo-workspace[data-workspace-scope="admin"]) .neo-admin-toolbar__action {
+    padding: 4px !important;
+    margin: 0 !important;
+    min-height: 36px;
+  }
+
+  /* Native dialogs and dropdown portals sit outside the workspace element. */
+  body:has(.neo-workspace[data-workspace-scope="admin"]) :is(dialog:not(.neo-signout-dialog), .site-select__menu),
+  body:has(.neo-workspace[data-workspace-scope="admin"]) :is(dialog:not(.neo-signout-dialog), .site-select__menu) :where(*) {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 4px !important;
+    box-sizing: border-box;
+  }
+  body:has(.neo-workspace[data-workspace-scope="admin"]) dialog:not(.neo-signout-dialog) {
+    inset: 48px 4px auto;
+    width: calc(100% - 8px);
+    max-width: calc(100% - 8px);
+    max-height: calc(100dvh - 52px);
+    overflow-y: auto;
+    border-radius: 10px;
+  }
+  body:has(.neo-workspace[data-workspace-scope="admin"]) :is(dialog:not(.neo-signout-dialog), .site-select__menu),
+  body:has(.neo-workspace[data-workspace-scope="admin"]) dialog:not(.neo-signout-dialog) :is(button, summary, input, select, textarea),
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .site-select__option {
+    padding: 4px !important;
+  }
+  body:has(.neo-workspace[data-workspace-scope="admin"]) dialog:not(.neo-signout-dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, textarea) {
+    font-size: 16px;
+    min-height: 40px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body:has(.neo-workspace[data-workspace-scope="admin"]) dialog:not(.neo-signout-dialog) :is(button, summary) { min-height: 44px; }
+  body:has(.neo-workspace[data-workspace-scope="admin"]) dialog:not(.neo-signout-dialog) :is(h2, h3) { font-size: 18px; line-height: 1.2; }
+
+  /* Recent events remain part of the page flow; don't trap touch scrolling in an unbounded panel. */
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 4px 0 0 !important;
+    padding: 4px !important;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview :is(
+    .notification-overview__header,
+    .notification-overview__tabs,
+    .notification-event__main,
+    .notification-event__link,
+    .notification-event__copy,
+    .notification-events__group > h3
+  ) {
+    min-width: 0;
+    margin: 0 !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview__header {
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview__header > div {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview__tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .neo-app-shell .neo-workspace[data-workspace-scope="admin"] .notification-overview .notification-event__main {
+    display: block;
+    align-items: flex-start;
+    position: relative;
+    padding: 0 !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview .notification-event__link {
+    flex: 1 1 auto;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview .notification-event__icon {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview .notification-event__copy {
+    flex: 1 1 0%;
+    max-width: calc(100% - 48px);
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .notification-overview .notification-event__menu {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    margin: 0 !important;
+  }
+
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .notification-dialog div.notification-event__main {
+    display: block;
+    align-items: flex-start;
+    position: relative;
+    gap: 4px !important;
+    padding: 0 !important;
+  }
+
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .notification-dialog .notification-event__link {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .notification-dialog .notification-event__icon {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+  }
+
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .notification-dialog .notification-event__copy {
+    flex: 1 1 0%;
+    min-width: 0;
+    max-width: calc(100% - 48px);
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  body:has(.neo-workspace[data-workspace-scope="admin"]) .notification-dialog .notification-event__menu {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    margin: 0 !important;
+  }
+}

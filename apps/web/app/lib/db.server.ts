@@ -1,4 +1,4 @@
-import { createCloudflareDb, createNodeDb } from "@edicut/db/client";
+import { createCloudflareDb, createNodeDb, type DatabaseTransport } from "@edicut/db/client";
 
 type StringEnvSource = Record<string, string | undefined>;
 type RuntimeEnv = {
@@ -18,7 +18,11 @@ type RuntimeSources = {
   viteEnv?: StringEnvSource;
 };
 
-const cloudflareDatabaseClients = new WeakMap<object, { url: string; db: ReturnType<typeof createCloudflareDb> }>();
+const cloudflareDatabaseClients = new WeakMap<object, {
+  url: string;
+  transport: DatabaseTransport;
+  db: ReturnType<typeof createCloudflareDb>;
+}>();
 
 function isLocalDatabaseUrl(value: string | undefined): value is string {
   if (!value) return false;
@@ -73,12 +77,16 @@ export function getDbFromContext(context: DbContext) {
     return createNodeDb(env);
   }
 
+  const cloudflareEnv = context.cloudflare?.env ?? context.cf?.env;
+  const transport: DatabaseTransport = cloudflareEnv?.SUPABASE_HYPERDRIVE?.connectionString
+    ? "hyperdrive"
+    : "direct";
   const requestContext = context as object;
   const cached = cloudflareDatabaseClients.get(requestContext);
-  if (cached?.url === databaseUrl) return cached.db;
+  if (cached?.url === databaseUrl && cached.transport === transport) return cached.db;
 
-  const db = createCloudflareDb(env);
-  cloudflareDatabaseClients.set(requestContext, { url: databaseUrl, db });
+  const db = createCloudflareDb(env, { transport });
+  cloudflareDatabaseClients.set(requestContext, { url: databaseUrl, transport, db });
   return db;
 }
 

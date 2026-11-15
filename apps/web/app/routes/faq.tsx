@@ -33,6 +33,11 @@ const allFaqs = [
   },
   {
     category: "Pricing",
+    question: "What is EdiCut’s refund policy?",
+    answer: "If you’re not satisfied with a single-video or monthly package purchase, contact our team within 14 calendar days of payment and we’ll issue a full refund for that purchase.",
+  },
+  {
+    category: "Pricing",
     question: "Can I pay with cryptocurrency, a card, Apple Pay, or Google Pay?",
     answer: "EdiCut checkout uses Cryptomus for cryptocurrency payments. Choose a supported coin and network on the hosted payment page, check the amount and network carefully, and pay before the invoice expires. Credit cards, debit cards, Apple Pay, and Google Pay are not currently offered at EdiCut checkout.",
   },
@@ -140,7 +145,7 @@ export default function FAQPage() {
               <MessageCircle size={21} />
             </span>
             <div>
-              <h2 id="faq-support-title">Still have a specific question?</h2>
+              <h2 id="faq-support-title" className="site-section-title">Still have a specific question?</h2>
               <p>Talk with our team about your editing workflow, turnaround, or a custom quote.</p>
             </div>
           </div>

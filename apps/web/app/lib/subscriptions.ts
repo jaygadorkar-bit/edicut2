@@ -8,7 +8,11 @@ export type PackageBase = {
   bestFor: string;
   features: string[];
   deliverables: string[];
+  /** Current amount charged at checkout. */
   basePrice: number;
+  /** Pre-sale price for offers with a discount. */
+  regularPrice?: number;
+  saleDiscountPercent?: number;
 };
 
 export type SubscriptionPackage = PackageBase & {
@@ -16,7 +20,8 @@ export type SubscriptionPackage = PackageBase & {
   revisionRounds: number;
   editingHoursPerMonth: number;
   editingHoursPerWorkday: number;
-  workingDaysPerMonth: 22;
+  workingDaysPerMonth: 24;
+  estimatedVideosPerMonth: { minimum: number; maximum: number };
 };
 
 export type SingleVideoPackage = PackageBase & {
@@ -30,58 +35,69 @@ export type SingleVideoPackage = PackageBase & {
 };
 
 export const SHORT_FORM_PACKAGE_SLUG = "short-form-video-editing";
-export const INCLUDED_PACKAGE_THUMBNAIL = "One custom thumbnail included with each video edit";
+export const INCLUDED_PACKAGE_THUMBNAIL = "Free thumbnail included with every video edit";
 
 export type EditingPackage = SubscriptionPackage | SingleVideoPackage;
 
-export const REQUIRED_PACKAGE_STAFFING = ["Personal project manager", "Two dedicated video editors"] as const;
-export const STUDIO_PACKAGE_STAFFING = REQUIRED_PACKAGE_STAFFING;
+export const REQUIRED_PACKAGE_STAFFING = ["Personal project manager"] as const;
+export const SINGLE_EDITOR_PACKAGE_STAFFING = [...REQUIRED_PACKAGE_STAFFING, "One dedicated video editor"] as const;
+export const STUDIO_PACKAGE_STAFFING = [...REQUIRED_PACKAGE_STAFFING, "Two dedicated video editors"] as const;
+export const PACKAGE_SALE_DISCOUNT_PERCENT = 20;
 
 export const SUBSCRIPTION_PACKAGES: SubscriptionPackage[] = [
   {
     packageType: "monthly",
     name: "Essential",
     slug: "creator",
-    description: "Four editing hours each workday, with clear monthly capacity for a steady publishing schedule.",
+    description: "Four editing hours each workday across 24 working days, with 96 monthly hours for an estimated 4–6 videos.",
     badge: "Start steady",
     bestFor: "Solo creators who want dependable editing help without reserving a full-time editor.",
     revisionRounds: 2,
-    editingHoursPerMonth: 88,
+    editingHoursPerMonth: 96,
     editingHoursPerWorkday: 4,
-    workingDaysPerMonth: 22,
-    features: ["88 reserved editing hours per month", "4 editing hours per standard workday", "Captions, basic color and audio cleanup", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, within the monthly hours", "Unused hours do not roll over", ...REQUIRED_PACKAGE_STAFFING],
-    deliverables: ["88 editing hours per month", "4 editing hours per workday across 22 working days", "Captions, basic color and audio cleanup", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, included in the reserved hours", ...REQUIRED_PACKAGE_STAFFING],
-    basePrice: 2149,
+    workingDaysPerMonth: 24,
+    estimatedVideosPerMonth: { minimum: 4, maximum: 6 },
+    features: ["96 reserved editing hours per month (estimated 4–6 videos/month)", "4 editing hours per standard workday", "Captions, basic color and audio cleanup", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", "Unused hours do not roll over", ...SINGLE_EDITOR_PACKAGE_STAFFING],
+    deliverables: ["96 editing hours per month (estimated 4–6 videos/month)", "4 editing hours per workday across 24 working days", "Captions, basic color and audio cleanup", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", ...SINGLE_EDITOR_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(2149, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 2149,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
   {
     packageType: "monthly",
     name: "Pro",
     slug: "creator-plus",
-    description: "Five editing hours each workday for creators who want a reliable weekly rhythm and room to repurpose footage.",
+    description: "Eight editing hours each workday across 24 working days, with 192 monthly hours for an estimated 8–12 videos.",
     badge: "Most popular",
     bestFor: "Creators and small teams with a steady pipeline of long-form and short-form edits.",
     revisionRounds: 2,
-    editingHoursPerMonth: 110,
-    editingHoursPerWorkday: 5,
-    workingDaysPerMonth: 22,
-    features: ["110 reserved editing hours per month", "5 editing hours per standard workday", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, within the monthly hours", "Editing and revisions draw from the monthly hours", "Unused hours do not roll over", ...REQUIRED_PACKAGE_STAFFING],
-    deliverables: ["110 editing hours per month", "5 editing hours per workday across 22 working days", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, within the monthly hours", "Editing and revisions draw from the monthly hours", ...REQUIRED_PACKAGE_STAFFING],
-    basePrice: 2649,
+    editingHoursPerMonth: 192,
+    editingHoursPerWorkday: 8,
+    workingDaysPerMonth: 24,
+    estimatedVideosPerMonth: { minimum: 8, maximum: 12 },
+    features: ["192 reserved editing hours per month (estimated 8–12 videos/month)", "8 editing hours per standard workday", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", "Unused hours do not roll over", ...SINGLE_EDITOR_PACKAGE_STAFFING],
+    deliverables: ["192 editing hours per month (estimated 8–12 videos/month)", "8 editing hours per workday across 24 working days", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", ...SINGLE_EDITOR_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(900, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 900,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
   {
     packageType: "monthly",
     name: "Max",
     slug: "creator-pro",
-    description: "Five editing hours each workday shared by two editors for established channels with a larger production pipeline.",
+    description: "Sixteen editing hours each workday across 24 working days, with 384 monthly hours for an estimated 16–24 videos.",
     badge: "More capacity",
     bestFor: "Established creators and production teams with regular editing work throughout the month.",
     revisionRounds: 2,
-    editingHoursPerMonth: 110,
-    editingHoursPerWorkday: 5,
-    workingDaysPerMonth: 22,
-    features: ["110 reserved editing hours per month shared by two editors", "5 editing hours per standard workday", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, within the monthly hours", "Editing and revisions draw from the monthly hours", "Unused hours do not roll over", ...STUDIO_PACKAGE_STAFFING],
-    deliverables: ["110 editing hours per month shared by two editors", "5 editing hours per workday across 22 working days", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds per edit, within the monthly hours", "Editing and revisions draw from the monthly hours", ...STUDIO_PACKAGE_STAFFING],
-    basePrice: 3149,
+    editingHoursPerMonth: 384,
+    editingHoursPerWorkday: 16,
+    workingDaysPerMonth: 24,
+    estimatedVideosPerMonth: { minimum: 16, maximum: 24 },
+    features: ["384 reserved editing hours per month (estimated 16–24 videos/month)", "16 editing hours per standard workday shared by two editors", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", "Unused hours do not roll over", ...STUDIO_PACKAGE_STAFFING],
+    deliverables: ["384 editing hours per month (estimated 16–24 videos/month)", "16 editing hours per workday across 24 working days", "Captions, color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "Editing and feedback use reserved hours", ...STUDIO_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(1800, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 1800,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
 ];
 
@@ -99,9 +115,11 @@ export const SINGLE_VIDEO_PACKAGES: SingleVideoPackage[] = [
     rawFootageLimit: "Up to 15 minutes",
     revisionRounds: 2,
     firstCutHours: 48,
-    features: ["Vertical 9:16 export for TikTok, Instagram Reels, or YouTube Shorts", "Readable burned-in captions", "Clean cuts and basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    deliverables: ["1 vertical short-form video up to 60 seconds", "9:16 export for TikTok, Instagram Reels, or YouTube Shorts", "Burned-in captions", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    basePrice: 25,
+    features: ["Vertical 9:16 export for TikTok, Instagram Reels, or YouTube Shorts", "Readable burned-in captions", "Clean cuts and basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    deliverables: ["1 vertical short-form video up to 60 seconds", "9:16 export for TikTok, Instagram Reels, or YouTube Shorts", "Burned-in captions", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(25, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 25,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
   {
     packageType: "single",
@@ -116,9 +134,11 @@ export const SINGLE_VIDEO_PACKAGES: SingleVideoPackage[] = [
     rawFootageLimit: "Up to 60 minutes",
     revisionRounds: 2,
     firstCutHours: 48,
-    features: ["Captions, pacing, and clean cuts", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    deliverables: ["1 edited video up to 8 minutes", "Captions", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    basePrice: 109,
+    features: ["Captions, pacing, and clean cuts", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    deliverables: ["1 edited video up to 8 minutes", "Captions", "Basic color and audio finishing", INCLUDED_PACKAGE_THUMBNAIL, "At least 2 revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(100, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 100,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
   {
     packageType: "single",
@@ -133,9 +153,11 @@ export const SINGLE_VIDEO_PACKAGES: SingleVideoPackage[] = [
     rawFootageLimit: "Up to 240 minutes",
     revisionRounds: 3,
     firstCutHours: 48,
-    features: ["Narrative structure and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "Three revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    deliverables: ["1 edited video up to 30 minutes", "Narrative structure and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "3 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-    basePrice: 249,
+    features: ["Narrative structure and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "Three revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    deliverables: ["1 edited video up to 30 minutes", "Narrative structure and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", INCLUDED_PACKAGE_THUMBNAIL, "3 revision rounds", ...STUDIO_PACKAGE_STAFFING],
+    basePrice: calculateSalePrice(250, PACKAGE_SALE_DISCOUNT_PERCENT),
+    regularPrice: 250,
+    saleDiscountPercent: PACKAGE_SALE_DISCOUNT_PERCENT,
   },
 ];
 
@@ -145,8 +167,27 @@ export function formatPackagePrice(amount: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(amount);
+}
+
+export function calculateSalePrice(regularPrice: number, discountPercent: number) {
+  const regularPriceCents = Math.round(regularPrice * 100);
+  const discountCents = Math.round(regularPriceCents * discountPercent / 100);
+  return Math.max(0, regularPriceCents - discountCents) / 100;
+}
+
+export function formatVideoRange(estimate: { minimum: number; maximum: number }) {
+  return `${estimate.minimum}–${estimate.maximum}`;
+}
+
+export function getIncludedEditorCount(editingPackage: EditingPackage) {
+  return editingPackage.features.includes("Two dedicated video editors") ? 2 : 1;
+}
+
+export function getIncludedPackageStaffing(editingPackage: EditingPackage) {
+  return editingPackage.features.filter((feature) => /personal project manager|dedicated video editor/i.test(feature));
 }
 
 export function parsePackagePrice(value: string) {
@@ -173,8 +214,8 @@ const LEGACY_STUDIO_SINGLE_PACKAGE: SingleVideoPackage = {
   rawFootageLimit: "Up to 120 minutes",
   revisionRounds: 2,
   firstCutHours: 48,
-  features: ["Captions and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", "Two revision rounds", ...REQUIRED_PACKAGE_STAFFING],
-  deliverables: ["1 edited video up to 15 minutes", "Captions", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", "2 revision rounds", ...REQUIRED_PACKAGE_STAFFING],
+  features: ["Captions and advanced pacing", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", "Two revision rounds", ...STUDIO_PACKAGE_STAFFING],
+  deliverables: ["1 edited video up to 15 minutes", "Captions", "Color and audio finishing", "Licensed stock and B-roll from our included asset library", "Light template-based branded motion", "2 revision rounds", ...STUDIO_PACKAGE_STAFFING],
   basePrice: 179,
 };
 

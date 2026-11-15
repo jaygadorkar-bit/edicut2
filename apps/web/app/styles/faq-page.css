@@ -243,10 +243,10 @@
 .faq-page__support-copy h2 {
   margin: 0;
   color: var(--faq-page-ink);
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 750;
-  letter-spacing: -0.04em;
-  line-height: 1.14;
+  font-size: var(--type-size-section-title);
+  font-weight: var(--type-weight-section-title);
+  letter-spacing: var(--type-tracking-section-title);
+  line-height: var(--type-leading-section-title);
   text-wrap: balance;
 }
 

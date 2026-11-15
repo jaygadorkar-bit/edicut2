@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 640px; height: 360px; overflow: hidden; }
+body { position: relative; display: grid; place-items: center; background: linear-gradient(135deg, #f8f4e9 0%, #f5f2e8 58%, #eef2e9 100%); }
+.wash { position: absolute; width: 590px; height: 290px; left: 25px; top: 35px; border-radius: 50%; background: radial-gradient(ellipse, rgba(187, 221, 224, .48) 0%, rgba(187, 221, 224, .18) 50%, rgba(187, 221, 224, 0) 75%); }
+.card { position: relative; width: 520px; height: 258px; border-radius: 28px; background: linear-gradient(145deg, rgba(232, 244, 242, .98), rgba(221, 237, 238, .95)); border: 1px solid rgba(44, 73, 92, .09); box-shadow: 0 13px 35px rgba(33, 54, 67, .09), inset 0 1px rgba(255,255,255,.8); }
+/* Logo is overlaid by FFmpeg so its entrance can animate independently. */
+.accent { position: absolute; left: 50%; bottom: 25px; transform: translateX(-50%); width: 72px; height: 4px; border-radius: 8px; background: #78bdc6; }
+.accent::after { content: ""; position: absolute; right: -13px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #efb94c; }
+</style></head><body><div class="wash"></div><div class="card"><div class="accent"></div></div></body></html>

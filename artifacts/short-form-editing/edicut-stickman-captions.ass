@@ -1,0 +1,20 @@
+[Script Info]
+Title: EdiCut Stickman Promo Captions
+ScriptType: v4.00+
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+PlayResX: 640
+PlayResY: 360
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: EdiCut,Georgia,20,&H00FFFFFF,&H00D8E8F0,&H9A061522,&H5006111B,-1,0,0,0,100,100,0,0,1,2.2,0.8,2,34,34,55,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.20,0:00:02.50,EdiCut,,0,0,0,,{\fad(150,120)\move(320,313,320,300,0,230)\t(0,180,\fscx103\fscy103)\t(180,320,\fscx100\fscy100)}At {\c&H5CB9F3&}EdiCut{\c&HFFFFFF&}, leave editing to us.
+Dialogue: 0,0:00:02.77,0:00:04.75,EdiCut,,0,0,0,,{\fad(150,120)\move(320,313,320,300,0,230)\t(0,180,\fscx103\fscy103)\t(180,320,\fscx100\fscy100)}{\c&H5CB9F3&}Record more.{\c&HFFFFFF&} Grow your audience.
+Dialogue: 0,0:00:05.00,0:00:07.65,EdiCut,,0,0,0,,{\fad(150,120)\move(320,313,320,300,0,230)\t(0,180,\fscx103\fscy103)\t(180,320,\fscx100\fscy100)}Our expert editors turn footage\Ninto a {\c&H00D8E8F0&}masterpiece{\c&HFFFFFF&}.
+Dialogue: 0,0:00:07.75,0:00:10.85,EdiCut,,0,0,0,,{\fad(150,120)\move(320,313,320,300,0,230)\t(0,180,\fscx103\fscy103)\t(180,320,\fscx100\fscy100)}So you can publish more\nwith {\c&H00D8E8F0&}less effort{\c&HFFFFFF&}.
+Dialogue: 0,0:00:10.95,0:00:14.72,EdiCut,,0,0,0,,{\fad(150,120)\move(320,313,320,300,0,230)\t(0,180,\fscx103\fscy103)\t(180,320,\fscx100\fscy100)}{\c&H5CB9F3&}EdiCut:{\c&HFFFFFF&} your one-stop solution\Nfor all your content creation needs.

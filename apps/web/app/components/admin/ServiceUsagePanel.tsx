@@ -51,7 +51,7 @@ export function ServiceUsagePanel({ providers }: { providers: ProviderUsage }) {
       <div className="mb-4">
         <div>
           <p className="neo-workspace__eyebrow">Infrastructure</p>
-          <h2 id="service-usage-heading" className="mt-1 text-lg font-black text-[#17202a]">Service usage</h2>
+          <h2 id="service-usage-heading" className="site-section-title mt-1 text-[#17202a]">Service usage</h2>
         </div>
       </div>
 

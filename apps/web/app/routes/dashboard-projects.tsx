@@ -147,7 +147,7 @@ export default function ProjectsRoute() {
               </span>
               <span className="rounded-full border border-[#7157ed]/20 bg-[#7157ed]/10 px-3 py-1.5 text-sm font-bold text-[#5141a9]">Profile required</span>
             </div>
-            <h2 id="new-project-title" className="max-w-lg text-2xl font-bold leading-tight tracking-tight text-[var(--workspace-ink)] sm:text-3xl">Complete your creator profile</h2>
+            <h2 id="new-project-title" className="site-section-title max-w-lg text-[var(--workspace-ink)]">Complete your creator profile</h2>
             <p className="mt-3 max-w-xl text-base leading-7 text-slate-600">Your creator details are required before you can continue. Tell us who you are and where you publish your content.</p>
           </div>
           <div className="p-6 sm:p-8">
@@ -175,7 +175,7 @@ export default function ProjectsRoute() {
             <div className="flex min-w-0 items-start gap-4">
               <span className="neo-icon-badge inline-flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#5141a9]"><UserRound aria-hidden="true" size={22} strokeWidth={1.8} /></span>
               <div className="min-w-0 pt-0.5">
-                <h2 id="new-project-title" className="text-xl font-bold leading-tight sm:text-2xl">Choose a package to get started</h2>
+                <h2 id="new-project-title" className="site-section-title">Choose a package to get started</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose a package before starting your first project. Once payment is confirmed, set up your creator profile and submit a brief.</p>
               </div>
             </div>
@@ -188,7 +188,7 @@ export default function ProjectsRoute() {
       ) : profile ? (
         <section id="new-project" hidden={!briefOpen} className="neo-workspace__panel mx-auto max-w-3xl scroll-mt-28 rounded-3xl p-5 sm:p-8" aria-labelledby="new-project-title">
           <Link to="#your-projects" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-[#5141a9] outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={17} aria-hidden="true" />Back to projects<span className="sr-only">; keep this draft</span></Link>
-          <h2 id="new-project-title" tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none sm:text-3xl">Let’s make your next video.</h2>
+          <h2 id="new-project-title" tabIndex={-1} className="site-section-title outline-none">Let’s make your next video.</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Three short steps to give your editor everything they need. Your creator details for <strong>{profile.channelName}</strong> are already saved.</p>
           {!available.length ? <p className="mt-6 rounded-xl bg-white/50 p-5 text-sm leading-6">No editing balance is available. <Link to="/pricing" className="font-bold underline">Choose another package</Link> or <Link to="/dashboard/subscriptions" className="font-bold underline">check your subscription status</Link>.</p> : <ProjectBriefForm key={token} purchases={available} token={token} result={result} minimumDeliveryDate={minimumDeliveryDate} />}
         </section>

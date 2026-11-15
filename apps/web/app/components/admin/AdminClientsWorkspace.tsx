@@ -370,7 +370,7 @@ export function AdminClientsWorkspace({ data }: { data: Data }) {
       <div className="clients-workspace" aria-busy={busy}>
         <header className="clients-page-heading">
           <div>
-            <h2>
+            <h2 className="site-section-title">
               Clients <span>{summary.total}</span>
             </h2>
           </div>

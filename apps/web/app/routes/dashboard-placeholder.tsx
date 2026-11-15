@@ -224,7 +224,7 @@ export async function action({ params, request, context }: ActionFunctionArgs) {
 
   if (intent === "logout") {
     const session = await getSession(request.headers.get("Cookie"), context);
-    return redirect("/signin?redirectTo=/dashboard", {
+    return redirect("/", {
       headers: { "Set-Cookie": await destroySession(session, context) },
     });
   }
@@ -459,7 +459,7 @@ export default function DashboardWorkspaceSection() {
               </span>
               <div>
                 <p className="neo-workspace__eyebrow">{staffFiles && section === "uploads" ? "Client project files" : "Customer workspace"}</p>
-                <h2 id="workspace-section-title" className="neo-workspace__module-title mt-1">{config.label}</h2>
+                <h2 id="workspace-section-title" className="neo-workspace__module-title site-section-title mt-1">{config.label}</h2>
                 <p className="neo-workspace__module-copy mt-2 max-w-2xl">{staffFiles && section === "uploads" ? "Manage source and review links for projects assigned to your clients." : config.description}</p>
               </div>
             </div>
@@ -503,7 +503,7 @@ export default function DashboardWorkspaceSection() {
 
             <section id="new-project" className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="new-project-title">
               <p className="neo-workspace__eyebrow">Project intake</p>
-              <h2 id="new-project-title" className="neo-workspace__module-title mt-1">Start an editing request</h2>
+              <h2 id="new-project-title" className="neo-workspace__module-title site-section-title mt-1">Start an editing request</h2>
               <p className="neo-workspace__module-copy mt-2">No payment is taken here. The team will confirm scope and send billing details before editing begins.</p>
               <Form method="post" className="mt-5 grid gap-4 sm:grid-cols-2">
                 <input type="hidden" name="intent" value="create-project" />
@@ -519,7 +519,7 @@ export default function DashboardWorkspaceSection() {
                   <p className="font-black text-[#17202a]">Included scope</p>
                   {selectedPackage.packageType === "monthly" ? <>
                     <p>{selectedPackage.editingHoursPerMonth} editing hours per month</p>
-                    <p>{selectedPackage.editingHoursPerWorkday} {selectedPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"} per workday · 22 working days per month</p>
+                    <p>{selectedPackage.editingHoursPerWorkday} {selectedPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"} per workday · {selectedPackage.workingDaysPerMonth} working days per month</p>
                     <p>Editing and revisions use the reserved monthly hours</p>
                   </> : null}
                   <p className="mt-1 font-black text-[#17202a]" role="status" aria-live="polite" aria-atomic="true">Monthly package price: {formatMoney(estimatedMonthlyTotal * 100, "USD")}</p>
@@ -597,7 +597,7 @@ export default function DashboardWorkspaceSection() {
           <>
             <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="add-file-title">
               <p className="neo-workspace__eyebrow">Attach source material</p>
-              <h2 id="add-file-title" className="neo-workspace__module-title mt-1">Add a file sharing link</h2>
+              <h2 id="add-file-title" className="neo-workspace__module-title site-section-title mt-1">Add a file sharing link</h2>
               <p className="neo-workspace__module-copy mt-2">{staffFiles ? "Attach source links to projects for clients assigned to you. EdiCut saves the HTTPS link and label; make sure your editor has access in that storage service." : "Keep large footage in your own Drive, Dropbox, OneDrive, or Frame.io account. EdiCut saves the HTTPS link and label; grant your editor access in that storage service."}</p>
               {projectOptions.length > 0 ? (
                 <Form method="post" className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -665,7 +665,7 @@ export default function DashboardWorkspaceSection() {
 
         {section === "billing" ? (
           <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="billing-title">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="neo-workspace__eyebrow">Project estimates</p><h2 id="billing-title" className="neo-workspace__module-title mt-1">Billing history</h2></div><Link to="/dashboard/projects#new-project" className="neo-workspace__secondary-action inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-black">Request a project</Link></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="neo-workspace__eyebrow">Project estimates</p><h2 id="billing-title" className="neo-workspace__module-title site-section-title mt-1">Billing history</h2></div><Link to="/dashboard/projects#new-project" className="neo-workspace__secondary-action inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-black">Request a project</Link></div>
             <p className="neo-workspace__module-copy mt-2">Estimates are not invoices. Your final quote and any external invoice or payment link appear after the EdiCut team confirms scope. This site does not collect card details.</p>
             {projects.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-[#edf0f2] text-xs uppercase tracking-wide text-[#7b8790]"><th className="px-3 py-3">Project</th><th className="px-3 py-3">Package</th><th className="px-3 py-3">Estimate</th><th className="px-3 py-3">Final quote</th><th className="px-3 py-3">Billing</th></tr></thead><tbody>{projects.map((project) => <tr key={project.id} className="border-b border-[#f1f3f5]"><td className="px-3 py-3 font-bold">{project.title}<span className="block text-xs font-medium text-[#84909a]">{new Date(project.createdAt).toLocaleDateString()}</span></td><td className="px-3 py-3">{packageNames.get(project.packageSlug) ?? project.packageSlug}</td><td className="px-3 py-3 font-bold">{formatMoney(project.estimatedAmountCents, project.currency)}</td><td className="px-3 py-3 font-bold">{project.finalAmountCents == null ? "Awaiting quote" : formatMoney(project.finalAmountCents, project.currency)}</td><td className="px-3 py-3"><div className="grid justify-items-start gap-2"><StatusPill status={project.billingStatus} />{project.invoiceUrl ? <a href={project.invoiceUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-black text-[#6d55e8] underline">Open invoice or payment link</a> : null}</div></td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-xl bg-[#f5f6fa] p-4 text-sm text-[#536779]">Project estimates will appear here after you send a project request.</p>}
           </section>
@@ -673,7 +673,7 @@ export default function DashboardWorkspaceSection() {
 
         {section === "settings" ? (
           <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="settings-title">
-            <p className="neo-workspace__eyebrow">Account security</p><h2 id="settings-title" className="neo-workspace__module-title mt-1">Sign-in and security</h2>
+            <p className="neo-workspace__eyebrow">Account security</p><h2 id="settings-title" className="neo-workspace__module-title site-section-title mt-1">Sign-in and security</h2>
             <p className="neo-workspace__module-copy mt-2">Manage your password and keep your sign-in secure.</p>
             <div className="mt-5 flex flex-wrap gap-3"><Link to="/dashboard/profile" className="neo-workspace__profile-submit inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-black">Manage profile</Link><Link to="/forgot-password" className="neo-workspace__secondary-action inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-black">Reset password</Link></div>
           </section>
@@ -685,7 +685,7 @@ export default function DashboardWorkspaceSection() {
               ? <AffiliatePortal affiliate={affiliateData} />
               : <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="affiliate-access-title">
                 <p className="neo-workspace__eyebrow">Affiliate access</p>
-                <h2 id="affiliate-access-title" className="neo-workspace__module-title mt-1">Request an affiliate profile</h2>
+                <h2 id="affiliate-access-title" className="neo-workspace__module-title site-section-title mt-1">Request an affiliate profile</h2>
                 <p className="neo-workspace__module-copy mt-2">Send your channel or website to the EdiCut team. They will review your audience and confirm program terms before enabling a referral profile.</p>
                 <Form method="post" className="mt-5 grid gap-4">
                   <input type="hidden" name="intent" value="request-affiliate-access" />
@@ -739,7 +739,7 @@ function AffiliatePortal({ affiliate }: { affiliate: AffiliatePortalData }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="neo-workspace__eyebrow">Partner overview</p>
-            <h2 id="affiliate-overview-title" className="neo-workspace__module-title mt-1">Your referral performance</h2>
+            <h2 id="affiliate-overview-title" className="neo-workspace__module-title site-section-title mt-1">Your referral performance</h2>
             <p className="neo-workspace__module-copy mt-2 max-w-2xl">Share your link to refer new customers. Commissions are recorded after EdiCut marks an attributed order as paid; payout arrangements are confirmed separately.</p>
           </div>
           <span className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-black ${affiliate.active ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-700"}`}>
@@ -775,7 +775,7 @@ function AffiliatePortal({ affiliate }: { affiliate: AffiliatePortalData }) {
 
       <section className="neo-workspace__panel min-w-0 rounded-[24px] p-5 sm:p-7" aria-labelledby="affiliate-orders-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="neo-workspace__eyebrow">Attributed activity</p><h2 id="affiliate-orders-title" className="neo-workspace__module-title mt-1">Recent orders</h2></div>
+          <div><p className="neo-workspace__eyebrow">Attributed activity</p><h2 id="affiliate-orders-title" className="neo-workspace__module-title site-section-title mt-1">Recent orders</h2></div>
           <p className="max-w-xl text-xs leading-5 text-[#687583]">Order totals and commission appear after an order is paid. Unpaid estimates are not earned commission.</p>
         </div>
         {rows.length ? (

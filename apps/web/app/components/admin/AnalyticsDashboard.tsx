@@ -434,7 +434,7 @@ export function AnalyticsDashboard({ snapshot, interactions, engagedSessions, re
   report: SiteAnalyticsReportRange;
 } & Pick<AnalyticsReportPeriodControlProps, "pendingPeriod" | "onPeriodChange">) {
   if (snapshot.status !== "available") {
-    return <div className="space-y-5"><section className="grid gap-3 sm:grid-cols-2"><EngagedSessionsMetric snapshot={engagedSessions} report={report} /><ProviderState status={snapshot.status} /></section><EngagedSessionsChart snapshot={engagedSessions} report={report} /><AcquisitionTable snapshot={interactions.acquisition} report={report} /><InteractionTable snapshot={interactions} report={report} pendingPeriod={pendingPeriod} onPeriodChange={onPeriodChange} /></div>;
+    return <div className="analytics-dashboard space-y-5"><section className="grid gap-3 sm:grid-cols-2"><EngagedSessionsMetric snapshot={engagedSessions} report={report} /><ProviderState status={snapshot.status} /></section><EngagedSessionsChart snapshot={engagedSessions} report={report} /><AcquisitionTable snapshot={interactions.acquisition} report={report} /><InteractionTable snapshot={interactions} report={report} pendingPeriod={pendingPeriod} onPeriodChange={onPeriodChange} /></div>;
   }
 
   const lastDay = snapshot.daily[snapshot.daily.length - 1];
@@ -454,7 +454,7 @@ export function AnalyticsDashboard({ snapshot, interactions, engagedSessions, re
   const threats30Days = snapshot.daily.reduce((sum, point) => sum + point.threats, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="analytics-dashboard space-y-5">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Traffic summary">
         <EngagedSessionsMetric snapshot={engagedSessions} report={report} />
         <AnalyticsMetric label="Cloudflare visitor IPs · today" value={metricValue(lastDay?.visitors)} hint="Estimated unique IPs; this may include automated traffic and isn’t a people count." icon="group" />

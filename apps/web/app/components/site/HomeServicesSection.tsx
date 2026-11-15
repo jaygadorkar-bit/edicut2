@@ -55,7 +55,7 @@ export function HomeServicesSection() {
             <Clapperboard size={16} aria-hidden="true" />
             Short-form video editing
           </p>
-          <h2 id="home-services-title" className="yt-title neo-ink">
+          <h2 id="home-services-title" className="site-section-title neo-ink">
             Instagram Reels, TikTok &amp; YouTube Shorts editing
           </h2>
           <p className="home-services__description">

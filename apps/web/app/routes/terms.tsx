@@ -28,7 +28,7 @@ const sections = [
   {
     icon: "credit_card",
     title: "4. Estimates, Billing, Cancellation & Refunds",
-    copy: <>Published monthly package prices cover the listed scope. Submitting a project request does not start a subscription or collect payment. EdiCut confirms scope, price, billing cadence, and service terms with you before work begins. If you are not satisfied with our work, <Link to="/contact" className="underline">contact our team</Link> and we will refund your payment. Contact support to change or cancel an active plan under its confirmed agreement.</>,
+    copy: <>Published monthly package prices cover the listed scope. Submitting a project request does not start a subscription or collect payment. EdiCut confirms scope, price, billing cadence, and service terms with you before work begins. If you are not satisfied with a single-video or monthly package purchase, <Link to="/contact" className="underline">contact our team</Link> within 14 calendar days of payment and we will issue a full refund for that purchase. Contact support to change or cancel an active plan under its confirmed agreement.</>,
   },
   {
     icon: "verified_user",
@@ -65,7 +65,7 @@ export default function TermsPage() {
           <p className="yt-subtitle mx-auto mt-6 max-w-2xl leading-8 neo-muted">
             The service agreement, turnaround expectations, and revision terms for working with EdiCut.
           </p>
-          <p className="mt-4 yt-small font-black neo-muted">Effective Date: October 1, 2026</p>
+          <p className="mt-4 yt-small font-black neo-muted">Effective Date: November 12, 2026</p>
         </div>
       </section>
 
@@ -79,7 +79,7 @@ export default function TermsPage() {
                   <span className="neo-icon-badge flex h-9 w-9 items-center justify-center rounded-xl">
                     <span className="material-symbols-outlined text-[20px]">{section.icon}</span>
                   </span>
-                  <h2 className="text-xl font-black neo-ink">{section.title}</h2>
+                  <h2 className="site-section-title neo-ink">{section.title}</h2>
                 </div>
                 <p className="mt-3.5 text-sm font-medium leading-relaxed neo-muted pl-12">
                   {section.copy}

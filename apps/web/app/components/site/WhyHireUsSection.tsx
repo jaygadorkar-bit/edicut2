@@ -4,7 +4,7 @@ export function WhyHireUsSection() {
   return (
     <section id="why-hire-us" aria-label="Why hire the EdiCut studio" className="why-hire border-b neo-line px-5 py-14 sm:px-6 sm:py-20">
       <div className="why-hire__inner">
-        <WhyHireUsFilm showPlanButton={false} />
+        <WhyHireUsFilm showPlanButton={false} showCopy={false} />
       </div>
     </section>
   );

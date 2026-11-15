@@ -65,7 +65,7 @@ export default function AdminProjectsQueue() {
         </Link>
       }
     >
-      <section id="your-projects" className="project-review">
+      <section id="your-projects" className="admin-mobile-route admin-mobile-route--projects project-review">
         <header className="review-project-heading">
           <div>
             <h1>Keep every project moving.</h1>

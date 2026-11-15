@@ -173,10 +173,12 @@
   text-align: center;
 }
 
-.portfolio-gallery-intro h2 {
+.portfolio-gallery-intro h2.site-section-title {
   color: var(--neo-ink);
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
-  letter-spacing: -0.035em;
+  font-size: var(--type-size-section-title);
+  font-weight: var(--type-weight-section-title);
+  line-height: var(--type-leading-section-title);
+  letter-spacing: var(--type-tracking-section-title);
 }
 
 .portfolio-gallery-intro p {
@@ -322,12 +324,13 @@
   margin-inline: auto;
 }
 
-.portfolio-packs h2 {
+.portfolio-packs h2.site-section-title {
   margin-top: 1.25rem;
   color: var(--neo-ink);
-  font-size: clamp(2rem, 3.75vw, 3.5rem);
-  line-height: 1.08;
-  letter-spacing: -0.045em;
+  font-size: var(--type-size-section-title);
+  font-weight: var(--type-weight-section-title);
+  line-height: var(--type-leading-section-title);
+  letter-spacing: var(--type-tracking-section-title);
 }
 
 .portfolio-packs-benefits {
@@ -418,6 +421,10 @@
   letter-spacing: normal;
 }
 
+.portfolio-packs-price .package-price-display__badge {
+  color: #fff;
+}
+
 .portfolio-packs-action .portfolio-button {
   width: 100%;
   max-width: 20rem;
@@ -454,11 +461,12 @@
     padding: 0.45rem 0.7rem;
     font-size: 0.75rem;
   }
-  .portfolio-packs h2 {
+  .portfolio-packs h2.site-section-title {
     margin: 1.125rem auto 0;
-    font-size: clamp(2rem, 8.5vw, 2.625rem);
-    line-height: 1.08;
-    letter-spacing: -0.045em;
+    font-size: var(--type-size-section-title);
+    font-weight: var(--type-weight-section-title);
+    line-height: var(--type-leading-section-title);
+    letter-spacing: var(--type-tracking-section-title);
     text-wrap: balance;
   }
   .portfolio-packs-copy .portfolio-description {

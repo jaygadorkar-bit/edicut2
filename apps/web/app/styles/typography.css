@@ -45,11 +45,13 @@
   --type-weight-regular: 400;
   --type-weight-medium: 500;
   --type-weight-strong: 700;
+  --type-weight-section-title: 700;
   --font-weight-regular: var(--type-weight-regular);
 
   --type-size-display: 1.875rem;
   --type-size-menu: 2.25rem;
   --type-size-title: 1.875rem;
+  --type-size-section-title: clamp(1.65rem, 2.8vw, 2.5rem);
   --type-size-card-title: 1.5rem;
   --type-size-body: 1.125rem;
   --type-size-small: 0.875rem;
@@ -67,10 +69,12 @@
 
   --type-leading-display: 1;
   --type-leading-heading: 1.1;
+  --type-leading-section-title: 1.18;
   --type-leading-body: 1.25;
   --type-leading-small: 1.5;
   --type-leading-reading: 1.6;
   --type-tracking-heading: -0.01em;
+  --type-tracking-section-title: -0.035em;
   --type-tracking-body: -0.01em;
   --type-tracking-control: -0.01em;
   --type-tracking-label: 0.05em;
@@ -165,6 +169,15 @@
   font-weight: var(--type-weight-strong);
   line-height: var(--type-leading-heading);
   letter-spacing: var(--type-tracking-heading);
+}
+
+.site-section-title {
+  font-family: var(--font-family-heading);
+  font-size: var(--type-size-section-title);
+  font-weight: var(--type-weight-section-title);
+  line-height: var(--type-leading-section-title);
+  letter-spacing: var(--type-tracking-section-title);
+  text-wrap: balance;
 }
 
 .type-card-title, h3.yt-title, .neo-differentiator-title, .neo-portfolio-card-title--hero {

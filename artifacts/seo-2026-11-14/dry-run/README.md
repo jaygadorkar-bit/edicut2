@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "edicut-web" generated at 2026-11-14T00:35:16.474Z.

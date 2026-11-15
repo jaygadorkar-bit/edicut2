@@ -1,0 +1,820 @@
+{
+  "model": "openai-whisper base.en 20250625",
+  "device": "cpu",
+  "source": "voiceover-knox-45s.wav",
+  "sample_rate_hz": 24000,
+  "duration_seconds": 40.576,
+  "caption_offset_seconds": 0.4,
+  "transcription": "At EdiCut, leave the editing to us. You keep creating while our team takes care of every cut. Record more of what you love, share it consistently, and give your audience more reasons to come back. Send us your footage and watch our expert editors shape it into a polished masterpiece. We bring the moments together, refine the pacing, and make every video ready to represent your best work, without adding another task to your day. Publish more with less effort, and keep your creative momentum moving. EdiCut is your one-stop solution for content creation, from raw footage to finished video. You create. We make it ready to share.",
+  "overlap_refinement": {
+    "start_seconds": 21.0,
+    "matched_word_timestamps": 51,
+    "purpose": "Refine timings across the 30-second Whisper chunk edge."
+  },
+  "section_boundaries_raw_audio_seconds": {
+    "editing_phrase_send_us_your_footage": 12.68,
+    "publishing_phrase_publish_more": 26.94
+  },
+  "words": [
+    {
+      "word": "At",
+      "start": 0.0,
+      "end": 0.46,
+      "probability": 0.5125995874404907
+    },
+    {
+      "word": "EdiCut",
+      "start": 0.46,
+      "end": 0.88,
+      "probability": 0.25131985793511075
+    },
+    {
+      "word": "leave",
+      "start": 1.26,
+      "end": 1.68,
+      "probability": 0.9902207851409912
+    },
+    {
+      "word": "the",
+      "start": 1.68,
+      "end": 1.82,
+      "probability": 0.9984560012817383
+    },
+    {
+      "word": "editing",
+      "start": 1.82,
+      "end": 2.06,
+      "probability": 0.995186984539032
+    },
+    {
+      "word": "to",
+      "start": 2.06,
+      "end": 2.38,
+      "probability": 0.9966333508491516
+    },
+    {
+      "word": "us",
+      "start": 2.38,
+      "end": 2.58,
+      "probability": 0.9920176267623901
+    },
+    {
+      "word": "You",
+      "start": 3.2,
+      "end": 3.44,
+      "probability": 0.9895260334014893
+    },
+    {
+      "word": "keep",
+      "start": 3.44,
+      "end": 3.62,
+      "probability": 0.995126485824585
+    },
+    {
+      "word": "creating",
+      "start": 3.62,
+      "end": 4.02,
+      "probability": 0.9986400008201599
+    },
+    {
+      "word": "while",
+      "start": 4.02,
+      "end": 4.46,
+      "probability": 0.6606186628341675
+    },
+    {
+      "word": "our",
+      "start": 4.46,
+      "end": 4.64,
+      "probability": 0.9908630847930908
+    },
+    {
+      "word": "team",
+      "start": 4.64,
+      "end": 4.9,
+      "probability": 0.9973805546760559
+    },
+    {
+      "word": "takes",
+      "start": 4.9,
+      "end": 5.14,
+      "probability": 0.9951246380805969
+    },
+    {
+      "word": "care",
+      "start": 5.14,
+      "end": 5.38,
+      "probability": 0.9963525533676147
+    },
+    {
+      "word": "of",
+      "start": 5.38,
+      "end": 5.5,
+      "probability": 0.996019184589386
+    },
+    {
+      "word": "every",
+      "start": 5.5,
+      "end": 5.72,
+      "probability": 0.997610330581665
+    },
+    {
+      "word": "cut",
+      "start": 5.72,
+      "end": 5.96,
+      "probability": 0.9842703938484192
+    },
+    {
+      "word": "Record",
+      "start": 6.66,
+      "end": 6.84,
+      "probability": 0.9726072549819946
+    },
+    {
+      "word": "more",
+      "start": 6.84,
+      "end": 7.24,
+      "probability": 0.9975636005401611
+    },
+    {
+      "word": "of",
+      "start": 7.24,
+      "end": 7.44,
+      "probability": 0.9794321060180664
+    },
+    {
+      "word": "what",
+      "start": 7.44,
+      "end": 7.56,
+      "probability": 0.9984797835350037
+    },
+    {
+      "word": "you",
+      "start": 7.56,
+      "end": 7.68,
+      "probability": 0.9989663362503052
+    },
+    {
+      "word": "love",
+      "start": 7.68,
+      "end": 7.92,
+      "probability": 0.9968504309654236
+    },
+    {
+      "word": "share",
+      "start": 8.18,
+      "end": 8.44,
+      "probability": 0.9979933500289917
+    },
+    {
+      "word": "it",
+      "start": 8.44,
+      "end": 8.58,
+      "probability": 0.9969473481178284
+    },
+    {
+      "word": "consistently",
+      "start": 8.58,
+      "end": 8.96,
+      "probability": 0.9948598146438599
+    },
+    {
+      "word": "and",
+      "start": 9.52,
+      "end": 9.54,
+      "probability": 0.9975829124450684
+    },
+    {
+      "word": "give",
+      "start": 9.54,
+      "end": 9.74,
+      "probability": 0.997409999370575
+    },
+    {
+      "word": "your",
+      "start": 9.74,
+      "end": 9.9,
+      "probability": 0.9930424690246582
+    },
+    {
+      "word": "audience",
+      "start": 9.9,
+      "end": 10.24,
+      "probability": 0.998958945274353
+    },
+    {
+      "word": "more",
+      "start": 10.24,
+      "end": 10.66,
+      "probability": 0.9986634254455566
+    },
+    {
+      "word": "reasons",
+      "start": 10.66,
+      "end": 11.04,
+      "probability": 0.9934908151626587
+    },
+    {
+      "word": "to",
+      "start": 11.04,
+      "end": 11.38,
+      "probability": 0.9977117776870728
+    },
+    {
+      "word": "come",
+      "start": 11.38,
+      "end": 11.5,
+      "probability": 0.9959177374839783
+    },
+    {
+      "word": "back",
+      "start": 11.5,
+      "end": 11.78,
+      "probability": 0.9992788434028625
+    },
+    {
+      "word": "Send",
+      "start": 12.68,
+      "end": 12.94,
+      "probability": 0.9869093298912048
+    },
+    {
+      "word": "us",
+      "start": 12.94,
+      "end": 13.1,
+      "probability": 0.9988368153572083
+    },
+    {
+      "word": "your",
+      "start": 13.1,
+      "end": 13.22,
+      "probability": 0.9981054067611694
+    },
+    {
+      "word": "footage",
+      "start": 13.22,
+      "end": 13.42,
+      "probability": 0.9984608888626099
+    },
+    {
+      "word": "and",
+      "start": 13.42,
+      "end": 13.86,
+      "probability": 0.6548165678977966
+    },
+    {
+      "word": "watch",
+      "start": 13.86,
+      "end": 14.04,
+      "probability": 0.9962643980979919
+    },
+    {
+      "word": "our",
+      "start": 14.04,
+      "end": 14.26,
+      "probability": 0.9960494637489319
+    },
+    {
+      "word": "expert",
+      "start": 14.26,
+      "end": 14.56,
+      "probability": 0.9609909057617188
+    },
+    {
+      "word": "editors",
+      "start": 14.56,
+      "end": 14.96,
+      "probability": 0.9791340827941895
+    },
+    {
+      "word": "shape",
+      "start": 14.96,
+      "end": 15.36,
+      "probability": 0.9701027870178223
+    },
+    {
+      "word": "it",
+      "start": 15.36,
+      "end": 15.56,
+      "probability": 0.9951950907707214
+    },
+    {
+      "word": "into",
+      "start": 15.56,
+      "end": 15.78,
+      "probability": 0.991529107093811
+    },
+    {
+      "word": "a",
+      "start": 15.78,
+      "end": 15.9,
+      "probability": 0.9910807013511658
+    },
+    {
+      "word": "polished",
+      "start": 15.9,
+      "end": 16.28,
+      "probability": 0.9960893392562866
+    },
+    {
+      "word": "masterpiece",
+      "start": 16.28,
+      "end": 17.08,
+      "probability": 0.9910208582878113
+    },
+    {
+      "word": "We",
+      "start": 18.02,
+      "end": 18.16,
+      "probability": 0.9913034439086914
+    },
+    {
+      "word": "bring",
+      "start": 18.16,
+      "end": 18.34,
+      "probability": 0.997288703918457
+    },
+    {
+      "word": "the",
+      "start": 18.34,
+      "end": 18.54,
+      "probability": 0.9885497689247131
+    },
+    {
+      "word": "moments",
+      "start": 18.54,
+      "end": 18.76,
+      "probability": 0.9944803714752197
+    },
+    {
+      "word": "together",
+      "start": 18.76,
+      "end": 19.36,
+      "probability": 0.999228835105896
+    },
+    {
+      "word": "refine",
+      "start": 19.74,
+      "end": 19.98,
+      "probability": 0.9976251721382141
+    },
+    {
+      "word": "the",
+      "start": 19.98,
+      "end": 20.3,
+      "probability": 0.9992095232009888
+    },
+    {
+      "word": "pacing",
+      "start": 20.3,
+      "end": 20.62,
+      "probability": 0.9989234805107117
+    },
+    {
+      "word": "and",
+      "start": 21.0,
+      "end": 21.22,
+      "probability": 0.9545935392379761
+    },
+    {
+      "word": "make",
+      "start": 21.22,
+      "end": 21.34,
+      "probability": 0.9981940388679504
+    },
+    {
+      "word": "every",
+      "start": 21.34,
+      "end": 21.58,
+      "probability": 0.9985942244529724
+    },
+    {
+      "word": "video",
+      "start": 21.58,
+      "end": 22.1,
+      "probability": 0.9991253018379211
+    },
+    {
+      "word": "ready",
+      "start": 22.1,
+      "end": 22.32,
+      "probability": 0.9955821633338928
+    },
+    {
+      "word": "to",
+      "start": 22.32,
+      "end": 22.6,
+      "probability": 0.9994909763336182
+    },
+    {
+      "word": "represent",
+      "start": 22.6,
+      "end": 22.9,
+      "probability": 0.9979872703552246
+    },
+    {
+      "word": "your",
+      "start": 22.9,
+      "end": 23.24,
+      "probability": 0.9982882142066956
+    },
+    {
+      "word": "best",
+      "start": 23.24,
+      "end": 23.52,
+      "probability": 0.9986955523490906
+    },
+    {
+      "word": "work",
+      "start": 23.52,
+      "end": 23.86,
+      "probability": 0.9981358051300049
+    },
+    {
+      "word": "without",
+      "start": 24.32,
+      "end": 24.62,
+      "probability": 0.45628270506858826
+    },
+    {
+      "word": "adding",
+      "start": 24.62,
+      "end": 25.04,
+      "probability": 0.9992445707321167
+    },
+    {
+      "word": "another",
+      "start": 25.04,
+      "end": 25.24,
+      "probability": 0.9934990406036377
+    },
+    {
+      "word": "task",
+      "start": 25.24,
+      "end": 25.54,
+      "probability": 0.9983463287353516
+    },
+    {
+      "word": "to",
+      "start": 25.54,
+      "end": 25.78,
+      "probability": 0.9957684278488159
+    },
+    {
+      "word": "your",
+      "start": 25.78,
+      "end": 25.88,
+      "probability": 0.9990407824516296
+    },
+    {
+      "word": "day",
+      "start": 25.88,
+      "end": 26.08,
+      "probability": 0.9987867474555969
+    },
+    {
+      "word": "Publish",
+      "start": 26.94,
+      "end": 27.36,
+      "probability": 0.9792536497116089
+    },
+    {
+      "word": "more",
+      "start": 27.36,
+      "end": 27.66,
+      "probability": 0.987048327922821
+    },
+    {
+      "word": "with",
+      "start": 27.66,
+      "end": 28.02,
+      "probability": 0.9910421371459961
+    },
+    {
+      "word": "less",
+      "start": 28.02,
+      "end": 28.26,
+      "probability": 0.9628168344497681
+    },
+    {
+      "word": "effort",
+      "start": 28.26,
+      "end": 28.62,
+      "probability": 0.9995999932289124
+    },
+    {
+      "word": "and",
+      "start": 28.94,
+      "end": 29.24,
+      "probability": 0.7813435196876526
+    },
+    {
+      "word": "keep",
+      "start": 29.24,
+      "end": 29.38,
+      "probability": 0.9976682066917419
+    },
+    {
+      "word": "your",
+      "start": 29.38,
+      "end": 29.52,
+      "probability": 0.995707094669342
+    },
+    {
+      "word": "creative",
+      "start": 29.52,
+      "end": 29.88,
+      "probability": 0.9638894200325012
+    },
+    {
+      "word": "momentum",
+      "start": 29.88,
+      "end": 30.04,
+      "probability": 0.9979471564292908
+    },
+    {
+      "word": "moving",
+      "start": 30.04,
+      "end": 30.72,
+      "probability": 0.9994224309921265
+    },
+    {
+      "word": "EdiCut",
+      "start": 31.52,
+      "end": 31.84,
+      "probability": 0.457346111536026
+    },
+    {
+      "word": "is",
+      "start": 31.84,
+      "end": 32.2,
+      "probability": 0.9789759516716003
+    },
+    {
+      "word": "your",
+      "start": 32.2,
+      "end": 32.36,
+      "probability": 0.9951568245887756
+    },
+    {
+      "word": "one-stop",
+      "start": 32.36,
+      "end": 32.94,
+      "probability": 0.8180426061153412
+    },
+    {
+      "word": "solution",
+      "start": 32.94,
+      "end": 33.3,
+      "probability": 0.998218834400177
+    },
+    {
+      "word": "for",
+      "start": 33.3,
+      "end": 33.6,
+      "probability": 0.9992201328277588
+    },
+    {
+      "word": "content",
+      "start": 33.6,
+      "end": 33.9,
+      "probability": 0.9735845327377319
+    },
+    {
+      "word": "creation",
+      "start": 33.9,
+      "end": 34.34,
+      "probability": 0.9980612397193909
+    },
+    {
+      "word": "from",
+      "start": 34.84,
+      "end": 35.14,
+      "probability": 0.6312156319618225
+    },
+    {
+      "word": "raw",
+      "start": 35.14,
+      "end": 35.4,
+      "probability": 0.8915818333625793
+    },
+    {
+      "word": "footage",
+      "start": 35.4,
+      "end": 35.64,
+      "probability": 0.9982876181602478
+    },
+    {
+      "word": "to",
+      "start": 35.64,
+      "end": 36.2,
+      "probability": 0.9919427633285522
+    },
+    {
+      "word": "finished",
+      "start": 36.2,
+      "end": 36.44,
+      "probability": 0.9970019459724426
+    },
+    {
+      "word": "video",
+      "start": 36.44,
+      "end": 36.94,
+      "probability": 0.9985564351081848
+    },
+    {
+      "word": "You",
+      "start": 37.72,
+      "end": 37.78,
+      "probability": 0.9905598759651184
+    },
+    {
+      "word": "create",
+      "start": 37.78,
+      "end": 38.0,
+      "probability": 0.9935460686683655
+    },
+    {
+      "word": "We",
+      "start": 38.72,
+      "end": 38.92,
+      "probability": 0.9167109131813049
+    },
+    {
+      "word": "make",
+      "start": 38.92,
+      "end": 39.32,
+      "probability": 0.9876167178153992
+    },
+    {
+      "word": "it",
+      "start": 39.32,
+      "end": 39.46,
+      "probability": 0.9989129304885864
+    },
+    {
+      "word": "ready",
+      "start": 39.46,
+      "end": 39.6,
+      "probability": 0.9978680610656738
+    },
+    {
+      "word": "to",
+      "start": 39.6,
+      "end": 39.86,
+      "probability": 0.999358594417572
+    },
+    {
+      "word": "share",
+      "start": 39.86,
+      "end": 40.08,
+      "probability": 0.9992144107818604
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.4,
+      "end": 2.98,
+      "text": "At EdiCut, leave the editing to us.",
+      "word_count": 7,
+      "word_start": 0,
+      "word_end": 7
+    },
+    {
+      "start": 3.6,
+      "end": 5.3,
+      "text": "You keep creating while our team",
+      "word_count": 6,
+      "word_start": 7,
+      "word_end": 13
+    },
+    {
+      "start": 5.3,
+      "end": 6.36,
+      "text": "takes care of every cut.",
+      "word_count": 5,
+      "word_start": 13,
+      "word_end": 18
+    },
+    {
+      "start": 7.06,
+      "end": 8.32,
+      "text": "Record more of what you love,",
+      "word_count": 6,
+      "word_start": 18,
+      "word_end": 24
+    },
+    {
+      "start": 8.58,
+      "end": 10.64,
+      "text": "share it consistently, and give your audience",
+      "word_count": 7,
+      "word_start": 24,
+      "word_end": 31
+    },
+    {
+      "start": 10.64,
+      "end": 12.18,
+      "text": "more reasons to come back.",
+      "word_count": 5,
+      "word_start": 31,
+      "word_end": 36
+    },
+    {
+      "start": 13.08,
+      "end": 14.26,
+      "text": "Send us your footage and",
+      "word_count": 5,
+      "word_start": 36,
+      "word_end": 41
+    },
+    {
+      "start": 14.26,
+      "end": 15.36,
+      "text": "watch our expert editors",
+      "word_count": 4,
+      "word_start": 41,
+      "word_end": 45
+    },
+    {
+      "start": 15.36,
+      "end": 17.48,
+      "text": "shape it into a polished masterpiece.",
+      "word_count": 6,
+      "word_start": 45,
+      "word_end": 51
+    },
+    {
+      "start": 18.42,
+      "end": 19.76,
+      "text": "We bring the moments together,",
+      "word_count": 5,
+      "word_start": 51,
+      "word_end": 56
+    },
+    {
+      "start": 20.14,
+      "end": 22.5,
+      "text": "refine the pacing, and make every video",
+      "word_count": 7,
+      "word_start": 56,
+      "word_end": 63
+    },
+    {
+      "start": 22.5,
+      "end": 24.26,
+      "text": "ready to represent your best work—",
+      "word_count": 6,
+      "word_start": 63,
+      "word_end": 69
+    },
+    {
+      "start": 24.72,
+      "end": 26.48,
+      "text": "without adding another task to your day.",
+      "word_count": 7,
+      "word_start": 69,
+      "word_end": 76
+    },
+    {
+      "start": 27.34,
+      "end": 29.02,
+      "text": "Publish more with less effort,",
+      "word_count": 5,
+      "word_start": 76,
+      "word_end": 81
+    },
+    {
+      "start": 29.34,
+      "end": 31.12,
+      "text": "and keep your creative momentum moving.",
+      "word_count": 6,
+      "word_start": 81,
+      "word_end": 87
+    },
+    {
+      "start": 31.92,
+      "end": 34.74,
+      "text": "EdiCut is your one-stop solution for content creation,",
+      "word_count": 8,
+      "word_start": 87,
+      "word_end": 95
+    },
+    {
+      "start": 35.24,
+      "end": 37.34,
+      "text": "from raw footage to finished video.",
+      "word_count": 6,
+      "word_start": 95,
+      "word_end": 101
+    },
+    {
+      "start": 38.12,
+      "end": 40.48,
+      "text": "You create. We make it ready to share.",
+      "word_count": 8,
+      "word_start": 101,
+      "word_end": 109
+    }
+  ]
+}

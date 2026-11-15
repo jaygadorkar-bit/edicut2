@@ -318,6 +318,6 @@ export default function AdminUserRoute() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   return <AdminPanelShell title="Account details" activeTab="users" account={{ name: adminUser.name || "Admin", detail: adminUser.email }}>
-    <AdminUserDetails user={user} canEdit={canEdit} returnTo={returnTo} result={actionData} busy={navigation.state !== "idle"} pendingIntent={navigation.formData?.get("intent")?.toString()} />
+    <div className="admin-mobile-route admin-mobile-route--user-detail"><AdminUserDetails user={user} canEdit={canEdit} returnTo={returnTo} result={actionData} busy={navigation.state !== "idle"} pendingIntent={navigation.formData?.get("intent")?.toString()} /></div>
   </AdminPanelShell>;
 }

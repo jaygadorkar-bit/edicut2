@@ -48,7 +48,7 @@ export default function AdminUpdateRoute() {
       activeTab="update"
       account={{ name: adminUser.name || "Admin", detail: adminUser.email }}
     >
-      <div className="mx-auto w-full max-w-[1440px] pb-8">
+      <div className="admin-mobile-route admin-mobile-route--update mx-auto w-full max-w-[1440px] pb-8">
         <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="neo-workspace__eyebrow">Software maintenance</p>

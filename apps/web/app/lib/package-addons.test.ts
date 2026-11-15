@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { MONTHLY_PACKAGE_ADD_ONS, monthlyAddOnQuoteHref, monthlyAddOnQuotePrefill, packageAddOnQuery, packageAddOnTotal, parsePackageAddOns, savedPackageAddOns, selectedPackageAddOns, withoutIncludedThumbnails } from "./package-addons";
-import { ALL_EDITING_PACKAGES, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES, getCheckoutUrl } from "./subscriptions";
+import { ALL_EDITING_PACKAGES, INCLUDED_PACKAGE_THUMBNAIL, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES, getCheckoutUrl } from "./subscriptions";
 
 describe("optional package add-ons", () => {
   it.each(ALL_EDITING_PACKAGES)("includes a custom thumbnail with $name", pack => {
-    expect(pack.features).toContain("One custom thumbnail included with each video edit");
-    expect(pack.deliverables).toContain("One custom thumbnail included with each video edit");
+    expect(pack.features).toContain(INCLUDED_PACKAGE_THUMBNAIL);
+    expect(pack.deliverables).toContain(INCLUDED_PACKAGE_THUMBNAIL);
     expect(parsePackageAddOns(["thumbnail"], pack.packageType, pack.slug)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("optional package add-ons", () => {
     expect(monthlyAddOnQuoteHref("creator-plus", "extra-editing-hours")).toBe("/custom-quote?package=creator-plus&monthly-addon=extra-editing-hours");
     expect(monthlyAddOnQuotePrefill(SUBSCRIPTION_PACKAGES[1], "extra-editing-hours")).toMatchObject({
       title: "Pro: Extra editing hours", requestType: "recurring", cadence: "monthly", services: ["cuts"],
-      brief: expect.stringContaining("110 editing hours per month"),
+      brief: expect.stringContaining("192 editing hours per month"),
     });
     expect(monthlyAddOnQuotePrefill(SUBSCRIPTION_PACKAGES[1], "thumbnail-bundle")).toBeNull();
     expect(monthlyAddOnQuotePrefill(SINGLE_VIDEO_PACKAGES[0], "extra-editing-hours")).toBeNull();

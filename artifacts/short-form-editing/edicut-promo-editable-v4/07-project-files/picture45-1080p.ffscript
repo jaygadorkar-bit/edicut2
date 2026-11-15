@@ -1,0 +1,14 @@
+[0:v]split=2[record_src][return_src];
+[1:v]split=2[intro_src][edit_src];
+[intro_src]trim=0:4.5,setpts=PTS-STARTPTS,fps=24,scale=1920:1080:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[intro];
+[record_src]trim=start=4:end=15,setpts=(PTS-STARTPTS)*0.8636363636,fps=24,tpad=stop_mode=clone:stop_duration=1,trim=duration=9.50000000,scale=1920:1080:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[record];
+[edit_src]trim=0:15,setpts=(PTS-STARTPTS)*1.0000000000,fps=24,tpad=stop_mode=clone:stop_duration=1,trim=duration=15.00000000,scale=1920:1080:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[edit];
+[2:v]trim=0:9.75,setpts=PTS-STARTPTS,fps=24,scale=1920:1080:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[publish];
+[return_src]trim=start=11:end=15,setpts=(PTS-STARTPTS)*1.3125000000,fps=24,tpad=stop_mode=clone:stop_duration=1,trim=duration=5.25000000,scale=1920:1080:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[return];
+[3:v]trim=0:4,setpts=PTS-STARTPTS,fps=24,setsar=1,format=yuv420p,settb=AVTB[logo];
+[intro][record]xfade=transition=smoothleft:duration=0.5:offset=4[chapter1];
+[chapter1][edit]xfade=transition=fade:duration=0.75:offset=12.75000000[chapter2];
+[chapter2][publish]xfade=transition=smoothleft:duration=0.75:offset=27.00000000[chapter3];
+[chapter3][return]xfade=transition=fade:duration=0.5:offset=36.25000000[chapter4];
+[chapter4]trim=duration=41,setpts=PTS-STARTPTS[story];
+[story][logo]concat=n=2:v=1:a=0,trim=duration=45,fps=24[out]

@@ -1,0 +1,252 @@
+[
+  {
+    "path": "01-scene-sources\\1080p-upscaled\\editing.mp4",
+    "bytes": 9018949,
+    "sha256": "A0ADD32345CC7C14D3A78BF6718B818B8BE82C973C5C2A6755FCB8BC6651D922"
+  },
+  {
+    "path": "01-scene-sources\\1080p-upscaled\\publishing.mp4",
+    "bytes": 6856788,
+    "sha256": "99724FB0A98FEEBE21A4B44F5B5F419C28DAA3E7EACF4AD1FC5DF3599F1483ED"
+  },
+  {
+    "path": "01-scene-sources\\1080p-upscaled\\recording.mp4",
+    "bytes": 8257229,
+    "sha256": "F2B7C7FE6CC69DDB7515D0394B3E8F6EF4891EC851E37C1F504AB9E8D5C83783"
+  },
+  {
+    "path": "01-scene-sources\\720p\\editing.mp4",
+    "bytes": 6131264,
+    "sha256": "762B9FEB043E36D2BE276D408AA5C4D1A2D1F3733317707FCE8F2A3C5D4E9B1A"
+  },
+  {
+    "path": "01-scene-sources\\720p\\publishing.mp4",
+    "bytes": 5577933,
+    "sha256": "FB01384CA9DB2333132B9CD177862F0387B69D1675B91009722904E05BA81DCA"
+  },
+  {
+    "path": "01-scene-sources\\720p\\recording.mp4",
+    "bytes": 5767158,
+    "sha256": "7F59729385050BF36404D0D2A80F1CE284E42870E10B92787487BCFF7BF1DCB0"
+  },
+  {
+    "path": "02-reference-images\\scene-editing-notepad-corrected.png",
+    "bytes": 1953505,
+    "sha256": "926151DC7DCAFBE58AFBEB9260029702572F23A07BE2FEC0FB1DA37C50D21599"
+  },
+  {
+    "path": "02-reference-images\\scene-publishing.png",
+    "bytes": 1952636,
+    "sha256": "7391A6672E357C58EB20B8FE1CBA8B58C25DFC60A221F460B62161C215C0FBD9"
+  },
+  {
+    "path": "02-reference-images\\scene-recording.png",
+    "bytes": 2059973,
+    "sha256": "EFC43C0C2CB82F6E345F798BE4A239DDC4075CCB8E6C03A2FE5660ACD11A16C3"
+  },
+  {
+    "path": "02-reference-images\\user-notepad-pose-feedback.png",
+    "bytes": 240927,
+    "sha256": "9656D44AFBFDE57C68D2E247619CE388CC542E0DBD4AAC9A00890E91597CAB88"
+  },
+  {
+    "path": "02-reference-images\\user-stickman-art-style-reference.png",
+    "bytes": 137889,
+    "sha256": "4503B1BD1CA93E8019C6DA8212D067AAF119EB99BC7DE15B46D720DB057E3383"
+  },
+  {
+    "path": "03-audio\\mixes\\voiceover-plus-music-reference-mix-45s.wav",
+    "bytes": 12960102,
+    "sha256": "9DD3AB9591EB736A0A35B2BBC12027A389F267B1F1658A987A79CBEFF94E8E41"
+  },
+  {
+    "path": "03-audio\\music\\EdiCut-Whistle-Led-Promo-Score-original.m4a",
+    "bytes": 3423618,
+    "sha256": "3139E639C48E5B9E76A20EB014027F6D7381863C451B5E1302E368F5BEC28337"
+  },
+  {
+    "path": "03-audio\\music\\whistle-bed-45s.wav",
+    "bytes": 12960190,
+    "sha256": "C1BAE5E74672550732C44344657D1B6554BF5B6909B8D1DAB5D38519E96C9DD1"
+  },
+  {
+    "path": "03-audio\\voiceover\\voiceover-knox-original-45s.wav",
+    "bytes": 2921574,
+    "sha256": "D12939130B38274F8C26F2596BE86DD4839A0825380BE86528873882E7BAB632"
+  },
+  {
+    "path": "03-audio\\voiceover\\voiceover-master-45s-stereo.wav",
+    "bytes": 12960102,
+    "sha256": "41C4140E8EB60DC5C54598FBBF547258A934F0F84C33C7E456EA7F40A399FEAA"
+  },
+  {
+    "path": "03-audio\\voiceover\\voiceover-word-timestamps.json",
+    "bytes": 17868,
+    "sha256": "92AB7F792DB9CBC6445D490A5F8FBB0BD2BEE68E204F5172819B0F99CF53BC09"
+  },
+  {
+    "path": "04-captions\\captions-karaoke-1080.ass",
+    "bytes": 13495,
+    "sha256": "2220ACB6B942C5D353E94ED02B1F4F837C59D58499930ACC0878CE75F1A26D89"
+  },
+  {
+    "path": "04-captions\\captions-karaoke-720.ass",
+    "bytes": 13494,
+    "sha256": "6C1A36D41AAF7C0E9DCC8A96EBF139617C520562D37440884365DEFFB75B5BB0"
+  },
+  {
+    "path": "05-outro\\renders\\outro-1080p.mp4",
+    "bytes": 136227,
+    "sha256": "54F19905621DE792FE105CC35D1414E8D6C36EECCA7926B86CF9B2AAD4146B0B"
+  },
+  {
+    "path": "05-outro\\renders\\outro-720p.mp4",
+    "bytes": 87199,
+    "sha256": "5D8FE028948A1C60B3FB682F25DCFEBD0EC0333C3A586DA3D61FBC98E9C26D58"
+  },
+  {
+    "path": "05-outro\\source\\capture-frames.mjs",
+    "bytes": 2448,
+    "sha256": "4BCFC48C8C3D403D9085DBAA9511EAA980F57FDDCB6BA0A3F188DE49722EC4D1"
+  },
+  {
+    "path": "05-outro\\source\\edicut-logo.svg",
+    "bytes": 1587,
+    "sha256": "0A3CB614264A10C2281D96ACA6F345C24A4AB5ED92988FADC519ADD583C43715"
+  },
+  {
+    "path": "05-outro\\source\\outro.html",
+    "bytes": 3425,
+    "sha256": "64ECB57FAD7E12B26CE7DA470A07F4BEA12FF8A82F7B3E06A0F7D4DD060A560E"
+  },
+  {
+    "path": "05-outro\\source\\render-outro.ps1",
+    "bytes": 1582,
+    "sha256": "7FAAD82ACBF9F431595CC51F2D7B9A57B4F449C53E79F3D1DC8DFFCEB86842EA"
+  },
+  {
+    "path": "06-final-exports\\edicut-promo-45s-1080p-web.mp4",
+    "bytes": 21287769,
+    "sha256": "25E492680C632FB3973C0DE22B0BDB821FB41140DFF0705198F9FED1EC984740"
+  },
+  {
+    "path": "06-final-exports\\edicut-promo-45s-1080p.mp4",
+    "bytes": 30023871,
+    "sha256": "F9DCCAD66614BEC3F1C7673678363AB9C6F7FB35F4C79BC7B6867C71FB17EAEA"
+  },
+  {
+    "path": "06-final-exports\\edicut-promo-45s-720p.mp4",
+    "bytes": 14002974,
+    "sha256": "CF39B98839045A328A59A1E005EBBC5188A18514100F3A96BAB3B1BFB420B607"
+  },
+  {
+    "path": "06-final-exports\\picture-only-1080p.mp4",
+    "bytes": 29039362,
+    "sha256": "E126C07438E659548D32239B9446E4FC2F67B07F561FE9275168480D7FDF5505"
+  },
+  {
+    "path": "06-final-exports\\picture-only-720p.mp4",
+    "bytes": 12979830,
+    "sha256": "0A3231A456DE13791D53502D059630969C2758ED99055F9E7A20D47A612D35F4"
+  },
+  {
+    "path": "07-project-files\\captions-karaoke-1080.ass",
+    "bytes": 13495,
+    "sha256": "2220ACB6B942C5D353E94ED02B1F4F837C59D58499930ACC0878CE75F1A26D89"
+  },
+  {
+    "path": "07-project-files\\captions-karaoke-720.ass",
+    "bytes": 13494,
+    "sha256": "6C1A36D41AAF7C0E9DCC8A96EBF139617C520562D37440884365DEFFB75B5BB0"
+  },
+  {
+    "path": "07-project-files\\generate_captions.py",
+    "bytes": 4691,
+    "sha256": "32FADFB70961555C4C40791B3F15CFBE366D538597A14C98423ADD9D7149A6EA"
+  },
+  {
+    "path": "07-project-files\\picture45-1080p.ffscript",
+    "bytes": 1475,
+    "sha256": "6B04D68F143E6830641D58521DD4DAE07035744A3C122D224F6C31EDB69B63E9"
+  },
+  {
+    "path": "07-project-files\\picture45-720p.ffscript",
+    "bytes": 1470,
+    "sha256": "16526220B24464756D382EB590C361938D02AAA73E19D5ED3275CEF76CEE58CF"
+  },
+  {
+    "path": "07-project-files\\production45.md",
+    "bytes": 2081,
+    "sha256": "FA6C1991971D85453E57BD8D28FEE42F0858993FF33F20C68B4899D8DBC5B196"
+  },
+  {
+    "path": "07-project-files\\prompts45.md",
+    "bytes": 4965,
+    "sha256": "0E7DD2BFB3133F99A5434E89E5BD5E512366AEEFB49694B56969B29649C7385D"
+  },
+  {
+    "path": "07-project-files\\README-v4.md",
+    "bytes": 2551,
+    "sha256": "DD47FC5D1788E4B1EF0E94D27477C834B670DD6CA39E7136C04B7742BAA63B5F"
+  },
+  {
+    "path": "07-project-files\\render_bundle.py",
+    "bytes": 10230,
+    "sha256": "7E904170413DA9EE30934DFE0AB6010A2A1D0264AA8A8B3AC2E0750446A2AD6D"
+  },
+  {
+    "path": "07-project-files\\render_hd.py",
+    "bytes": 9645,
+    "sha256": "9657747CDC441663B4A414757D1E6E4066E77A20AAF71E3B0A8773E11D4D49EE"
+  },
+  {
+    "path": "07-project-files\\script45.md",
+    "bytes": 1184,
+    "sha256": "3DC7282AAB2976177E784EE84E24A99AE2FD64AE519CB9331506363535EE9B7B"
+  },
+  {
+    "path": "08-review\\contact-sheet.png",
+    "bytes": 1864311,
+    "sha256": "E3DE80E42E6EB665564F4577E3C6A7FEEB7860E1211D56EBB27FC7412ECD7569"
+  },
+  {
+    "path": "08-review\\editing-review.jpg",
+    "bytes": 79553,
+    "sha256": "28A6F27C41BDE917E25C0867FB3C99698DEF6BD7D0F2C7DFD432F08759218972"
+  },
+  {
+    "path": "08-review\\preview-contact-sheet.jpg",
+    "bytes": 113313,
+    "sha256": "A5097567F02DDD04DC16C25B313F063AC5CB58CD214B48EF099E3615886D9CD8"
+  },
+  {
+    "path": "08-review\\pricing-page-1080p.jpg",
+    "bytes": 96189,
+    "sha256": "87731657C830ADF207E5B42138FF95B5C41EA675B8C96CAE5D629A7714EBEF49"
+  },
+  {
+    "path": "08-review\\publishing-review.jpg",
+    "bytes": 78774,
+    "sha256": "AFFD1106FD557133CEADE1BF3F01F82D6171F205A6CCBBC4DCA82B535A477CC6"
+  },
+  {
+    "path": "08-review\\qa-1080-final.jpg",
+    "bytes": 73371,
+    "sha256": "EFF90278442BC48D99C46C3618C2B0D01F8ED79360C1C16AE1A87CFBE034A726"
+  },
+  {
+    "path": "08-review\\qa-720.jpg",
+    "bytes": 62064,
+    "sha256": "1DFFB05F3EE0CA979E8A54BD7B3B94EFB248A63F36F83C4D43F8D2B7A64AF889"
+  },
+  {
+    "path": "08-review\\recording-review.jpg",
+    "bytes": 75780,
+    "sha256": "CF9B196F4B61F08204C0F984257F19AB26C072D5300EBDD1447726A48F372857"
+  },
+  {
+    "path": "README.md",
+    "bytes": 2392,
+    "sha256": "B5F66693EC3482C978C74D707FA082E152F6DDC2A0F4263A9C80789E5FE1D851"
+  }
+]

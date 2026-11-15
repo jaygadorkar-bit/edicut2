@@ -12,7 +12,7 @@ import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protect
 import { findAffiliateByCode, findCouponForQuote, isMissingMarketingSchema, normalizeMarketingCode } from "../lib/marketing.server";
 import { readAffiliateReferral, isReferralWithinWindow } from "../lib/affiliate-referral.server";
 import { loadAffiliateProgram, attributeAffiliateSubscription, isMissingAffiliateSchema } from "../lib/affiliate-program.server";
-import { getCheckoutTotal, REQUIRED_PACKAGE_STAFFING, type EditingPackage } from "../lib/subscriptions";
+import { getCheckoutTotal, getIncludedEditorCount, getIncludedPackageStaffing, type EditingPackage } from "../lib/subscriptions";
 import { configuredEditingPackage, getPricingPackages } from "../lib/pricing.server";
 import { countryCallingCode, countryName, updatePhoneForCountryChange, validateCheckoutContact } from "../lib/checkout-contact";
 import { isCheckoutDemoMode } from "../lib/checkout-demo.server";
@@ -112,13 +112,15 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const addOns = paymentStep && savedSubscription ? savedPackageAddOns(savedSubscription.addOns)
     : parsePackageAddOns(reviewAddOnIds, editingPackage.packageType, editingPackage.slug);
   if (!addOns) throw new Response("Invalid package add-ons", { status: 400 });
-  const total = paymentStep && savedSubscription?.subtotalCents != null ? savedSubscription.subtotalCents / 100
-    : getCheckoutTotal(editingPackage) + packageAddOnTotal(addOns) / 100;
+  const totalCents = paymentStep && savedSubscription?.subtotalCents != null
+    ? savedSubscription.subtotalCents
+    : Math.round(getCheckoutTotal(editingPackage) * 100) + packageAddOnTotal(addOns);
+  const total = totalCents / 100;
   const couponCode = (url.searchParams.get("coupon") || (paymentStep ? savedSubscription?.couponCode : "") || "").trim().toUpperCase().slice(0, 32);
   let coupon: CheckoutActionData = {};
   if (couponCode && (!paymentStep || demoMode)) {
     const limit = await consumeUsageLimit({ context, request, bindingName: "USER_ACTION_LIMITER", key: `${demoMode ? "demo" : "user"}:${userId}`, localLimit: 60, localPeriodSeconds: 60 });
-    coupon = limit === "allowed" ? publicCouponActionData(await quoteCoupon(context, couponCode, total * 100, userId))
+    coupon = limit === "allowed" ? publicCouponActionData(await quoteCoupon(context, couponCode, totalCents, userId))
       : { couponCode, couponError: limit === "limited" ? "You have made several requests. Wait a minute and try again." : "Usage protection is temporarily unavailable. Please try again shortly." };
   }
   const referral = demoMode ? null : await readAffiliateReferral(request, context);
@@ -215,7 +217,7 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
   if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug) return { couponCode: code.toUpperCase(), couponError: "Choose a valid package before applying a coupon." };
   const addOns = parsePackageAddOns(formData.getAll("addon"), editingPackage.packageType, editingPackage.slug);
   if (!addOns) return { error: "Choose valid package add-ons." };
-  const subtotalCents = getCheckoutTotal(editingPackage) * 100 + packageAddOnTotal(addOns);
+  const subtotalCents = Math.round(getCheckoutTotal(editingPackage) * 100) + packageAddOnTotal(addOns);
   if (intent === "start-checkout") {
     const contact = validateCheckoutContact(String(formData.get("country") || ""), String(formData.get("phone") || ""));
     if ("error" in contact) return { error: contact.error };
@@ -315,7 +317,7 @@ function CheckoutContent() {
   const [selectedAddOnIds, setSelectedAddOnIds] = useState(initialAddOns.map(item => item.id));
   const addOns = paymentStep ? initialAddOns : selectedPackageAddOns(selectedAddOnIds, editingPackage.packageType, editingPackage.slug);
   const addOnCents = packageAddOnTotal(addOns);
-  const subtotalCents = paymentStep && savedSubscription ? savedSubscription.subtotalCents : editingPackage.basePrice * 100 + addOnCents;
+  const subtotalCents = paymentStep && savedSubscription ? savedSubscription.subtotalCents : Math.round(editingPackage.basePrice * 100) + addOnCents;
   const [phone, setPhone] = useState(() => savedSubscription?.phone ?? customerContact?.phone ?? (savedSubscription?.country ? `${countryCallingCode(savedSubscription.country)} ` : ""));
   const normalizedCode = couponInput.trim().toUpperCase();
   const couponResult = couponFetcher.data ?? initialCoupon;
@@ -336,7 +338,7 @@ function CheckoutContent() {
   const planQuery = packageAddOnQuery(selectedAddOnIds, editingPackage.packageType, new URLSearchParams(), editingPackage.slug);
   if (affiliateCode) planQuery.set("ref", affiliateCode);
   const planHref = `/pricing/${editingPackage.slug}${planQuery.size ? `?${planQuery}` : ""}`;
-  const includedTeam = REQUIRED_PACKAGE_STAFFING;
+  const includedTeam = getIncludedPackageStaffing(editingPackage);
 
   function applyCoupon() {
     setCouponRequestCode(normalizedCode);
@@ -429,9 +431,10 @@ function CheckoutContent() {
               <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-6 border-t neo-line pt-6">
                 {editingPackage.packageType === "monthly" ? <>
                   <ScopeItem label="Editing hours per month" value={`${editingPackage.editingHoursPerMonth} hours`} />
+                  <ScopeItem label="Estimated videos per month" value={`${editingPackage.estimatedVideosPerMonth.minimum}–${editingPackage.estimatedVideosPerMonth.maximum} videos`} />
                   <ScopeItem label="Editing hours per workday" value={`${editingPackage.editingHoursPerWorkday} ${editingPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"}`} />
-                  <ScopeItem label="Minimum revision rounds per edit" value={`At least ${editingPackage.revisionRounds}, within reserved hours`} />
                   <ScopeItem label="Monthly planning basis" value={`${editingPackage.workingDaysPerMonth} working days`} />
+                  <ScopeItem label="Included editors" value={`${getIncludedEditorCount(editingPackage)} dedicated ${getIncludedEditorCount(editingPackage) === 1 ? "editor" : "editors"}`} />
                   <ScopeItem label="Unused hours" value="Do not roll over" />
                 </> : <>
                   <ScopeItem label="Deliverable" value={editingPackage.videoFormat} />
@@ -448,7 +451,7 @@ function CheckoutContent() {
           <aside className="neo-surface min-w-0 rounded-3xl p-5 sm:p-6" aria-labelledby="summary-title">
             <h2 id="summary-title" className="text-lg font-black neo-ink">Order summary</h2>
             <div className="mt-4 flex items-start justify-between gap-3 border-b neo-line pb-5">
-              <div><p className="text-sm font-bold neo-ink">{paymentStep ? savedSubscription?.planName ?? editingPackage.name : editingPackage.name}</p><p className="mt-1 text-xs neo-muted">{purchaseLabel(editingPackage.packageType)}</p></div>
+              <div><p className="text-sm font-bold neo-ink">{paymentStep ? savedSubscription?.planName ?? editingPackage.name : editingPackage.name}</p><p className="mt-1 text-xs neo-muted">{purchaseLabel(editingPackage.packageType)}</p>{!paymentStep && editingPackage.regularPrice !== undefined && editingPackage.saleDiscountPercent !== undefined ? <p className="mt-1 text-xs font-semibold neo-muted"><del>{formatUsd(editingPackage.regularPrice * 100)}</del> · {editingPackage.saleDiscountPercent}% sale</p> : null}</div>
               <span className="text-sm font-bold neo-ink">{formatUsd(subtotalCents - addOnCents)}</span>
             </div>
             {addOns.length ? <ul aria-label="Selected add-ons" className="mt-4 grid gap-3 text-xs neo-muted">{addOns.map(item => <li key={item.id} className="flex justify-between gap-3"><span>{item.label} <span className="text-[10px]">· one time</span></span><strong className="neo-ink">{formatUsd(item.amountCents)}</strong></li>)}</ul> : null}

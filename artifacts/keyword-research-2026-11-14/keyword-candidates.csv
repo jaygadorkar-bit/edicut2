@@ -1,0 +1,51 @@
+priority,keyword,cluster,intent,target_path,destination_status,evidence,notes
+P1,video editing service,homepage,commercial,/,live,provider pages,Keep homepage broad
+P1,video editing services online,homepage,commercial,/,live,autocomplete,Remote service fit
+P1,video editing service for creators,homepage,commercial,/,live,provider pages,Audience modifier
+P2,professional video editing service,homepage,commercial,/,live,inferred variant,Validate demand
+P1,youtube video editing service,youtube,transactional,/services/youtube-video-editing,live,historical GSC and autocomplete,6 historical impressions; not monthly search volume
+P1,youtube video editing services,youtube,transactional,/services/youtube-video-editing,live,historical GSC,4 historical impressions; same cluster as singular
+P1,hire youtube video editor,youtube,transactional,/services/youtube-video-editing,live,autocomplete and marketplace results,Explain managed service
+P1,youtube video editor for hire,youtube,transactional,/services/youtube-video-editing,live,inferred variant,Same hiring cluster
+P1,video editing services for youtube channel,youtube,transactional,/services/youtube-video-editing,live,autocomplete,Channel buyer wording
+P2,youtube video editing services online,youtube,transactional,/services/youtube-video-editing,live,autocomplete,Same service cluster
+P1,short form video editing service,short-form,transactional,/services/short-form-video-editing,live,historical GSC and autocomplete,39 historical impressions; not monthly search volume
+P1,short form video editor,short-form,commercial,/services/short-form-video-editing,live,historical GSC,4 historical impressions; potential software ambiguity
+P2,short form video editing agency,short-form,commercial,/services/short-form-video-editing,live,inferred variant,Validate demand; managed service fit
+P1,youtube shorts editing services,short-form,transactional,/services/short-form-video-editing,live,autocomplete and provider pages,Supporting section first
+P1,instagram reels editing service,short-form,transactional,/services/short-form-video-editing,live,autocomplete and provider pages,Supporting section first
+P1,tiktok video editing service,short-form,transactional,/services/short-form-video-editing,live,autocomplete and provider pages,Supporting section first
+P2,vertical video editing service,short-form,transactional,/services/short-form-video-editing,live,inferred variant,Use natural supporting copy
+P2,social media video editing service,short-form,transactional,/services/short-form-video-editing,live,inferred variant,Do not imply social account management
+P2,podcast video editing service,podcast,transactional,/services/podcast-video-editing,live,historical GSC and provider pages,4 historical impressions; scope full episodes
+P2,podcast video editing services,podcast,transactional,/services/podcast-video-editing,live,autocomplete and provider pages,Same cluster as singular
+P2,video podcast editing service,podcast,transactional,/services/podcast-video-editing,live,inferred variant,Same episode intent
+P2,podcast clips editing service,repurposing,transactional,/services/short-form-video-editing,live,adjacent provider offering,Clip selection and episode editing separately scoped
+P2,podcast repurposing service,repurposing,transactional,/services/short-form-video-editing,live,provider pages,Validate exact deliverables
+P2,gaming video editing service,gaming,transactional,/services/gaming-video-editing,live,autocomplete and provider pages,Use verified gaming examples
+P2,hire youtube gaming video editor,gaming,transactional,/services/gaming-video-editing,live,autocomplete,Same gaming cluster
+P3,twitch highlights editing service,gaming,transactional,/services/gaming-video-editing,live,inferred adjacent variant,Confirm footage selection scope
+P3,gameplay video editing service,gaming,transactional,/services/gaming-video-editing,live,inferred variant,Validate demand
+P2,youtube thumbnail design service,thumbnail,transactional,/services/youtube-thumbnail-design,live,provider pages,Clarify inclusion and standalone ordering
+P3,hire youtube thumbnail designer,thumbnail,transactional,/services/youtube-thumbnail-design,live,inferred variant,Validate demand
+P1,video editing cost,pricing,commercial investigation,/pricing,live,autocomplete and pricing results,Explain scope and pricing units
+P1,video editing cost per video,pricing,commercial investigation,/pricing,live,autocomplete and pricing results,Compare like for like
+P1,youtube video editing cost,pricing,commercial investigation,/pricing,live,provider cost content,Service-specific pricing section
+P2,short form video editing pricing,pricing,commercial investigation,/pricing,live,inferred cost variant,Use current package data
+P2,instagram reels editing cost,pricing,commercial investigation,/pricing,live,provider FAQ,Link to short-form package
+P2,monthly video editing services,monthly,transactional,/pricing,live,autocomplete and provider pages,Future monthly page currently returns 404
+P2,monthly video editing packages,monthly,commercial investigation,/pricing,live,inferred variant,Future monthly page only after published
+P2,video editing subscription service,monthly,commercial,/pricing,live,provider pages,Distinguish human service from software
+P2,dedicated video editor service,monthly,commercial,/pricing,live,adjacent provider offering,Describe actual capacity model
+P2,outsource video editing,monthly,commercial,/,live,provider wording,Explain handoff and review
+P3,talking head video editing service,niche,transactional,/services/youtube-video-editing,live,provider pages,Examples before standalone page
+P3,video editing for coaches,niche,commercial,/services/youtube-video-editing,live,inferred audience variant,Validate demand and examples
+P3,real estate video editing service,niche,transactional,/services/real-estate-video-editing,proposed; live 404,local draft and adjacent provider offering,Publish only after distinct scope and examples are ready
+P3,facebook reels editing service,short-form,transactional,/services/short-form-video-editing,live,weak evidence; service fit,No autocomplete returned; not proof of no demand
+P2,how much does a youtube video editor cost,cost guide,informational,/blog/youtube-video-editing-cost,proposed,provider cost content,New guide distinct from pricing
+P2,how much does short form video editing cost,cost guide,informational,/blog/short-form-video-editing-cost,proposed,provider cost content,New guide with scope examples
+P3,video editor vs video editing service,comparison,commercial investigation,/blog/freelance-video-editor-vs-editing-service,proposed,inferred buyer question,Validate exact query demand
+P2,how to choose a youtube video editing service,hiring guide,commercial investigation,/blog/how-to-choose-youtube-video-editing-service,live,existing content,Improve existing article
+P2,repurpose youtube videos into shorts,repurposing guide,informational,/blog/repurpose-youtube-videos-into-shorts,live,existing content,Link to short-form service
+P2,video editing brief template,brief guide,informational,/blog/youtube-video-editing-brief-checklist,live,existing content,Existing sample brief; validate exact query
+P2,video podcast editing checklist,podcast guide,informational,/blog/video-podcast-editing-checklist,live,existing content,Support podcast service page

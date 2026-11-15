@@ -77,9 +77,9 @@ export default function AdminQuotesPage() {
   const busy = navigation.state !== "idle";
   const href = (filter: string, nextPage = 1) => `${adminPath("/quotes")}?${new URLSearchParams({ status: filter, page: String(nextPage) })}`;
   return <AdminPanelShell title="Custom quotes" activeTab="quotes" account={{ name: admin.name || admin.email, detail: admin.email }}>
-    <div className="admin-quotes-page">
+    <div className="admin-mobile-route admin-mobile-route--quotes admin-quotes-page">
       {params.get("event") ? <p className="quote-admin-notice">Showing the selected quote. <Link to={adminPath("/quotes")} className="underline">View all quotes</Link></p> : null}
-      <div className="admin-quotes-heading"><div><h2>Custom quotes</h2><p>Review the scope clients need and follow up with a tailored quote.</p></div><Link className="neo-button" to="/custom-quote"><FileText size={17} aria-hidden="true" />Quote form</Link></div>
+      <div className="admin-quotes-heading"><div><h2 className="site-section-title">Custom quotes</h2><p>Review the scope clients need and follow up with a tailored quote.</p></div><Link className="neo-button" to="/custom-quote"><FileText size={17} aria-hidden="true" />Quote form</Link></div>
       {result?.error || result?.success ? <p role={result.error ? "alert" : "status"} className={`quote-admin-notice${result.error ? " is-error" : ""}`}>{result.error || result.success}</p> : null}
       <section className="quote-admin-metrics" aria-label="Quote request summary">{[
         ["All requests", summary.total, <FileText key="all" size={21} aria-hidden="true" />], ["New requests", summary.new, <Mail key="new" size={21} aria-hidden="true" />], ["Reviewing", summary.reviewing, <Search key="reviewing" size={21} aria-hidden="true" />], ["Contacted / closed", Number(summary.contacted) + Number(summary.closed), <CheckCircle2 key="done" size={21} aria-hidden="true" />],

@@ -29,6 +29,40 @@ type PricingPlanView = {
   badge?: string;
 };
 
+function isReelsShortsPortfolioSection(section: Pick<PortfolioSectionView, "name" | "slug">) {
+  const normalize = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return [normalize(section.name), normalize(section.slug)].some((value) =>
+    ["reels-shorts", "shorts-reels", "reels", "shorts", "short-form", "short-form-video-editing"].includes(value),
+  );
+}
+
+function addHomepageReelsShortsSection(sections: PortfolioSectionView[]) {
+  const existingSection = sections.find(isReelsShortsPortfolioSection);
+  const existingVideos = Array.from(new Map(
+    sections.flatMap((section) => section.videos)
+      .filter((video) => video.orientation === "vertical" || /\b(reels?|shorts?|tiktok)\b/i.test(`${video.tag} ${video.title}`))
+      .map((video) => [video.youtubeId || video.id, video]),
+  ).values());
+  const defaultReelsShortsVideos = defaultPortfolioSections.find(isReelsShortsPortfolioSection)?.videos || [];
+  const videos = existingSection?.videos.length
+    ? existingSection.videos
+    : existingVideos.length
+      ? existingVideos
+      : defaultReelsShortsVideos;
+  const reelsShortsSection: PortfolioSectionView = existingSection
+    ? { ...existingSection, name: "Reels/Shorts", videos }
+    : { id: "portfolio-reels-shorts", name: "Reels/Shorts", slug: "reels-shorts", active: true, sortOrder: 2, videos };
+  const remainingSections = sections.filter((section) => !isReelsShortsPortfolioSection(section));
+  const featuredIndex = remainingSections.findIndex((section) => section.slug === "featured" || section.name.trim().toLowerCase() === "featured");
+  const insertAt = featuredIndex >= 0 ? featuredIndex + 1 : Math.min(1, remainingSections.length);
+
+  return [
+    ...remainingSections.slice(0, insertAt),
+    reelsShortsSection,
+    ...remainingSections.slice(insertAt),
+  ];
+}
+
 function sortByConfiguredPricingOrder<T extends { slug: string }>(items: T[], plans?: PricingPlanView[]) {
   if (!plans) return items;
   const configuredOrder = new Map(plans.map((plan, index) => [plan.slug, index]));
@@ -729,7 +763,7 @@ export function SectionIntro({ eyebrow, eyebrowIcon, title, copy }: { eyebrow?: 
   return (
     <div className="mx-auto max-w-3xl text-center">
       {eyebrow ? <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow> : null}
-      <h2 className="yt-title mt-3 text-foreground">{title}</h2>
+      <h2 className="site-section-title mt-3 text-foreground">{title}</h2>
       {copy ? <p className="yt-subtitle mt-5">{copy}</p> : null}
     </div>
   );
@@ -769,7 +803,7 @@ export function WorkflowSection() {
         <div className="grid gap-10 lg:grid-cols-[0.72fr_1.28fr] lg:items-end">
           <div>
             <p className="yt-tag neo-section-label"><Workflow size={16} aria-hidden="true" />How it works</p>
-            <h2 className="mt-3 max-w-xl yt-title neo-ink">How does video editing work?</h2>
+            <h2 className="site-section-title mt-3 max-w-xl neo-ink">How does video editing work?</h2>
             <p className="mt-5 max-w-xl yt-subtitle leading-8 neo-muted">
               Choose the right level of support, send us the project, and keep control through a focused review process.
             </p>
@@ -807,8 +841,9 @@ export function WorkflowSection() {
 export function PortfolioSection({ full = false, sections, className = "" }: { full?: boolean; sections?: PortfolioSectionView[]; className?: string }) {
   const portfolioSections = useMemo(() => {
     const source = sections?.length ? sections : defaultPortfolioSections;
-    return source.filter((section) => section.slug && section.name);
-  }, [sections]);
+    const validSections = source.filter((section) => section.slug && section.name);
+    return full ? validSections : addHomepageReelsShortsSection(validSections);
+  }, [full, sections]);
   const firstTabSlug = portfolioSections[0]?.slug || "featured";
   const [activeTab, setActiveTab] = useState(firstTabSlug);
   const [displayedTab, setDisplayedTab] = useState(firstTabSlug);
@@ -825,6 +860,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
   const [isDraggingTabList, setIsDraggingTabList] = useState(false);
   const [tabIndicator, setTabIndicator] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const activeSection = portfolioSections.find((section) => section.slug === displayedTab) || portfolioSections[0];
+  const isReelsShortsTab = activeSection ? isReelsShortsPortfolioSection(activeSection) : false;
   const hasReferenceExamples = portfolioSections.some((section) => section.videos.some((video) => video.uniqueSellingPoint === "YouTube sample"));
   const displayPortfolio = useMemo(() => buildPortfolioLayout(activeSection?.videos || []), [activeSection]);
 
@@ -977,13 +1013,13 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
         {full ? (
           <div className="portfolio-gallery-intro">
             <div>
-              <h2>What editing style fits your video?</h2>
+              <h2 className="site-section-title">What editing style fits your video?</h2>
               <p>Pick a format, then press play to explore the details.</p>
             </div>
             <span className="portfolio-gallery-note"><Film size={17} aria-hidden="true" /> Watch the full videos</span>
           </div>
         ) : <SectionIntro eyebrow={hasReferenceExamples ? "Editing references" : "Selected work"} eyebrowIcon={Film} title="Explore video editing styles and formats." />}
-        {hasReferenceExamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Videos marked “Reference example” are public videos from the credited channels, shared to illustrate editing styles. Their production and results belong to those creators.</p> : null}
+        {hasReferenceExamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Some videos are public work from credited channels, shown to illustrate editing styles. Their production and results belong to those creators.</p> : null}
 
         <div
           ref={tabListRef}
@@ -1058,7 +1094,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
                   <div className="portfolio-video-caption">
                     <p>{item.creatorName}</p>
                     <h3>{item.title}</h3>
-                    <span>{item.uniqueSellingPoint === "YouTube sample" ? "Reference example" : item.tag || activeSection?.name}</span>
+                    {item.uniqueSellingPoint !== "YouTube sample" ? <span>{item.tag || activeSection?.name}</span> : null}
                   </div>
                 </article>
               ))}
@@ -1066,13 +1102,24 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
           ) : displayPortfolio.length ? (
             <PortfolioScroller ariaLabel={`${activeSection?.name || "Selected"} video reel`}>
               {displayPortfolio.map((item, index) => (
-                <div key={item.id} style={{ animationDelay: `${Math.min(index, 3) * 55}ms` }} className={`neo-portfolio-slide neo-portfolio-slide--enter ${item.orientation === "horizontal" ? "neo-portfolio-slide--landscape" : ""} ${index === 0 ? "neo-portfolio-slide--featured" : ""}`}>
-                  <PortfolioCard item={item} variant="slider" onPlay={playPortfolioItem} />
+                <div key={item.id} style={{ animationDelay: `${Math.min(index, 3) * 55}ms` }} className={`neo-portfolio-slide neo-portfolio-slide--enter ${isReelsShortsTab ? "neo-portfolio-slide--reel" : item.orientation === "horizontal" ? "neo-portfolio-slide--landscape" : ""} ${index === 0 && !isReelsShortsTab ? "neo-portfolio-slide--featured" : ""}`}>
+                  <PortfolioCard item={item} variant={isReelsShortsTab ? "reel" : "slider"} onPlay={playPortfolioItem} />
                 </div>
               ))}
             </PortfolioScroller>
           ) : null}
-          {displayPortfolio.length === 0 ? (
+          {displayPortfolio.length === 0 && isReelsShortsTab ? (
+            <div className="neo-inset neo-portfolio-empty rounded-3xl border border-dashed border-slate-300 px-5 py-12 text-center sm:py-16">
+              <span className="neo-icon-badge mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-[#536779]" aria-hidden="true"><Film size={22} /></span>
+              <h3 className="mt-4 text-lg font-bold neo-ink sm:text-xl">Reels and Shorts, edited for vertical viewing</h3>
+              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 neo-muted">Explore EdiCut’s short-form editing for Instagram Reels, TikTok, and YouTube Shorts, including the service details and package scope.</p>
+              <div className="neo-hero-actions mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <Link className="neo-button neo-button--primary" to="/services/short-form-video-editing">Explore short-form editing</Link>
+                <Link className="neo-button neo-button--secondary" to="/pricing/short-form-video-editing">See Reels &amp; Shorts plans</Link>
+              </div>
+            </div>
+          ) : null}
+          {displayPortfolio.length === 0 && !isReelsShortsTab ? (
             <div className="neo-inset neo-portfolio-empty rounded-3xl border border-dashed border-slate-300 py-16 text-center yt-small font-bold neo-muted">
               No portfolio items found for {activeSection?.name || "this tab"}.
             </div>
@@ -1474,7 +1521,7 @@ function PortfolioCard({
     hero: "aspect-[4/3] sm:aspect-video lg:aspect-auto lg:h-[514px]",
     slider: "h-[240px] w-full sm:h-[320px] lg:h-[340px]",
     wide: "aspect-video",
-    reel: featured ? "aspect-[9/14] lg:h-[514px] lg:aspect-auto" : "aspect-[9/14]",
+    reel: "aspect-[9/16]",
   }[variant];
 
   return (
@@ -1531,8 +1578,7 @@ function PortfolioCard({
 
       {showCaption ? <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
         <p className="yt-tag font-black uppercase text-white/70">{item.creatorName}</p>
-        <h3 className="type-card-title mt-1 text-white">{item.title}</h3>
-        {item.uniqueSellingPoint === "YouTube sample" ? <p className="mt-1 text-xs font-semibold text-white/85">Reference example</p> : null}
+        <h3 className="neo-portfolio-card-title type-card-title mt-1 font-black text-white">{item.title}</h3>
       </div> : <span className="portfolio-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M8 5v14l11-7z" /></svg></span>}
     </button>
   );
@@ -1561,7 +1607,7 @@ export function PricingSection({ comparison = false, plans }: { comparison?: boo
       <div className="mx-auto max-w-7xl">
         <div className="neo-pricing-intro text-center">
           <p className="yt-tag neo-section-label"><CalendarDays size={16} aria-hidden="true" />Choose a monthly package</p>
-          <h2 className="mx-auto mt-3 max-w-3xl yt-title neo-ink">
+          <h2 className="site-section-title mx-auto mt-3 max-w-3xl neo-ink">
             <span className="hidden sm:inline">How much does monthly video editing cost?</span>
             <span className="sm:hidden">Monthly video editing packages.</span>
           </h2>
@@ -1611,7 +1657,7 @@ export function PricingSection({ comparison = false, plans }: { comparison?: boo
         </div>
 
         <p className="mx-auto mt-5 max-w-3xl text-center text-sm font-medium leading-6 neo-muted">
-          Each monthly price reserves the stated editing time across 22 working days. Editing and revisions use those hours; work beyond the monthly capacity is quoted separately. Card payments are currently unavailable.
+          Each monthly price reserves the stated editing time across 24 working days. Editing and feedback use those hours; work beyond the monthly capacity is quoted separately. Card payments are currently unavailable.
         </p>
 
         {comparison ? <ComparisonTable plans={plans} /> : null}
@@ -1637,6 +1683,7 @@ export function ComparisonTable({ plans }: { plans?: PricingPlanView[] } = {}) {
   const keyRows = [
     ["Monthly price", ...comparisonPlans.map((plan) => formatPackagePrice(plan.basePrice))],
     ["Editing hours / month", ...comparisonPlans.map((plan) => String(plan.editingHoursPerMonth))],
+    ["Estimated videos / month", ...comparisonPlans.map((plan) => `${plan.estimatedVideosPerMonth.minimum}–${plan.estimatedVideosPerMonth.maximum}`)],
     ["Editing hours / workday", ...comparisonPlans.map((plan) => String(plan.editingHoursPerWorkday))],
     ["Working days / month", ...comparisonPlans.map((plan) => String(plan.workingDaysPerMonth))],
     ["Editing and revisions", ...comparisonPlans.map(() => "Use reserved hours")],
@@ -1656,7 +1703,7 @@ export function ComparisonTable({ plans }: { plans?: PricingPlanView[] } = {}) {
     <section aria-labelledby="package-comparison-title" className="neo-surface mt-8 rounded-[2rem] p-4 sm:p-6 lg:p-8">
       <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
         <aside className="min-w-0">
-          <h2 id="package-comparison-title" className="max-w-[230px] yt-title neo-ink">Compare monthly video editing packages</h2>
+          <h2 id="package-comparison-title" className="site-section-title max-w-[230px] neo-ink">Compare monthly video editing packages</h2>
           <p className="mt-4 max-w-[280px] yt-small font-medium leading-6 text-slate-700">
             Compare reserved editing time, monthly planning basis, and finishing options across all three plans.
           </p>
@@ -1801,7 +1848,7 @@ export function ContactSection({ compact = false, page = false, status, action =
         {!page ? <div className="neo-surface flex flex-col justify-center rounded-[2rem] p-7 sm:p-10">
           <p className="yt-tag neo-section-label"><MessageCircle size={16} aria-hidden="true" />Contact us</p>
           <p className="neo-contact-invitation hidden">Have a question? Send it below—we’re happy to help.</p>
-          <h2 className="neo-contact-title mt-3 max-w-2xl yt-title neo-ink">
+          <h2 className="site-section-title neo-contact-title mt-3 max-w-2xl neo-ink">
             Need a video editor for your next upload?
           </h2>
           <p className="neo-contact-description mt-5 max-w-2xl yt-subtitle leading-8 neo-muted">
@@ -1813,7 +1860,7 @@ export function ContactSection({ compact = false, page = false, status, action =
         </div> : null}
         <form method="post" action={action} data-analytics-form="contact_inquiry" className="neo-card contact-form grid gap-4 rounded-[2rem] p-5 sm:p-7" onSubmit={handleSubmit} aria-busy={submitting || navigation.state !== "idle"}>
           <input type="hidden" name="g-recaptcha-response" value="" />
-          {page ? <div className="contact-form-heading"><h2>What video editing help do you need?</h2><p>Tell us a little about your project. We&apos;ll take it from here.</p></div> : null}
+          {page ? <div className="contact-form-heading"><h2 className="site-section-title">What video editing help do you need?</h2><p>Tell us a little about your project. We&apos;ll take it from here.</p></div> : null}
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             <Input label={page ? "Your name" : "Name"} name="name" autoComplete="name" required compact={compact} minLength={2} maxLength={120} placeholder={page ? "Alex Morgan" : undefined} />
             <Input label={page ? "Email address" : "Email"} name="email" type="email" autoComplete="email" required compact={compact} maxLength={254} placeholder={page ? "you@example.com" : undefined} />

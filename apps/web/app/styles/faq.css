@@ -1,7 +1,7 @@
 .neo-home .site-faq { display: grid; width: min(1180px, calc(100% - 80px)); margin-inline: auto; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: center; gap: 48px; padding-block: 80px; padding-inline: 0; color: var(--neo-ink); }
 .site-faq__intro { align-self: center; min-width: 0; padding-block: 8px; }
 .neo-home .site-faq__kicker { margin: 0 0 20px; color: #526170; font-size: 12px; font-weight: 650; line-height: 1.5; }
-.neo-home .site-faq__title { margin: 0; font-size: clamp(30px, 3vw, 42px); font-weight: 750; line-height: 1.12; letter-spacing: -.045em; text-wrap: balance; }
+.neo-home .site-faq__title { margin: 0; font-size: var(--type-size-section-title); font-weight: var(--type-weight-section-title); line-height: var(--type-leading-section-title); letter-spacing: var(--type-tracking-section-title); text-wrap: balance; }
 .neo-home .site-faq__description { max-width: 30ch; margin: 18px 0 0; color: #526170; font-size: 15px; line-height: 1.7; text-wrap: pretty; }
 .site-faq__list { display: flex; min-width: 0; flex-direction: column; gap: 14px; }
 .neo-home .site-faq__item { border-radius: 18px; transition: background 350ms ease, box-shadow 350ms ease; }
@@ -28,7 +28,6 @@
   .neo-home .site-faq { width: calc(100% - 32px); grid-template-columns: 1fr; gap: 28px; padding-block: 56px; }
   .site-faq__intro { align-self: start; padding: 0; text-align: center; }
   .neo-home .site-faq__kicker { margin: 0 auto 16px; }
-  .neo-home .site-faq__title { font-size: clamp(28px, 7vw, 38px); }
   .neo-home .site-faq__description { margin: 16px auto 0; }
   .neo-home .site-faq__question { min-height: 72px; font-size: 15px; gap: 16px; padding: 18px; }
   .neo-home .site-faq__answer p { padding-inline: 18px; }

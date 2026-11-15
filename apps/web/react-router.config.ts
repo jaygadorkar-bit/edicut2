@@ -35,12 +35,19 @@ async function getActivePackageSlugsForPrerender() {
   const savedValue = (rows[0] as { value?: unknown } | undefined)?.value;
   if (savedValue == null) return ALL_EDITING_PACKAGES.map((item) => item.slug);
 
-  let savedPackages: unknown;
+  let parsedPricing: unknown;
   try {
-    savedPackages = typeof savedValue === "string" ? JSON.parse(savedValue) : savedValue;
+    parsedPricing = typeof savedValue === "string" ? JSON.parse(savedValue) : savedValue;
   } catch {
     throw new Error("Static prerendering found malformed saved pricing data.");
   }
+  const savedPackages = Array.isArray(parsedPricing)
+    ? parsedPricing
+    : parsedPricing && typeof parsedPricing === "object"
+      && (parsedPricing as { version?: unknown }).version === 1
+      && Array.isArray((parsedPricing as { packages?: unknown }).packages)
+      ? (parsedPricing as { packages: unknown[] }).packages
+      : null;
   if (!Array.isArray(savedPackages)) throw new Error("Static prerendering found malformed saved pricing data.");
 
   const catalogSlugs = new Set(ALL_EDITING_PACKAGES.map((item) => item.slug));

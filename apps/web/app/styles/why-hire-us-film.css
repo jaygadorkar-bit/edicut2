@@ -126,6 +126,24 @@
 
 .studio-film--no-plan .studio-film__copy { grid-row: 1 / span 2; align-self: center; }
 
+/* Give the homepage film the full section width when its adjacent copy is omitted. */
+.why-hire .studio-film__screen {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0;
+  min-height: 0;
+  padding: 12px 0 24px;
+}
+
+.why-hire .studio-film__media {
+  grid-column: 1;
+  grid-row: 1;
+  width: min(100%, 860px);
+  max-width: 860px;
+}
+
+.why-hire .studio-film__artwork { max-width: 860px; }
+
 @media (max-width: 1023px) {
   .studio-film__screen { padding: 28px 4px 32px; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 24px; min-height: 400px; }
   .studio-film__brand { font-size: 12px; margin-bottom: 20px; }
@@ -147,6 +165,8 @@
   .studio-film .studio-film__title--scene { font-size: 34px; }
   .studio-film .studio-film__description { max-width: 390px; font-size: 15px; margin: 14px auto 0; }
   .studio-film__controls { margin-top: 0; }
+  .why-hire .studio-film__screen { padding: 16px 4px 24px; }
+  .why-hire .studio-film__media { width: 100%; }
   .studio-film__watch .studio-film__play-icon { --play-breathe-scale: 1.055; }
   .offer-artwork--desktop { display: none; }
   .offer-artwork--mobile { display: block; }

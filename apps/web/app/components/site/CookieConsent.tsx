@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Cookie, X } from "lucide-react";
 import { Link } from "react-router";
 import { setSiteAnalyticsConsent, SITE_ANALYTICS_CONSENT_KEY } from "../../lib/site-analytics";
 
@@ -7,8 +8,41 @@ type ConsentState = {
   marketing: boolean;
 };
 
+const COOKIE_DISMISSAL_KEY = "edicut-cookie-consent-dismissed";
+
+function wasCookieNoticeDismissed() {
+  try {
+    return window.sessionStorage.getItem(COOKIE_DISMISSAL_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function CookieConsent() {
   const [isVisible, setIsVisible] = useState(true);
+  const noticeRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const notice = noticeRef.current;
+    if (!isVisible || !notice) return;
+
+    // Keep support above the banner even when copy wraps or text is enlarged.
+    const updateHeight = () => {
+      document.documentElement.style.setProperty(
+        "--edicut-cookie-consent-height",
+        `${notice.getBoundingClientRect().height}px`,
+      );
+    };
+    updateHeight();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateHeight);
+    observer?.observe(notice);
+    window.addEventListener("resize", updateHeight);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateHeight);
+      document.documentElement.style.removeProperty("--edicut-cookie-consent-height");
+    };
+  }, [isVisible]);
 
   useEffect(() => {
     try {
@@ -27,9 +61,15 @@ export function CookieConsent() {
           return;
         }
       }
-      document.documentElement.removeAttribute("data-edicut-consent");
+      if (wasCookieNoticeDismissed()) {
+        setSiteAnalyticsConsent(false);
+        document.documentElement.dataset.edicutConsent = "dismissed";
+        setIsVisible(false);
+        return;
+      }
+      document.documentElement.dataset.edicutConsent = "pending";
     } catch {
-      document.documentElement.removeAttribute("data-edicut-consent");
+      document.documentElement.dataset.edicutConsent = "pending";
     }
 
     setSiteAnalyticsConsent(false);
@@ -45,6 +85,11 @@ export function CookieConsent() {
     } catch {
       // The choice still applies for the current page when storage is unavailable.
     }
+    try {
+      window.sessionStorage.removeItem(COOKIE_DISMISSAL_KEY);
+    } catch {
+      // Saving a consent choice still works when session storage is unavailable.
+    }
 
     setSiteAnalyticsConsent(next.analytics);
     document.documentElement.dataset.edicutConsent = "saved";
@@ -54,51 +99,62 @@ export function CookieConsent() {
 
   if (!isVisible) return null;
 
+  function dismissNotice() {
+    try {
+      window.sessionStorage.setItem(COOKIE_DISMISSAL_KEY, "true");
+    } catch {
+      // The notice stays dismissed for this mount when session storage is unavailable.
+    }
+    document.documentElement.dataset.edicutConsent = "dismissed";
+    setIsVisible(false);
+  }
+
   return (
     <aside
+      ref={noticeRef}
       id="edicut-cookie-consent"
-      className="fixed bottom-3 right-3 z-[90] w-[min(21rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--neo-line)] bg-[var(--neo-bg)] p-3 text-[var(--neo-ink)] shadow-[0_20px_55px_-24px_var(--neo-shadow-dark)] sm:bottom-4 sm:right-4 lg:left-4 lg:right-auto"
+      className="edicut-cookie-consent"
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-description"
     >
-      <>
-        <div className="flex items-center gap-2.5">
-          <span className="material-symbols-outlined mt-0.5 text-[18px] text-[var(--neo-muted)]" aria-hidden="true">cookie</span>
-          <div className="min-w-0 flex-1">
-            <h2 id="cookie-consent-title" className="text-sm font-black tracking-tight sm:text-base">We value your privacy</h2>
+      <div className="edicut-cookie-consent__inner">
+        <div className="edicut-cookie-consent__copy">
+          <div className="edicut-cookie-consent__heading">
+            <Cookie size={20} strokeWidth={1.8} aria-hidden="true" />
+            <h2 id="cookie-consent-title">We value your privacy</h2>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsVisible(false)}
-            aria-label="Close cookie notice"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--neo-muted)] transition-colors hover:text-[var(--neo-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--neo-muted)]"
-          >
-            <span className="material-symbols-outlined text-sm sm:text-base" aria-hidden="true">close</span>
-          </button>
+          <p id="cookie-consent-description">
+            Essential cookies keep EdiCut working. Optional cookies help us improve the site and measure marketing. Read our{" "}
+            <Link to="/privacy">Cookie Policy</Link>.
+          </p>
         </div>
 
-        <p id="cookie-consent-description" className="mt-0.5 text-xs leading-4 text-[var(--neo-muted)]">
-          Essential cookies run the site. Optional cookies help us improve it. Read our{" "}
-          <Link to="/privacy" className="font-bold underline underline-offset-2 hover:text-primary">Cookie Policy</Link>.
-        </p>
-
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="edicut-cookie-consent__actions">
           <button
             type="button"
             onClick={() => saveConsent({ analytics: false, marketing: false })}
-            className="neo-button neo-button--pill w-full min-w-0 whitespace-normal !min-h-11 !px-1 !py-2 !text-xs !leading-4"
+            className="edicut-cookie-consent__button"
           >
-            Accept essential
+            Essential only
           </button>
           <button
             type="button"
             onClick={() => saveConsent({ analytics: true, marketing: true })}
-            className="neo-button neo-button--pill w-full min-w-0 whitespace-normal !min-h-11 !px-1 !py-2 !text-xs !leading-4"
+            className="edicut-cookie-consent__button edicut-cookie-consent__button--accept"
           >
             Accept all
           </button>
         </div>
-      </>
+        <button
+          type="button"
+          onClick={dismissNotice}
+          aria-label="Close cookie notice"
+          title="Close without accepting optional cookies"
+          className="edicut-cookie-consent__close"
+        >
+          <X size={19} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </div>
     </aside>
   );
 }

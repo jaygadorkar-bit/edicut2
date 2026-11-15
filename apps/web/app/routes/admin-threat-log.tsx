@@ -66,12 +66,14 @@ export default function AdminThreatLogRoute() {
         </div>
       )}
     >
+      <div className="admin-mobile-route admin-mobile-route--threat-log">
       <section className="mb-6" aria-labelledby="admin-threat-log-heading">
         <p className="neo-workspace__eyebrow">Cloudflare firewall events</p>
         <h1 id="admin-threat-log-heading" className="neo-workspace__title mt-1">Threat log</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687583]">Review recent security actions and investigate their route, source, country, and exact time.</p>
       </section>
       <SecurityLogDashboard kind="threats" snapshot={snapshot} />
+      </div>
     </AdminPanelShell>
   );
 }

@@ -1,0 +1,38 @@
+{
+  "title": "EdiCut 15-second promo audio audit and mix",
+  "audited_video": {
+    "file": "edicut-stickman-promo-15s.mp4",
+    "duration_seconds": 15.0,
+    "streams": ["H.264 video", "AAC stereo audio at 48 kHz"],
+    "audio_stream_count": 1,
+    "audio_is_silent": false,
+    "integrated_loudness_lufs": -16.29,
+    "true_peak_dbtp": -3.27,
+    "note": "The current MP4 has an audio stream with substantial signal. Stream inspection alone cannot establish that it contains the intended voiceover and promo music."
+  },
+  "sources": {
+    "voiceover": "voiceover-knox.wav",
+    "voiceover_duration_seconds": 14.52,
+    "voiceover_integrated_loudness_lufs": -16.48,
+    "voiceover_true_peak_dbtp": -1.10,
+    "music": "../../media/audio/EdiCut — Whistle-Led Promo Score.m4a",
+    "music_duration_seconds": 178.709,
+    "music_integrated_loudness_lufs_full_source": -16.61,
+    "music_true_peak_dbtp_full_source": 0.10
+  },
+  "new_mix": {
+    "file": "upbeat-promo-mix.wav",
+    "duration_seconds": 15.0,
+    "format": "PCM signed 24-bit, 48 kHz, stereo",
+    "measured_integrated_loudness_lufs": -15.38,
+    "measured_true_peak_dbtp": -3.36,
+    "measured_loudness_range_lu": 2.4,
+    "mix_approach": "Voice normalized to -16 LUFS and centered in stereo; first 15 seconds of music normalized to -24 LUFS, with 0.25-second fade-in and 0.8-second fade-out. Mixes both sources at their set levels with peak limiting and final loudness control. Music is kept approximately 8 LU below voice before summing; no aggressive voice-triggered ducking is applied."
+  },
+  "verification": [
+    "ffprobe confirmed new WAV duration, stereo channel count, 48 kHz sample rate and 24-bit PCM codec.",
+    "FFmpeg loudness analysis measured the new mix at -15.38 LUFS integrated and -3.36 dBTP.",
+    "FFmpeg silence scan found no silence longer than 150 ms below -45 dBFS in the new mix."
+  ],
+  "ffmpeg_filter_graph": "[0:a]atrim=0:15,asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-2:LRA=7,pan=stereo|c0=c0|c1=c0[vo];[1:a]atrim=0:15,asetpts=PTS-STARTPTS,loudnorm=I=-24:TP=-6:LRA=7,afade=t=in:st=0:d=0.25,afade=t=out:st=14.2:d=0.8[music];[music][vo]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.84:attack=5:release=80,loudnorm=I=-15:TP=-1.5:LRA=11,apad=whole_dur=15,atrim=0:15,aresample=48000[out]"
+}

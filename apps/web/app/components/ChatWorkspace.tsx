@@ -180,7 +180,7 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
       </div>
     </div>;
   const content = <div className={`chat-workspace ${ticketView ? 'chat-workspace--tickets' : actor.admin ? 'chat-workspace--admin' : !staff ? 'chat-workspace--client-project' : ''}`}>
-    {ticketView || (staff && !actor.admin) ? <div className="chat-page-heading"><div><h2>{ticketView ? 'Support tickets' : "Team inbox"}</h2><p>{ticketView ? staff ? 'Help customers, follow up, and resolve issues.' : 'Tell us what’s happening. Our support team will help.' : 'Customers, admins, and the assigned project manager, together.'}</p></div>
+    {ticketView || (staff && !actor.admin) ? <div className="chat-page-heading"><div><h2 className="site-section-title">{ticketView ? 'Support tickets' : "Team inbox"}</h2><p>{ticketView ? staff ? 'Help customers, follow up, and resolve issues.' : 'Tell us what’s happening. Our support team will help.' : 'Customers, admins, and the assigned project manager, together.'}</p></div>
       {ticketView && !staff ? <button type="button" className="chat-primary-button ticket-new-button" disabled={!state.ready} onClick={() => setShowNew(true)}><Plus size={17} aria-hidden="true" />Start a ticket</button> :
       <span className={`chat-connection ${status === "Live" ? "is-live" : ""}`} role="status"><span aria-hidden="true" />{status}</span>}</div> : null}
     {!state.ready ? <p className="chat-notice" role="status">Chat is being set up. Conversations will be available once setup is complete.</p> : null}

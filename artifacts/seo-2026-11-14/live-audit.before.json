@@ -1,0 +1,1071 @@
+{
+  "generatedAt": "2026-11-14T00:34:16.732Z",
+  "origin": "https://edicut.com",
+  "mode": "baseline",
+  "sitemap": {
+    "url": "https://edicut.com/sitemap.xml",
+    "pageCount": 27,
+    "paths": [
+      "/",
+      "/why-hire-us",
+      "/services",
+      "/services/youtube-video-editing",
+      "/services/podcast-video-editing",
+      "/services/short-form-video-editing",
+      "/services/gaming-video-editing",
+      "/services/youtube-thumbnail-design",
+      "/pricing",
+      "/portfolio",
+      "/faq",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/blog",
+      "/blog/how-to-choose-youtube-video-editing-service",
+      "/blog/youtube-video-editing-brief-checklist",
+      "/blog/repurpose-youtube-videos-into-shorts",
+      "/blog/3-reasons-why-you-should-hire-edicut",
+      "/blog/youtube-audience-retention-editing-checklist",
+      "/blog/video-podcast-editing-checklist",
+      "/pricing/creator",
+      "/pricing/creator-plus",
+      "/pricing/creator-pro",
+      "/pricing/short-form-video-editing",
+      "/pricing/single-creator",
+      "/pricing/single-feature"
+    ]
+  },
+  "summary": {
+    "checkedPages": 27,
+    "checkedAssets": 10,
+    "issueCount": 4,
+    "passed": false
+  },
+  "pages": [
+    {
+      "path": "/",
+      "url": "https://edicut.com/",
+      "status": 200,
+      "canonical": "https://edicut.com/",
+      "title": "Video Editing Service for YouTube, Instagram, Facebook & TikTok | EdiCut",
+      "description": "Need a YouTube video editor? EdiCut edits long-form videos, Shorts, podcast episodes, and thumbnails with clear scope, revisions, and a managed review process.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPoint",
+        "Organization",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/why-hire-us",
+      "url": "https://edicut.com/why-hire-us",
+      "status": 200,
+      "canonical": "https://edicut.com/why-hire-us",
+      "title": "Why Hire a YouTube Video Editor? | EdiCut",
+      "description": "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services",
+      "url": "https://edicut.com/services",
+      "status": 200,
+      "canonical": "https://edicut.com/services",
+      "title": "Video Editing Services for YouTube & Podcasts | EdiCut",
+      "description": "Compare video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. See each service's scope and choose support for your next upload.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "CollectionPage",
+        "ItemList",
+        "ListItem"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services/youtube-video-editing",
+        "/services/podcast-video-editing",
+        "/services/short-form-video-editing",
+        "/services/gaming-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services/youtube-video-editing",
+      "url": "https://edicut.com/services/youtube-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/youtube-video-editing",
+      "title": "YouTube Video Editor for Creators | EdiCut",
+      "description": "Looking for a video editor for your YouTube channel? EdiCut edits tutorials, commentary, reviews, education, and vlogs with clear scope and package options.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-thumbnail-design",
+        "/services/short-form-video-editing",
+        "/services/podcast-video-editing",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services/podcast-video-editing",
+      "url": "https://edicut.com/services/podcast-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/podcast-video-editing",
+      "title": "Podcast Video Editing Services | EdiCut",
+      "description": "Shape interviews and video podcasts with EdiCut. Plan camera cuts, dialogue cleanup, episode structure, and optional social clips around your recording.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/short-form-video-editing",
+        "/services/youtube-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services/short-form-video-editing",
+      "url": "https://edicut.com/services/short-form-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/short-form-video-editing",
+      "title": "Short-Form Video Editing for Shorts, Reels & TikTok | EdiCut",
+      "description": "Create focused Shorts, Reels, and TikTok videos with EdiCut. Plan hooks, vertical framing, readable captions, and cutdowns from longer recordings.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/pricing/short-form-video-editing",
+        "/services/podcast-video-editing",
+        "/services/youtube-video-editing",
+        "/services/gaming-video-editing",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services/gaming-video-editing",
+      "url": "https://edicut.com/services/gaming-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/gaming-video-editing",
+      "title": "Gaming Video Editing Services for Creators | EdiCut",
+      "description": "Build gaming videos from gameplay, commentary, and stream recordings with EdiCut. Plan highlights, timing, sound, and channel style before the edit.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/services/youtube-thumbnail-design",
+      "url": "https://edicut.com/services/youtube-thumbnail-design",
+      "status": 200,
+      "canonical": "https://edicut.com/services/youtube-thumbnail-design",
+      "title": "YouTube Thumbnail Design for Creator Videos | EdiCut",
+      "description": "Plan a clear YouTube thumbnail with EdiCut. Align the concept with your video title, supply useful source images, and review the design at a small size.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-video-editing",
+        "/services/gaming-video-editing",
+        "/services/podcast-video-editing",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing",
+      "url": "https://edicut.com/pricing",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing",
+      "title": "Video Editing Cost & Packages | EdiCut",
+      "description": "Compare video editing costs for single videos and monthly packages. Review footage limits, monthly editing capacity, and included services before choosing.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/portfolio",
+      "url": "https://edicut.com/portfolio",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio",
+      "title": "Video Editing Examples for YouTube & Podcasts | EdiCut",
+      "description": "Explore credited video editing references for YouTube, podcasts, gaming, and commercial formats. Use the examples to plan a style for your next edit.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/faq",
+      "url": "https://edicut.com/faq",
+      "status": 200,
+      "canonical": "https://edicut.com/faq",
+      "title": "Video Editing FAQs: Pricing & Process | EdiCut",
+      "description": "Find answers about video editing packages, footage, revisions, turnaround, and delivery for YouTube videos, Shorts, podcasts, and gaming.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/contact",
+      "url": "https://edicut.com/contact",
+      "status": 200,
+      "canonical": "https://edicut.com/contact",
+      "title": "Contact a Video Editor for YouTube | EdiCut",
+      "description": "Tell EdiCut about your YouTube, podcast, Shorts, or gaming video. We will recommend a video editing service and package for your footage and schedule.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/privacy",
+      "url": "https://edicut.com/privacy",
+      "status": 200,
+      "canonical": "https://edicut.com/privacy",
+      "title": "Privacy Policy | EdiCut",
+      "description": "Read how EdiCut handles account details, creator project data, source-footage links, billing information, and confidential materials.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/terms",
+      "url": "https://edicut.com/terms",
+      "status": 200,
+      "canonical": "https://edicut.com/terms",
+      "title": "Terms of Service | EdiCut",
+      "description": "Review EdiCut service scope, video editing plans, estimates, project billing, revisions, refunds, and cancellation terms.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/blog",
+      "url": "https://edicut.com/blog",
+      "status": 200,
+      "canonical": "https://edicut.com/blog",
+      "title": "Video Editing Guides & Studio Insights | EdiCut Blog",
+      "description": "Explore EdiCut’s video editing guides and studio insights: choose an editing partner, plan your brief, repurpose videos, and understand our service.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ItemList",
+        "ListItem",
+        "Organization"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/video-podcast-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/choose-editing-partner.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/how-to-choose-youtube-video-editing-service",
+      "url": "https://edicut.com/blog/how-to-choose-youtube-video-editing-service",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/how-to-choose-youtube-video-editing-service",
+      "title": "How to Choose a YouTube Video Editing Service | EdiCut",
+      "description": "Compare YouTube video editing services by portfolio, scope, revisions, and review workflow. Use EdiCut’s checklist to choose an editor for your channel.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/video-podcast-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/choose-editing-partner.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/youtube-video-editing-brief-checklist",
+      "url": "https://edicut.com/blog/youtube-video-editing-brief-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/youtube-video-editing-brief-checklist",
+      "title": "YouTube Video Editing Brief Checklist + Sample | EdiCut",
+      "description": "Use EdiCut’s YouTube video editing brief checklist and sample to share your audience, footage, style references, deliverables, and clear revision notes.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/video-brief-checklist.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/repurpose-youtube-videos-into-shorts",
+      "url": "https://edicut.com/blog/repurpose-youtube-videos-into-shorts",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/repurpose-youtube-videos-into-shorts",
+      "title": "How to Repurpose YouTube Videos Into Shorts | EdiCut",
+      "description": "Learn how to repurpose YouTube videos into Shorts: select a complete idea, reframe for vertical viewing, check captions, and plan the edit with EdiCut.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/creator-video-to-shorts.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/3-reasons-why-you-should-hire-edicut",
+      "url": "https://edicut.com/blog/3-reasons-why-you-should-hire-edicut",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/3-reasons-why-you-should-hire-edicut",
+      "title": "EdiCut Video Editing: 3 Reasons for Creators",
+      "description": "Explore EdiCut’s video editing service: project management, thoughtful craft with human review, and clear single-video or monthly packages for YouTube creators.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/edicut-editing-team.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/youtube-audience-retention-editing-checklist",
+      "url": "https://edicut.com/blog/youtube-audience-retention-editing-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/youtube-audience-retention-editing-checklist",
+      "title": "YouTube Audience Retention Editing Checklist | EdiCut",
+      "description": "Use this YouTube audience retention editing checklist to review openings, pacing, visuals, and sound, then turn observations into clear notes for your editor.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/audience-retention-editing.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/blog/video-podcast-editing-checklist",
+      "url": "https://edicut.com/blog/video-podcast-editing-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/video-podcast-editing-checklist",
+      "title": "Video Podcast Editing Checklist for Creators | EdiCut",
+      "description": "Prepare a video podcast edit with this checklist for camera files, separate audio, sync, conversation cuts, captions, full episodes, clips, and final review.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/podcast-video-editing",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/video-podcast-workflow.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/favicon.png"
+      ]
+    },
+    {
+      "path": "/pricing/creator",
+      "url": "https://edicut.com/pricing/creator",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator",
+      "title": "Essential Monthly Video Editing Package | EdiCut",
+      "description": "Essential includes 96 monthly editing hours (4–6 estimated videos per month), 4 hours per workday across 24 working days, and 1 dedicated editor. A free thumbnail comes with every edited video.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing/creator-plus",
+      "url": "https://edicut.com/pricing/creator-plus",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator-plus",
+      "title": "Pro Monthly Video Editing Package | EdiCut",
+      "description": "Pro includes 192 monthly editing hours (8–12 estimated videos per month), 8 hours per workday across 24 working days, and 1 dedicated editor. A free thumbnail comes with every edited video.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing/creator-pro",
+      "url": "https://edicut.com/pricing/creator-pro",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator-pro",
+      "title": "Max Monthly Video Editing Package | EdiCut",
+      "description": "Max includes 384 monthly editing hours (16–24 estimated videos per month), 16 hours per workday across 24 working days, and 2 dedicated editors. A free thumbnail comes with every edited video.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing/short-form-video-editing",
+      "url": "https://edicut.com/pricing/short-form-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/short-form-video-editing",
+      "title": "Short-Form Video Editing | Reels, TikTok & Shorts | EdiCut",
+      "description": "Order a $20 short-form video edit for TikTok, Instagram Reels, or YouTube Shorts. One vertical, captioned edit up to 60 seconds, a free thumbnail, and at least 2 revision rounds are included.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "Service"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services/short-form-video-editing",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing/single-creator",
+      "url": "https://edicut.com/pricing/single-creator",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/single-creator",
+      "title": "Creator Video Editing Package | EdiCut",
+      "description": "One standard long-form edit, up to 8 minutes finished from up to 60 minutes of footage, with 2 revisions and a free thumbnail included. See the current scope and price.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    },
+    {
+      "path": "/pricing/single-feature",
+      "url": "https://edicut.com/pricing/single-feature",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/single-feature",
+      "title": "Feature Video Editing Package | EdiCut",
+      "description": "One feature-length edit, up to 30 minutes finished from up to 240 minutes of footage, with 3 revisions and a free thumbnail included. See the current scope and price.",
+      "h1Count": 1,
+      "schemaTypes": [],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "url": "https://edicut.com/images/edicut-homepage-share-2026.png",
+      "status": 200,
+      "contentType": "image/png"
+    },
+    {
+      "url": "https://edicut.com/favicon.ico?v=d8469f69",
+      "status": 200,
+      "contentType": "image/vnd.microsoft.icon"
+    },
+    {
+      "url": "https://edicut.com/favicon.svg?v=31b9f7e0",
+      "status": 200,
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "https://edicut.com/favicon.png",
+      "status": 200,
+      "contentType": "image/png"
+    },
+    {
+      "url": "https://edicut.com/images/blog/choose-editing-partner.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/video-brief-checklist.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/creator-video-to-shorts.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/edicut-editing-team.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/audience-retention-editing.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/video-podcast-workflow.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    }
+  ],
+  "redirects": [
+    {
+      "url": "https://edicut.com/services/?utm_source=seo-audit",
+      "status": 200,
+      "location": null
+    },
+    {
+      "url": "https://edicut.com/pricing/creator-plus/?utm_source=seo-audit",
+      "status": 200,
+      "location": null
+    }
+  ],
+  "unknown404": {
+    "url": "https://edicut.com/seo-audit-missing-1794616458377",
+    "status": 404,
+    "robots": "",
+    "cacheControl": ""
+  },
+  "signin": {
+    "url": "https://edicut.com/signin",
+    "finalUrl": "https://edicut.com/signin",
+    "status": 200,
+    "robots": "noindex, nofollow, noarchive",
+    "metaRobots": "noindex, nofollow, noarchive"
+  },
+  "issues": [
+    {
+      "code": "slash-redirect",
+      "url": "https://edicut.com/pricing/creator-plus/?utm_source=seo-audit",
+      "message": "Expected 308 to /pricing/creator-plus preserving utm_source=seo-audit; got 200 without Location."
+    },
+    {
+      "code": "slash-redirect",
+      "url": "https://edicut.com/services/?utm_source=seo-audit",
+      "message": "Expected 308 to /services preserving utm_source=seo-audit; got 200 without Location."
+    },
+    {
+      "code": "unknown-robots",
+      "url": "https://edicut.com/seo-audit-missing-1794616458377",
+      "message": "Unknown 404 lacks X-Robots-Tag noindex (found none)."
+    },
+    {
+      "code": "unknown-cache",
+      "url": "https://edicut.com/seo-audit-missing-1794616458377",
+      "message": "Unknown 404 lacks Cache-Control no-store (found none)."
+    }
+  ]
+}

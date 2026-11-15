@@ -1,0 +1,8 @@
+{
+  "name": "edicut-web",
+  "account_id": "f2c46bb116722bcb7dc4be44e500154b",
+  "main": "./release-db-probe.ts",
+  "compatibility_date": "2026-04-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [{ "binding": "SUPABASE_HYPERDRIVE", "id": "3419622095a448329b465a6ea07bdd1e" }]
+}

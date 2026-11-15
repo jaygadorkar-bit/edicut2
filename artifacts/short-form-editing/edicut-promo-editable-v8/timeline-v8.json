@@ -1,0 +1,37 @@
+{
+  "version": "v8",
+  "fps": 24,
+  "total_duration_seconds": 45,
+  "story_duration_seconds": 41,
+  "outro_duration_seconds": 4,
+  "story_shot_count": 16,
+  "average_story_shot_seconds": 2.5625,
+  "maximum_story_hold_seconds": 3.5,
+  "audio": "../promo-mix-45s.wav",
+  "captions": {
+    "720": "captions-karaoke-720.ass",
+    "1080": "captions-karaoke-1080.ass"
+  },
+  "transition_policy": "Hard cuts preserve the approved VO-aligned shot boundaries. Optional 3-4 frame dissolves at 12.75s and 27s are deferred unless they can preserve those exact boundaries.",
+  "handoff_reference": "reference-handoff-standing.png",
+  "source_audit_status": "720p standing workbench and handoff sources audited at every second; 720p master rendered and validated. Both 1080p standing replacement clips passed visual spot-checks and full decode; 1080p master rendered and validated. Other four source types are retained from v7.",
+  "shots": [
+    { "id": "editwide", "start": 0, "end": 3, "source": "editing", "source_start": 0, "zoom": 1.0, "framing": "wide", "voiceover_anchor": "At EdiCut, leave the editing to us." },
+    { "id": "makerwide", "start": 3, "end": 5.5, "source": "recording", "source_start": 0, "zoom": 1.0, "framing": "standing workbench, wide", "voiceover_anchor": "You keep creating while our team takes care of every cut." },
+    { "id": "editdetail", "start": 5.5, "end": 7, "source": "edit-detail", "source_start": 0, "zoom": 1.15, "crop_x": 0.62, "framing": "detail", "voiceover_anchor": "...takes care of every cut. Record more..." },
+    { "id": "makertightbowl", "start": 7, "end": 9.25, "source": "recording", "source_start": 6, "zoom": 1.18, "crop_x": 0.62, "crop_y": 0.58, "framing": "standing workbench, tight clay detail", "voiceover_anchor": "Record more of what you love; share it..." },
+    { "id": "audience", "start": 9.25, "end": 12.75, "source": "audience", "source_start": 0, "zoom": 1.08, "framing": "medium", "voiceover_anchor": "...share it consistently, and give your audience more reasons to come back." },
+    { "id": "handoff", "start": 12.75, "end": 15.5, "source": "handoff", "source_start": 0, "zoom": 1.1, "crop_x": 0.55, "framing": "standing handoff, medium", "voiceover_anchor": "Send us your footage and watch our expert editors..." },
+    { "id": "editwide-2", "start": 15.5, "end": 18, "source": "editing", "source_start": 5, "zoom": 1.0, "framing": "wide", "voiceover_anchor": "...watch our expert editors shape it into a polished masterpiece." },
+    { "id": "editdetailtimeline", "start": 18, "end": 20, "source": "edit-detail", "source_start": 3, "zoom": 1.18, "crop_x": 0.58, "framing": "timeline detail", "voiceover_anchor": "We bring the moments together, refine the pacing..." },
+    { "id": "editdetailcolorcrop", "start": 20, "end": 22, "source": "edit-detail", "source_start": 5, "zoom": 1.18, "crop_x": 0.74, "framing": "color and crop detail", "voiceover_anchor": "...refine the pacing, and make every video..." },
+    { "id": "creatorbooktight", "start": 22, "end": 24.5, "source": "editing", "source_start": 8, "zoom": 1.16, "crop_x": 0.66, "crop_y": 0.58, "framing": "tight book detail", "voiceover_anchor": "...ready to represent your best work..." },
+    { "id": "makerlate", "start": 24.5, "end": 27, "source": "recording", "source_start": 10, "zoom": 1.1, "crop_x": 0.62, "crop_y": 0.56, "framing": "standing workbench, medium maker shot", "voiceover_anchor": "...without adding another task to your day." },
+    { "id": "publish", "start": 27, "end": 29.5, "source": "publishing", "source_start": 0, "zoom": 1.0, "framing": "wide", "voiceover_anchor": "Publish more with less effort..." },
+    { "id": "audienceothermoment", "start": 29.5, "end": 32, "source": "audience", "source_start": 10, "zoom": 1.08, "framing": "audience reaction", "voiceover_anchor": "...keep your creative momentum moving. EdiCut is your one-stop solution..." },
+    { "id": "handoffpreview", "start": 32, "end": 35, "source": "handoff", "source_start": 6, "zoom": 1.12, "crop_x": 0.55, "framing": "standing handoff, console preview", "voiceover_anchor": "...one-stop solution for content creation..." },
+    { "id": "editdetailbowlpreview", "start": 35, "end": 38, "source": "edit-detail", "source_start": 9, "zoom": 1.18, "crop_x": 0.72, "framing": "bowl preview detail", "voiceover_anchor": "...from raw footage to finished video." },
+    { "id": "makerfinishedbowl", "start": 38, "end": 41, "source": "recording", "source_start": 12, "zoom": 1.16, "crop_x": 0.62, "crop_y": 0.58, "framing": "standing workbench, finished bowl", "voiceover_anchor": "You create. We make it ready to share." },
+    { "id": "existinglogo", "start": 41, "end": 45, "source": "outro", "source_start": 0, "zoom": 1.0, "framing": "logo on cream", "voiceover_anchor": "Keep the existing four-second logo outro and exact audio tail." }
+  ]
+}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouteLoaderData } from "react-router";
 
 type ConfirmSignOutButtonProps = {
@@ -22,21 +22,22 @@ export function ConfirmSignOutButton({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  const openDialog = () => {
     const dialog = dialogRef.current;
-    const trigger = triggerRef.current;
     if (!dialog) return;
 
     if (!dialog.open) dialog.showModal();
+    setIsOpen(true);
     cancelRef.current?.focus({ preventScroll: true });
-    return () => {
-      if (dialog.open) dialog.close();
-      queueMicrotask(() => {
-        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-      });
-    };
-  }, [isOpen]);
+  };
+
+  const closeDialog = () => {
+    if (dialogRef.current?.open) dialogRef.current.close();
+    setIsOpen(false);
+    queueMicrotask(() => {
+      if (triggerRef.current?.isConnected) triggerRef.current.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <div className={wrapperClassName}>
@@ -48,52 +49,56 @@ export function ConfirmSignOutButton({
         aria-haspopup="dialog"
         aria-controls={`${id}-dialog`}
         aria-expanded={isOpen}
-        onClick={() => setIsOpen(true)}
+        onClick={openDialog}
       >
         {children}
       </button>
       <dialog
         ref={dialogRef}
         id={`${id}-dialog`}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/55 backdrop:backdrop-blur-sm"
+        className="neo-signout-dialog"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
         onCancel={(event) => {
           event.preventDefault();
-          setIsOpen(false);
+          closeDialog();
         }}
         onClick={(event) => {
-          if (event.target === dialogRef.current) setIsOpen(false);
+          if (event.target === dialogRef.current) closeDialog();
         }}
       >
-        <div className="p-6 sm:p-7">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
-            EdiCut account
-          </p>
-          <h2 id={`${id}-title`} className="mt-2 text-xl font-bold text-slate-950">
-            Sign out?
+        <div className="neo-signout-dialog__content">
+          <span className="neo-signout-dialog__icon" aria-hidden="true">
+            <svg className="neo-signout-dialog__glyph" viewBox="0 0 64 64" focusable="false">
+              <path d="M27 22.8v16.5h-1a2 2 0 0 1-2-2V24.8a2 2 0 0 1 2-2h1Z" fill="#111820" />
+              <path d="M31.8 20.1h6.8a4 4 0 0 1 4 4v12.5a4 4 0 0 1-4 4h-6.8a3.5 3.5 0 0 1-3.5-3.5V23.6a3.5 3.5 0 0 1 3.5-3.5Z" fill="#111820" />
+              <circle cx="32.7" cy="30.6" r="1.6" fill="#dce3e9" />
+            </svg>
+          </span>
+          <h2 id={`${id}-title`} className="neo-signout-dialog__title">
+            Already leaving?
           </h2>
-          <p id={`${id}-description`} className="mt-2 text-sm leading-6 text-slate-600">
-            Are you sure you want to sign out of your account?
+          <p id={`${id}-description`} className="neo-signout-dialog__description">
+            Your projects will be waiting whenever you’re ready to return.
           </p>
-          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button
-              ref={cancelRef}
-              type="button"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
-              onClick={() => setIsOpen(false)}
-            >
-              Cancel
-            </button>
+          <div className="neo-signout-dialog__actions">
             <form method="post" action="/signout">
               {rootData?.signOutCsrfToken ? <input type="hidden" name="_csrf" value={rootData.signOutCsrfToken} /> : null}
               <button
                 type="submit"
-                className="inline-flex min-h-11 min-w-[7rem] w-full items-center justify-center whitespace-nowrap rounded-xl bg-red-700 px-4 text-sm font-bold text-white transition hover:bg-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 sm:w-auto"
+                className="neo-signout-dialog__confirm"
               >
-                Sign out
+                Yes, sign out
               </button>
             </form>
+            <button
+              ref={cancelRef}
+              type="button"
+              className="neo-signout-dialog__cancel"
+              onClick={closeDialog}
+            >
+              No, stay here
+            </button>
           </div>
         </div>
       </dialog>

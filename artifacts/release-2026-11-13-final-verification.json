@@ -1,0 +1,115 @@
+{
+  "verifiedAt": "2026-11-13T13:26:59.658Z",
+  "origin": "https://edicut.com",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "cacheControl": "no-store"
+    },
+    {
+      "path": "/pricing",
+      "status": 200,
+      "cacheControl": "no-store"
+    },
+    {
+      "path": "/pricing/creator",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/pricing/creator-plus",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/pricing/creator-pro",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/pricing/short-form-video-editing",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/pricing/single-creator",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/pricing/single-feature",
+      "status": 200,
+      "cacheControl": "no-store",
+      "sharedVideo": true,
+      "sharedPoster": true
+    },
+    {
+      "path": "/portfolio",
+      "status": 200,
+      "cacheControl": "no-store"
+    },
+    {
+      "path": "/why-hire-us",
+      "status": 200,
+      "cacheControl": "public, max-age=0, s-maxage=300, stale-while-revalidate=60"
+    },
+    {
+      "path": "/affiliate-signup",
+      "status": 200,
+      "cacheControl": "no-store, private"
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "cacheControl": "public, max-age=300, s-maxage=300"
+    },
+    {
+      "path": "/robots.txt",
+      "status": 200,
+      "cacheControl": "no-store"
+    }
+  ],
+  "health": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "service": "web",
+      "database": "connected",
+      "timestamp": "2026-11-13T13:26:57.640Z"
+    }
+  },
+  "assets": [
+    {
+      "path": "/media/short-form-editing-hero-45s-v8-720p.mp4",
+      "status": 200,
+      "contentType": "video/mp4",
+      "bytes": 10800163,
+      "sha256": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "matchesLocal": true
+    },
+    {
+      "path": "/media/short-form-editing-hero-poster-v8-720p.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "bytes": 83582,
+      "sha256": "649141acb557597f7ba1bb1a2edeaa268d604be89808cd6d3f2aeddc10b6afaf",
+      "matchesLocal": true
+    }
+  ],
+  "wwwRedirect": {
+    "status": 308,
+    "location": "https://edicut.com/"
+  },
+  "passed": true
+}

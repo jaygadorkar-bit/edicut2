@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { WhyHireUsArtwork } from "./WhyHireUsArtwork";
 import { getFilmFrame, WHY_HIRE_US_AUDIO, whyHireUsScenes } from "./why-hire-us-film-timeline";
 
-export function WhyHireUsFilm({ showPlanButton = true }: { showPlanButton?: boolean }) {
+export function WhyHireUsFilm({ showPlanButton = true, showCopy = true }: { showPlanButton?: boolean; showCopy?: boolean }) {
   const [frame, setFrame] = useState(() => getFilmFrame(0, false));
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -103,8 +103,8 @@ export function WhyHireUsFilm({ showPlanButton = true }: { showPlanButton?: bool
 
   return (
     <div ref={filmRef} className={`studio-film ${showPlanButton ? "" : "studio-film--no-plan"} ${isPlaying ? "studio-film--playing" : "studio-film--paused"} ${isPoster ? "studio-film--poster" : "studio-film--scene"}`}>
-      <div className="studio-film__screen" role="group" aria-label="Why hire EdiCut — narrated introduction" aria-describedby={`${descriptionId} ${scriptId}`}>
-        <div className="studio-film__copy">
+      <div className="studio-film__screen" role="group" aria-label="Why hire EdiCut — narrated introduction" aria-describedby={showCopy ? `${descriptionId} ${scriptId}` : scriptId}>
+        {showCopy ? <div className="studio-film__copy">
           <span className="studio-film__brand neo-section-label"><Film size={16} aria-hidden="true" />Why EdiCut</span>
           <div className="studio-film__story">
           <div className="studio-film__titles">{layers.map((layer) => {
@@ -122,7 +122,7 @@ export function WhyHireUsFilm({ showPlanButton = true }: { showPlanButton?: bool
             </p>;
           })}</div>
           </div>
-        </div>
+        </div> : null}
         <div className="studio-film__media">
           <div className="studio-film__artwork" data-scene={position.sceneIndex} data-cue={position.cueIndex} data-transition={layers.length > 1}>
             {layers.map((layer) => <div key={layer.key} className="studio-film__artwork-layer" data-layer={layer.key} data-active={layer.isPoster === isPoster && layer.sceneIndex === position.sceneIndex}

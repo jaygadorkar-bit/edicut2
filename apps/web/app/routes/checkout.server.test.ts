@@ -181,14 +181,14 @@ describe("payment-first checkout", () => {
     mocks.getOwnedSubscription.mockResolvedValueOnce({ id: "saved-id", status: "unpaid", addOns: [{ id: "thumbnail", label: "Custom thumbnail", amountCents: 2000 }] });
     const result = await loader(args("?subscription=saved-id"));
     expect(result.addOns).toEqual([]);
-    expect(result.total).toBe(3149);
+    expect(result.total).toBe(1440);
     expect(mocks.saveUnpaidSubscription).not.toHaveBeenCalled();
   });
   it("ignores the retired thumbnail add-on and prices the remaining extra", async () => {
     const result = await loader(args("?addon=thumbnail&addon=short-form&coupon=SAVE10&amountCents=1", undefined, "single-creator"));
-    expect(result.total).toBe(129);
+    expect(result.total).toBe(100);
     expect(result.addOns).toEqual([{ id: "short-form", label: "Short-form video", amountCents: 2000 }]);
-    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 12900, "user-1");
+    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 10000, "user-1");
   });
   it("rejects a new thumbnail add-on charge", async () => {
     mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Creator Video", amountCents: 12900, currency: "USD" });
@@ -203,20 +203,20 @@ describe("payment-first checkout", () => {
     expect(mocks.findCouponForQuote).not.toHaveBeenCalled();
   });
   it("quotes coupon previews with selected extras and returns the quoted subtotal", async () => {
-    mocks.findCouponForQuote.mockResolvedValueOnce({ coupon: { code: "SAVE10" }, discountCents: 1290, discountedTotalCents: 11610 });
+    mocks.findCouponForQuote.mockResolvedValueOnce({ coupon: { code: "SAVE10" }, discountCents: 1000, discountedTotalCents: 9000 });
     const result = await action(args("", { intent: "validate-coupon", packageSlug: "single-creator", couponCode: "SAVE10", addon: "short-form" }, "single-creator"));
-    expect(result).toMatchObject({ couponPreview: { subtotalCents: 12900 } });
-    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 12900, "user-1");
+    expect(result).toMatchObject({ couponPreview: { subtotalCents: 10000 } });
+    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 10000, "user-1");
   });
   it("does not expose affiliate account details when validating an affiliate coupon", async () => {
     mocks.findCouponForQuote.mockResolvedValueOnce({
-      coupon: { code: "EDIT10" }, discountCents: 31490, discountedTotalCents: 283410,
+      coupon: { code: "EDIT10" }, discountCents: 14400, discountedTotalCents: 129600,
       affiliate: { id: "affiliate-1", userId: "affiliate-user", code: "PARTNER-1", commissionRateBps: 1000 },
     });
 
     const result = await action(args("", { intent: "validate-coupon", packageSlug: "creator-pro", couponCode: "EDIT10" }));
 
-    expect(result).toMatchObject({ couponCode: "EDIT10", couponPreview: { code: "EDIT10", discountCents: 31490 } });
+    expect(result).toMatchObject({ couponCode: "EDIT10", couponPreview: { code: "EDIT10", discountCents: 14400 } });
     expect(result).not.toHaveProperty("affiliate");
   });
   it("loads payment totals and add-ons from the saved snapshot despite URL and catalog price changes", async () => {
@@ -227,12 +227,12 @@ describe("payment-first checkout", () => {
   });
   it("restores saved add-ons on return to review", async () => {
     mocks.getOwnedSubscription.mockResolvedValueOnce({ id: "saved-id", status: "unpaid", addOns: [{ id: "short-form", label: "Short-form video", amountCents: 2000 }] });
-    expect((await loader(args("?subscription=saved-id", undefined, "single-creator"))).total).toBe(129);
+    expect((await loader(args("?subscription=saved-id", undefined, "single-creator"))).total).toBe(100);
   });
   it("loads plan review from the configured package catalog", async () => {
     const result = await loader(args());
     expect(result.editingPackage.name).toBe("Max");
-    expect(result.total).toBe(3149);
+    expect(result.total).toBe(1440);
     expect(result.paymentStep).toBe(false);
     expect(mocks.getPricingPackages).toHaveBeenCalledOnce();
     expect(mocks.requireUserId).toHaveBeenCalled();
@@ -256,7 +256,7 @@ describe("payment-first checkout", () => {
   it("loads only an owned saved payment record and ignores client amount/status", async () => {
     const result = await loader(args("?step=payment&subscription=saved-id&ref=partner-1&amount=1&paid=true"));
     expect(result.paymentStep).toBe(true);
-    expect(result.total).toBe(3149);
+    expect(result.total).toBe(1440);
     expect(result.affiliateCode).toBe("PARTNER-1");
     expect(mocks.getOwnedSubscription).toHaveBeenCalledWith(expect.anything(), "user-1", "saved-id", "creator-pro");
     expect(result.savedSubscription?.amountCents).toBe(314900);
@@ -270,10 +270,10 @@ describe("payment-first checkout", () => {
     await expect(loader(args("", undefined, "single-short"))).rejects.toMatchObject({ status: 404 });
   });
 
-  it("loads the larger one-time Feature Video offer at its catalog price", async () => {
+  it("loads the larger one-time Feature Video offer at its 20% sale price", async () => {
     const result = await loader(args("", undefined, "single-feature"));
-    expect(result.editingPackage).toMatchObject({ slug: "single-feature", name: "Feature Video", finishedLength: "Up to 30 minutes" });
-    expect(result.total).toBe(249);
+    expect(result.editingPackage).toMatchObject({ slug: "single-feature", name: "Feature Video", basePrice: 200, regularPrice: 250, saleDiscountPercent: 20, finishedLength: "Up to 30 minutes" });
+    expect(result.total).toBe(200);
   });
 
   it("does not serve a package hidden in admin pricing settings", async () => {
@@ -283,28 +283,28 @@ describe("payment-first checkout", () => {
 
   it("uses an admin-configured price instead of trusting a posted amount", async () => {
     mocks.getPricingPackages.mockResolvedValue(defaultPricingPackages.map(item => item.slug === "creator-pro" ? { ...item, price: "$1,599" } : item));
-    expect((await loader(args())).total).toBe(1599);
+    expect((await loader(args())).total).toBe(1279.2);
     const response = await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", country: "US", phone: "+12025550123", amountCents: "1" }));
     expect(response).toBeInstanceOf(Response);
-    expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ subtotalCents: 159900, amountCents: 159900 }));
+    expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ subtotalCents: 127920, amountCents: 127920 }));
   });
 
   it("saves a one-time video checkout with its purchase type and one-time price", async () => {
-    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Creator Video", amountCents: 10900, currency: "USD" });
+    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Creator Video", amountCents: 8000, currency: "USD" });
     const response = await action(args("", { intent: "start-checkout", packageSlug: "single-creator", country: "US", phone: "+12025550123" }, "single-creator"));
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get("Location")).toBe("/checkout/single-creator?step=payment&subscription=saved-id");
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       packageSlug: "single-creator", planName: "Creator Video", purchaseType: "single",
-      subtotalCents: 10900, amountCents: 10900, discountCents: 0,
+      subtotalCents: 8000, amountCents: 8000, discountCents: 0,
     }));
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, expect.objectContaining({
-      kind: "single", summary: "Single video edit: Creator Video", amountCents: 10900,
+      kind: "single", summary: "Single video edit: Creator Video", amountCents: 8000,
     }));
   });
 
-  it("saves the standalone short-form edit at $25 with the correct one-video allowance", async () => {
-    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Short-form Video", amountCents: 2500, currency: "USD" });
+  it("saves the standalone short-form edit at its 20% sale price with the correct one-video allowance", async () => {
+    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Short-form Video", amountCents: 2000, currency: "USD" });
     const response = await action(args("", {
       intent: "start-checkout", packageSlug: "short-form-video-editing", country: "US", phone: "+12025550123",
     }, "short-form-video-editing"));
@@ -313,21 +313,21 @@ describe("payment-first checkout", () => {
     expect((response as Response).headers.get("Location")).toBe("/checkout/short-form-video-editing?step=payment&subscription=saved-id");
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       packageSlug: "short-form-video-editing", planName: "Short-form Video", purchaseType: "single",
-      subtotalCents: 2500, amountCents: 2500, discountCents: 0,
+      subtotalCents: 2000, amountCents: 2000, discountCents: 0,
     }));
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, expect.objectContaining({
-      kind: "single", summary: "Single video edit: Short-form Video", amountCents: 2500,
+      kind: "single", summary: "Single video edit: Short-form Video", amountCents: 2000,
     }));
   });
 
-  it("saves a Feature Video checkout with its canonical one-time price", async () => {
-    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Feature Video", amountCents: 24900, currency: "USD" });
+  it("saves a Feature Video checkout at its 20% sale price", async () => {
+    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Feature Video", amountCents: 20000, currency: "USD" });
     const response = await action(args("", { intent: "start-checkout", packageSlug: "single-feature", country: "US", phone: "+12025550123" }, "single-feature"));
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get("Location")).toBe("/checkout/single-feature?step=payment&subscription=saved-id");
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       packageSlug: "single-feature", planName: "Feature Video", purchaseType: "single",
-      subtotalCents: 24900, amountCents: 24900, discountCents: 0,
+      subtotalCents: 20000, amountCents: 20000, discountCents: 0,
     }));
   });
 
@@ -368,10 +368,10 @@ describe("payment-first checkout", () => {
   });
 
   it("revalidates coupon discounts on the payment step using the canonical subtotal", async () => {
-    mocks.findCouponForQuote.mockResolvedValue({ coupon: { code: "SAVE10" }, discountCents: 31490, discountedTotalCents: 283410 });
+    mocks.findCouponForQuote.mockResolvedValue({ coupon: { code: "SAVE10" }, discountCents: 14400, discountedTotalCents: 129600 });
     const result = await loader(args("?coupon=save10&discount=999999"));
-    expect(result.coupon.couponPreview?.discountedTotalCents).toBe(283410);
-    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 314900, "user-1");
+    expect(result.coupon.couponPreview?.discountedTotalCents).toBe(129600);
+    expect(mocks.findCouponForQuote).toHaveBeenCalledWith(expect.anything(), "SAVE10", 144000, "user-1");
   });
 
   it("keeps missing coupon tables as an inline error", async () => {
@@ -413,12 +413,13 @@ describe("payment-first checkout", () => {
 
   it("saves validated details as unpaid using the canonical price and redirects to the saved record", async () => {
     mocks.findAffiliateByCode.mockResolvedValue({ id: "affiliate-1", code: "PARTNER-1", commissionRateBps: 1250 });
+    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Max", amountCents: 144000, currency: "USD" });
     const response = await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", country: "bd", phone: "+880 1712 345678", amountCents: "1", status: "paid", affiliateCode: "partner-1" }));
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get("Location")).toBe("/checkout/creator-pro?step=payment&subscription=saved-id");
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), {
       ownerId: "user-1", packageSlug: "creator-pro", planName: "Max", country: "BD", phone: "+8801712345678",
-      subtotalCents: 314900, amountCents: 314900, discountCents: 0, couponCode: null, purchaseType: "monthly",
+      subtotalCents: 144000, amountCents: 144000, discountCents: 0, couponCode: null, purchaseType: "monthly",
       affiliateId: "affiliate-1", affiliateCode: "PARTNER-1", affiliateCommissionBps: 1250,
       addOns: [],
     });
@@ -426,7 +427,7 @@ describe("payment-first checkout", () => {
       phone: "+8801712345678", country: "Bangladesh", updatedAt: expect.any(Date),
     }));
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, {
-      orderId: "saved-id", kind: "subscription", summary: "Monthly editing package: Max", amountCents: 314900, currency: "USD",
+      orderId: "saved-id", kind: "subscription", summary: "Monthly editing package: Max", amountCents: 144000, currency: "USD",
     });
   });
 
@@ -437,13 +438,13 @@ describe("payment-first checkout", () => {
   });
 
   it("revalidates a coupon on save and does not trust posted discounts", async () => {
-    mocks.findCouponForQuote.mockResolvedValue({ coupon: { code: "SAVE10" }, discountCents: 31490, discountedTotalCents: 283410 });
+    mocks.findCouponForQuote.mockResolvedValue({ coupon: { code: "SAVE10" }, discountCents: 14400, discountedTotalCents: 129600 });
     await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", country: "US", phone: "+12025550123", couponCode: "save10", discountCents: "100000" }));
-    expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amountCents: 283410, discountCents: 31490, couponCode: "SAVE10", purchaseType: "monthly" }));
+    expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amountCents: 129600, discountCents: 14400, couponCode: "SAVE10", purchaseType: "monthly" }));
   });
   it("credits an affiliate coupon when checkout has no referral link", async () => {
     mocks.findCouponForQuote.mockResolvedValue({
-      coupon: { code: "EDIT10" }, discountCents: 31490, discountedTotalCents: 283410,
+      coupon: { code: "EDIT10" }, discountCents: 14400, discountedTotalCents: 129600,
       affiliate: { id: "affiliate-1", userId: "affiliate-user", code: "PARTNER-1", commissionRateBps: 1000 },
     });
 
@@ -452,7 +453,7 @@ describe("payment-first checkout", () => {
     }));
 
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      couponCode: "EDIT10", discountCents: 31490, amountCents: 283410,
+      couponCode: "EDIT10", discountCents: 14400, amountCents: 129600,
       affiliateId: "affiliate-1", affiliateCode: "PARTNER-1", affiliateCommissionBps: 1000,
     }));
     expect(mocks.attributeAffiliateSubscription).toHaveBeenCalledWith(expect.anything(), {
@@ -462,7 +463,7 @@ describe("payment-first checkout", () => {
   });
   it("lets an affiliate coupon take attribution precedence over another referral code", async () => {
     mocks.findCouponForQuote.mockResolvedValue({
-      coupon: { code: "EDIT10" }, discountCents: 31490, discountedTotalCents: 283410,
+      coupon: { code: "EDIT10" }, discountCents: 14400, discountedTotalCents: 129600,
       affiliate: { id: "affiliate-2", userId: "another-affiliate", code: "PARTNER-2", commissionRateBps: 1000 },
     });
 

@@ -36,7 +36,7 @@ export function FaqSection({ items, title = <>Have questions about video editing
     <section id={id} className={`site-faq ${className}`} aria-labelledby={headingId}>
       <div className="site-faq__intro">
         <p className="site-faq__kicker neo-section-label"><CircleHelp size={15} aria-hidden="true" />FAQ</p>
-        <Heading className="site-faq__title" id={headingId}>{title}</Heading>
+        <Heading className="site-faq__title site-section-title" id={headingId}>{title}</Heading>
         <p className="site-faq__description">{description}</p>
         {introContent}
       </div>

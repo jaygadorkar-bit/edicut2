@@ -206,7 +206,7 @@ function ManagerOverview({ projectsEnabled, reviewsEnabled, projectCount, active
       <section className="flex flex-wrap items-end justify-between gap-5 rounded-[24px] bg-[#17202a] px-5 py-6 text-white sm:px-7">
         <div className="max-w-2xl">
           <p className="text-xs font-bold text-[#c6bedf]">Studio operations</p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight !text-white sm:text-3xl">Keep the edit moving.</h2>
+          <h2 className="site-section-title mt-2 !text-white">Keep the edit moving.</h2>
           <p className="mt-2 text-sm leading-6 text-[#d1d7dd]">{reviewsEnabled ? "Review the team queue, spot work waiting for an editor, and open assignments from one place." : "See your assigned clients and project activity. Reviews access is needed to open project details and manage assignments."}</p>
         </div>
         <Link to="/dashboard/clients" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-black text-[#17202a] transition hover:bg-[#eeeafb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -275,7 +275,7 @@ function EditorOverview({ projectsEnabled, reviewsEnabled, projects, projectCoun
       <section className="neo-workspace__panel flex flex-wrap items-end justify-between gap-5 rounded-[24px] border-t-4 border-t-[#6d55e8] p-5 sm:px-7 sm:py-6">
         <div className="max-w-2xl">
           <p className="text-xs font-bold text-[#6955a4]">Editor workspace</p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-[#17202a] sm:text-3xl">Your edit queue.</h2>
+        <h2 className="site-section-title mt-2 text-[#17202a]">Your edit queue.</h2>
           <p className="mt-2 text-sm leading-6 text-[#687583]">{reviewsEnabled ? "Open an assigned project to review its brief, source links, latest cut, and feedback." : "Track project stages here. Reviews access is needed to open project details and video feedback."}</p>
         </div>
         <Link to="/dashboard/projects" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#6d55e8] px-4 text-sm font-black text-white transition hover:bg-[#5842cf] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6d55e8]">
@@ -356,7 +356,7 @@ function AffiliateOverview({ affiliate, ready }: AffiliateOverviewProps) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold text-[#28766d]">Partner workspace</p>
-            <h2 id="affiliate-overview-title" className="mt-2 text-2xl font-black tracking-tight text-[#17202a] sm:text-3xl">Your referrals, clearly tracked.</h2>
+            <h2 id="affiliate-overview-title" className="site-section-title mt-2 text-[#17202a]">Your referrals, clearly tracked.</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687583]">Share your link and follow attributed orders and commissions. Link visits are not counted in this report.</p>
           </div>
           <span className={`rounded-full px-3 py-1.5 text-xs font-black ${affiliate.active ? "bg-[#e8f7f2] text-[#24785e]" : "bg-[#f1f4f7] text-[#536779]"}`}>{affiliate.active ? "Program active" : "Program paused"}</span>

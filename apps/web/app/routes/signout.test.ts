@@ -26,7 +26,7 @@ describe("toolbar sign out", () => {
       ...routeArgs,
     });
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/signin?mode=signin");
+    expect(response.headers.get("Location")).toBe("/");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const cookies = response.headers.getSetCookie();
     expect(cookies).toHaveLength(2);
@@ -36,7 +36,7 @@ describe("toolbar sign out", () => {
 
   it("does not sign out on GET", () => {
     const response = loader();
-    expect(response.headers.get("Location")).toBe("/signin?mode=signin");
+    expect(response.headers.get("Location")).toBe("/");
     expect(response.headers.has("Set-Cookie")).toBe(false);
   });
 
@@ -69,7 +69,7 @@ describe("toolbar sign out", () => {
       ...routeArgs,
     });
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/signin?mode=signin");
+    expect(response.headers.get("Location")).toBe("/");
   });
 
   it("does not accept a sign-out token after the browser session cookie changes", async () => {

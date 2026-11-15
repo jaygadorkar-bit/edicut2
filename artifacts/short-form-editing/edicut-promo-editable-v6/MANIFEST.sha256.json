@@ -1,0 +1,542 @@
+[
+  {
+    "path": "01-scene-sources/1080p-upscaled/editing.mp4",
+    "bytes": 7368827,
+    "sha256": "E7E1FFFDC6EBAEF609829519E2781A2CCF8CF720C1D71424ED8ED517E1A89CCF"
+  },
+  {
+    "path": "01-scene-sources/1080p-upscaled/handoff.mp4",
+    "bytes": 6309748,
+    "sha256": "08CABB393390910AA040AE24BE3F95575078E33B4483BAE6C3A53452A3E31731"
+  },
+  {
+    "path": "01-scene-sources/1080p-upscaled/publishing.mp4",
+    "bytes": 7418907,
+    "sha256": "A26762203C6DE51F389C4174D878593738ABF76585AFCC967C5180D222BE10E0"
+  },
+  {
+    "path": "01-scene-sources/1080p-upscaled/recording.mp4",
+    "bytes": 5067712,
+    "sha256": "2C3695DB2C86D7392CB368D9BD3A064A12AACA443B7314061807C4652553F1EA"
+  },
+  {
+    "path": "01-scene-sources/720p/editing.mp4",
+    "bytes": 5671806,
+    "sha256": "CB2C0660E294680D60E0572CF6B098C804FFAE172D4218CE86A18C06C52C1151"
+  },
+  {
+    "path": "01-scene-sources/720p/handoff.mp4",
+    "bytes": 4922050,
+    "sha256": "1115401E7AAF184ECFE9AB1A84AE6C1FDBB3AB3D62EB7132524E105BDB86BFD9"
+  },
+  {
+    "path": "01-scene-sources/720p/publishing.mp4",
+    "bytes": 5938257,
+    "sha256": "070AA7A060CE9AFD8490D65549F12C6A12AA0E99A146E5474E98AEFEFBFE2BC2"
+  },
+  {
+    "path": "01-scene-sources/720p/recording.mp4",
+    "bytes": 3779295,
+    "sha256": "037A2167046133932B64A1374C79979FE287974186E959DDFA322E72F8E5FC79"
+  },
+  {
+    "path": "02-reference-images/flow-recording-proof.png",
+    "bytes": 126430,
+    "sha256": "90F90C878A9B197BC5343EB0461DC050D38837BC590D5A5CBD3B661CFD5A1535"
+  },
+  {
+    "path": "02-reference-images/google-flow-v5-camera-guide.png",
+    "bytes": 1939369,
+    "sha256": "BB715FF140AEA95C3F213339A3484150B5D6AB609F7D7F1C2E3F5AFA14D3741C"
+  },
+  {
+    "path": "02-reference-images/scene-editing-notepad-corrected.png",
+    "bytes": 1953505,
+    "sha256": "926151DC7DCAFBE58AFBEB9260029702572F23A07BE2FEC0FB1DA37C50D21599"
+  },
+  {
+    "path": "02-reference-images/scene-publishing.png",
+    "bytes": 1952636,
+    "sha256": "7391A6672E357C58EB20B8FE1CBA8B58C25DFC60A221F460B62161C215C0FBD9"
+  },
+  {
+    "path": "02-reference-images/scene-recording.png",
+    "bytes": 2059973,
+    "sha256": "EFC43C0C2CB82F6E345F798BE4A239DDC4075CCB8E6C03A2FE5660ACD11A16C3"
+  },
+  {
+    "path": "02-reference-images/user-notepad-pose-feedback.png",
+    "bytes": 240927,
+    "sha256": "9656D44AFBFDE57C68D2E247619CE388CC542E0DBD4AAC9A00890E91597CAB88"
+  },
+  {
+    "path": "02-reference-images/user-stickman-art-style-reference.png",
+    "bytes": 137889,
+    "sha256": "4503B1BD1CA93E8019C6DA8212D067AAF119EB99BC7DE15B46D720DB057E3383"
+  },
+  {
+    "path": "02-reference-images/v5-bound-book-reference.jpg",
+    "bytes": 710139,
+    "sha256": "FD02BAD8CD1D2760BB355121D89C193822DE0B59F5084EA20DD69E6C624471CB"
+  },
+  {
+    "path": "02-reference-images/v5-camera-side-view-reference.png",
+    "bytes": 1894999,
+    "sha256": "13EFED1636B32B997F9AD949AF57EA03AC05FAB7C296CFADFA835E70151FF609"
+  },
+  {
+    "path": "02-reference-images/v5-publishing-no-grid-reference.jpg",
+    "bytes": 678398,
+    "sha256": "772EBE799994AC21F45A65E095C30626B78D19A7C75343201D7C9D3066BB07C0"
+  },
+  {
+    "path": "02-reference-images/v6-footage-handoff-reference.png",
+    "bytes": 1947782,
+    "sha256": "B0C3B1715F282D84D546DF741FFD0E1B3E9281A1A70F76A9A9FFBD3CF58F0536"
+  },
+  {
+    "path": "02-reference-images/v6-maker-recording-reference.png",
+    "bytes": 1897641,
+    "sha256": "332962B637DB8C0202ED3F5A94D36EDD57F82669CD7094B12D135A0D42812A2E"
+  },
+  {
+    "path": "03-audio/mixes/voiceover-plus-music-reference-mix-45s.wav",
+    "bytes": 12960102,
+    "sha256": "9DD3AB9591EB736A0A35B2BBC12027A389F267B1F1658A987A79CBEFF94E8E41"
+  },
+  {
+    "path": "03-audio/music/EdiCut-Whistle-Led-Promo-Score-original.m4a",
+    "bytes": 3423618,
+    "sha256": "3139E639C48E5B9E76A20EB014027F6D7381863C451B5E1302E368F5BEC28337"
+  },
+  {
+    "path": "03-audio/music/whistle-bed-45s.wav",
+    "bytes": 12960190,
+    "sha256": "C1BAE5E74672550732C44344657D1B6554BF5B6909B8D1DAB5D38519E96C9DD1"
+  },
+  {
+    "path": "03-audio/voiceover/voiceover-knox-original-45s.wav",
+    "bytes": 2921574,
+    "sha256": "D12939130B38274F8C26F2596BE86DD4839A0825380BE86528873882E7BAB632"
+  },
+  {
+    "path": "03-audio/voiceover/voiceover-master-45s-stereo.wav",
+    "bytes": 12960102,
+    "sha256": "41C4140E8EB60DC5C54598FBBF547258A934F0F84C33C7E456EA7F40A399FEAA"
+  },
+  {
+    "path": "03-audio/voiceover/voiceover-word-timestamps.json",
+    "bytes": 17868,
+    "sha256": "92AB7F792DB9CBC6445D490A5F8FBB0BD2BEE68E204F5172819B0F99CF53BC09"
+  },
+  {
+    "path": "04-captions/captions-karaoke-1080.ass",
+    "bytes": 13495,
+    "sha256": "2220ACB6B942C5D353E94ED02B1F4F837C59D58499930ACC0878CE75F1A26D89"
+  },
+  {
+    "path": "04-captions/captions-karaoke-720.ass",
+    "bytes": 13494,
+    "sha256": "6C1A36D41AAF7C0E9DCC8A96EBF139617C520562D37440884365DEFFB75B5BB0"
+  },
+  {
+    "path": "05-outro/renders/outro-1080p.mp4",
+    "bytes": 136227,
+    "sha256": "54F19905621DE792FE105CC35D1414E8D6C36EECCA7926B86CF9B2AAD4146B0B"
+  },
+  {
+    "path": "05-outro/renders/outro-720p.mp4",
+    "bytes": 87199,
+    "sha256": "5D8FE028948A1C60B3FB682F25DCFEBD0EC0333C3A586DA3D61FBC98E9C26D58"
+  },
+  {
+    "path": "05-outro/source/capture-frames.mjs",
+    "bytes": 2448,
+    "sha256": "4BCFC48C8C3D403D9085DBAA9511EAA980F57FDDCB6BA0A3F188DE49722EC4D1"
+  },
+  {
+    "path": "05-outro/source/edicut-logo.svg",
+    "bytes": 1587,
+    "sha256": "0A3CB614264A10C2281D96ACA6F345C24A4AB5ED92988FADC519ADD583C43715"
+  },
+  {
+    "path": "05-outro/source/outro.html",
+    "bytes": 3425,
+    "sha256": "64ECB57FAD7E12B26CE7DA470A07F4BEA12FF8A82F7B3E06A0F7D4DD060A560E"
+  },
+  {
+    "path": "05-outro/source/render-outro.ps1",
+    "bytes": 1582,
+    "sha256": "7FAAD82ACBF9F431595CC51F2D7B9A57B4F449C53E79F3D1DC8DFFCEB86842EA"
+  },
+  {
+    "path": "06-final-exports/edicut-promo-45s-1080p-picture.mp4",
+    "bytes": 25629274,
+    "sha256": "D88DEAB2AC8AA02B5FDA924E81673A283C8B1FDDD9F697413F3E35C4B80DA2F8"
+  },
+  {
+    "path": "06-final-exports/edicut-promo-45s-1080p-web.mp4",
+    "bytes": 20347579,
+    "sha256": "548AE33A3B940820EDE658F8B26F63CD7BB7D57A178344264E7B0C797DCFB6CE"
+  },
+  {
+    "path": "06-final-exports/edicut-promo-45s-1080p.mp4",
+    "bytes": 26302835,
+    "sha256": "B20461D62A79FB2ECBE6BD2C66E1CD5F83B96773A59B5F1EB567A45ADB13CE49"
+  },
+  {
+    "path": "06-final-exports/edicut-promo-45s-720p-picture.mp4",
+    "bytes": 12112678,
+    "sha256": "BB46D75FE23043D4A22776668C19D92956A9F657B906F3AB5410DAF588736D11"
+  },
+  {
+    "path": "06-final-exports/edicut-promo-45s-720p.mp4",
+    "bytes": 13197382,
+    "sha256": "87164160F643009EB3A2147620B6D881F415A3D733AD86C4360AFD30FA32571B"
+  },
+  {
+    "path": "06-final-exports/poster1080.webp",
+    "bytes": 138914,
+    "sha256": "1D128C759FF937C7DC5C75D495C54A4409F993C88C3CADA29B1DDF975CB5CFD4"
+  },
+  {
+    "path": "06-final-exports/README.md",
+    "bytes": 428,
+    "sha256": "37EE97A3F95131931D78A2AF31A688B8E7C663B1DEE71DA735174459B1FF7DD0"
+  },
+  {
+    "path": "07-project-files/__pycache__/render_bundle_v5.cpython-310.pyc",
+    "bytes": 8872,
+    "sha256": "117151FA90D3385630E88B597E70F5376F062D4211F74CD9FC3F42DA9ACD3F4E"
+  },
+  {
+    "path": "07-project-files/__pycache__/render_bundle_v6.cpython-310.pyc",
+    "bytes": 9575,
+    "sha256": "88F536523F5CF1E6E7E98D137BB2C78EB28664EE7E72708860B16FE1CF3FB3B4"
+  },
+  {
+    "path": "07-project-files/captions-karaoke-1080.ass",
+    "bytes": 13495,
+    "sha256": "2220ACB6B942C5D353E94ED02B1F4F837C59D58499930ACC0878CE75F1A26D89"
+  },
+  {
+    "path": "07-project-files/captions-karaoke-720.ass",
+    "bytes": 13494,
+    "sha256": "6C1A36D41AAF7C0E9DCC8A96EBF139617C520562D37440884365DEFFB75B5BB0"
+  },
+  {
+    "path": "07-project-files/EDIT-DECISIONS.md",
+    "bytes": 1526,
+    "sha256": "DA2415C52D146165518F9770C99CA6CF74DA924F3AAFC87E10C3731CD562D933"
+  },
+  {
+    "path": "07-project-files/generate_captions.py",
+    "bytes": 4691,
+    "sha256": "32FADFB70961555C4C40791B3F15CFBE366D538597A14C98423ADD9D7149A6EA"
+  },
+  {
+    "path": "07-project-files/new-flow-prompts-v6.md",
+    "bytes": 255,
+    "sha256": "080C8568F28A5DB4E4BE61562305C37B231F870BEE895E4284DA292231282C55"
+  },
+  {
+    "path": "07-project-files/picture45-1080p-v5.ffscript",
+    "bytes": 1473,
+    "sha256": "FEA8983B00894CA2CEE6ED1E9B2BDF83BB69262EA487CBE7C94757C7856B2181"
+  },
+  {
+    "path": "07-project-files/picture45-1080p-v6.ffscript",
+    "bytes": 1373,
+    "sha256": "7B3A8EB875CB28D624E77BC5AA3F17EB323B0E4C2675C5415FD6A6F692A500D7"
+  },
+  {
+    "path": "07-project-files/picture45-1080p.ffscript",
+    "bytes": 1475,
+    "sha256": "6B04D68F143E6830641D58521DD4DAE07035744A3C122D224F6C31EDB69B63E9"
+  },
+  {
+    "path": "07-project-files/picture45-720p-v5.ffscript",
+    "bytes": 1468,
+    "sha256": "E23B864D51F3C3F58D52AA0D7F0B3A1812745FCC65B61ECCAC7C1186043A8DCA"
+  },
+  {
+    "path": "07-project-files/picture45-720p-v6.ffscript",
+    "bytes": 1368,
+    "sha256": "FD68A174CF3C0585916FBEA806E3D7E6E30B4E102A24E2A39CC657D7A19B332C"
+  },
+  {
+    "path": "07-project-files/picture45-720p.ffscript",
+    "bytes": 1470,
+    "sha256": "16526220B24464756D382EB590C361938D02AAA73E19D5ED3275CEF76CEE58CF"
+  },
+  {
+    "path": "07-project-files/production45.md",
+    "bytes": 2081,
+    "sha256": "FA6C1991971D85453E57BD8D28FEE42F0858993FF33F20C68B4899D8DBC5B196"
+  },
+  {
+    "path": "07-project-files/prompts45.md",
+    "bytes": 4965,
+    "sha256": "0E7DD2BFB3133F99A5434E89E5BD5E512366AEEFB49694B56969B29649C7385D"
+  },
+  {
+    "path": "07-project-files/README-v4.md",
+    "bytes": 2551,
+    "sha256": "DD47FC5D1788E4B1EF0E94D27477C834B670DD6CA39E7136C04B7742BAA63B5F"
+  },
+  {
+    "path": "07-project-files/render_bundle.py",
+    "bytes": 10230,
+    "sha256": "7E904170413DA9EE30934DFE0AB6010A2A1D0264AA8A8B3AC2E0750446A2AD6D"
+  },
+  {
+    "path": "07-project-files/render_bundle_v5.py",
+    "bytes": 9587,
+    "sha256": "CE852AA45F75F02B3058B1149C8F7B81FC7545519448AE9EC2EF6F3B3697755B"
+  },
+  {
+    "path": "07-project-files/render_bundle_v6.py",
+    "bytes": 10605,
+    "sha256": "E2692C0521D6754F0A89622666D30466E79D719D10B0379E7DE27F257A3CD411"
+  },
+  {
+    "path": "07-project-files/render_hd.py",
+    "bytes": 9645,
+    "sha256": "9657747CDC441663B4A414757D1E6E4066E77A20AAF71E3B0A8773E11D4D49EE"
+  },
+  {
+    "path": "07-project-files/script45.md",
+    "bytes": 1184,
+    "sha256": "3DC7282AAB2976177E784EE84E24A99AE2FD64AE519CB9331506363535EE9B7B"
+  },
+  {
+    "path": "07-project-files/v5-style-and-source-notes.md",
+    "bytes": 1097,
+    "sha256": "AB049AC705F693A322679E43BEA8DAA673B31AB19519058E49682DEEABC15382"
+  },
+  {
+    "path": "08-review/v6-source/flow-handoff-proof.png",
+    "bytes": 138103,
+    "sha256": "9671C973A7927B634E5FFA66B62E306BBB79CFE83E075337E0745C00C348571A"
+  },
+  {
+    "path": "08-review/v6-source/handoff-00s.png",
+    "bytes": 750789,
+    "sha256": "30ECED277F4B7BB92FD22F1A9FC67546EEDB5D7F30C4DBEAED9826845C432ED4"
+  },
+  {
+    "path": "08-review/v6-source/handoff-01s.png",
+    "bytes": 890096,
+    "sha256": "E86F706715122D1C684945B746986CE9387D7FB0EAF269DBADC846E95290205A"
+  },
+  {
+    "path": "08-review/v6-source/handoff-02s.png",
+    "bytes": 905406,
+    "sha256": "B2ACDE71E5E224AA466FF484AF2A99B558FF7882DF37BC7D3BD4B5AF1EF98CEF"
+  },
+  {
+    "path": "08-review/v6-source/handoff-03s.png",
+    "bytes": 894524,
+    "sha256": "5A930488A73B98143C8498B27210075B3DF90654E772A3639B9831D8FD15BB4D"
+  },
+  {
+    "path": "08-review/v6-source/handoff-04s.png",
+    "bytes": 874987,
+    "sha256": "EFCE2BBAE4F4C49FCF60C3FE3B5AE1E9AC17BDA6A66232640A40C53ACD40210C"
+  },
+  {
+    "path": "08-review/v6-source/handoff-05s.png",
+    "bytes": 862484,
+    "sha256": "2D12810A8804DAD6C3C8E8ED6A8E1ADEAAF925EFF714D11F30A9315BDCD2A206"
+  },
+  {
+    "path": "08-review/v6-source/handoff-06s.png",
+    "bytes": 867058,
+    "sha256": "AAC62086C62CA5A1B833AF44B5D8BF12C42F53F006C3B6170F16550F5A8DF9D4"
+  },
+  {
+    "path": "08-review/v6-source/handoff-07s.png",
+    "bytes": 850124,
+    "sha256": "B2D38016527F68595FEEB8E11FD12D706769863BC3CDFBC13C1264F08C9DAD41"
+  },
+  {
+    "path": "08-review/v6-source/handoff-08s.png",
+    "bytes": 846969,
+    "sha256": "C2F3F32115EC562342950A31E26A527D3E6FF8F74F8A5DFB987BA7584E436A55"
+  },
+  {
+    "path": "08-review/v6-source/handoff-09s.png",
+    "bytes": 840621,
+    "sha256": "0559D9F0B678C8145C27A841D89565DA1A0AAD19287F009E8C3EF151616D0B33"
+  },
+  {
+    "path": "08-review/v6-source/handoff-10s.png",
+    "bytes": 838330,
+    "sha256": "67B89C4A7137FA3EF03600D7D82C72E2631418403EDD735A2C237EFA3524EB81"
+  },
+  {
+    "path": "08-review/v6-source/handoff-11s.png",
+    "bytes": 734235,
+    "sha256": "9F0D2EC9F0F61986B4D299C03F397A1381CB35A3A755A171E43D030A42B29E63"
+  },
+  {
+    "path": "08-review/v6-source/handoff-12s.png",
+    "bytes": 750226,
+    "sha256": "E11A1DC5F1AB3D7D40B026D6553D9ABD2B4FDEC501E4E03A216A7481FE118033"
+  },
+  {
+    "path": "08-review/v6-source/handoff-13s.png",
+    "bytes": 761333,
+    "sha256": "5411BBC073C03A799A0D4BCDFC52C6E3108E2B23760D66F7ACC6A776C32404D2"
+  },
+  {
+    "path": "08-review/v6-source/handoff-14s.png",
+    "bytes": 773371,
+    "sha256": "5E29D46F7F8D2BEA865D60492A1612A3EBC5C9E98D4362ACCE43F54DBC0D4504"
+  },
+  {
+    "path": "08-review/v6-source/handoff-15s.png",
+    "bytes": 768423,
+    "sha256": "19464AE4C6CB1B77A0EC09D7CC06F4D262D54837C9C62E3C4FE19AAC4273231C"
+  },
+  {
+    "path": "08-review/v6-source/handoff-contact-sheet.png",
+    "bytes": 1440994,
+    "sha256": "04AE742DE141C26D30A9DB7671E52D003EAEABA7CD04DF61D4E1BD0C283FFD05"
+  },
+  {
+    "path": "08-review/v6-source/package-video-v6-proof.png",
+    "bytes": 109172,
+    "sha256": "1BC87DBF712F7D40B9D102E8B0DA3EF30C90B00D84AE901F246E6CDFD62C2D0E"
+  },
+  {
+    "path": "08-review/v6-source/recording-00s.png",
+    "bytes": 698246,
+    "sha256": "8080ABF809971C4A723753A86744D982FA0F17BB45EA414EB8479B50F5C6A0B6"
+  },
+  {
+    "path": "08-review/v6-source/recording-01s.png",
+    "bytes": 757787,
+    "sha256": "930A72FD73ECF54F0814253DD2700D6BB76D9C62188949127B2D0C3083736776"
+  },
+  {
+    "path": "08-review/v6-source/recording-02s.png",
+    "bytes": 775953,
+    "sha256": "9DA61C2F4E512A08495C1BB283A7A05FE232BC3ED157369283D57E2D882E2327"
+  },
+  {
+    "path": "08-review/v6-source/recording-03s.png",
+    "bytes": 784314,
+    "sha256": "14A65D151653324CB6EE28EB1078A672E33B6DD32DEB7CDC4A5B5D0C2A965BFF"
+  },
+  {
+    "path": "08-review/v6-source/recording-04s.png",
+    "bytes": 788681,
+    "sha256": "9F0C94E823E3466E93D90DDEAD7B53A294DA7FB3A907C75DEB6DAC85EB1AE9EB"
+  },
+  {
+    "path": "08-review/v6-source/recording-05s.png",
+    "bytes": 795932,
+    "sha256": "CF8B2EACCCF5889ABB75F8FC454F89A7632D56FE0CAB828D6B05F06CBC570A68"
+  },
+  {
+    "path": "08-review/v6-source/recording-06s.png",
+    "bytes": 811030,
+    "sha256": "BA819B4A1845B006ADA77F0256272E338C94544D3614CF29018CF6FE51E0AD20"
+  },
+  {
+    "path": "08-review/v6-source/recording-07s.png",
+    "bytes": 806916,
+    "sha256": "71AC4D92863B4A64BEA22020DB6534162C6FA0A5A538B0CD31CCF2ADA9932735"
+  },
+  {
+    "path": "08-review/v6-source/recording-08s.png",
+    "bytes": 813603,
+    "sha256": "6103BA517F54D3504C67AE0E1A776ED85AF3BB281EADF755F748F20102B827CD"
+  },
+  {
+    "path": "08-review/v6-source/recording-09s.png",
+    "bytes": 808393,
+    "sha256": "68F9C83C83AC5ABEB7E7F082E43497AE5018C618B806B827ACE56C8C7383A842"
+  },
+  {
+    "path": "08-review/v6-source/recording-10s.png",
+    "bytes": 802733,
+    "sha256": "55174CF86EE5301C7EC0FEF286B6643FDF3F9C50733DB1E96E8C5F902B3B45B4"
+  },
+  {
+    "path": "08-review/v6-source/recording-11s.png",
+    "bytes": 740765,
+    "sha256": "B5D7828923870B872282D314C81E3DA199DD3B0C734319132EE0BE3D77D249D9"
+  },
+  {
+    "path": "08-review/v6-source/recording-12s.png",
+    "bytes": 758541,
+    "sha256": "0DD3C5B29A66F4F20DBD280A10C381F3C0BF1F6B4AF6D558920C6C4983B24FD1"
+  },
+  {
+    "path": "08-review/v6-source/recording-13s.png",
+    "bytes": 762924,
+    "sha256": "F097E0E90CD1B3919BFF9B5808A66495A5E5234F45362945367BF540F272F824"
+  },
+  {
+    "path": "08-review/v6-source/recording-14s.png",
+    "bytes": 774997,
+    "sha256": "DCEC7860C14973A91D863159D5FBBE3CF4D54FF0556E24810BCDE120C9A22F5F"
+  },
+  {
+    "path": "08-review/v6-source/recording-15s.png",
+    "bytes": 777120,
+    "sha256": "8721E0668F8C7156660AF8BB69905D96DEB7B7714F5DE21DE38DCC947010CF79"
+  },
+  {
+    "path": "08-review/v6-source/recording-contact-sheet.png",
+    "bytes": 1354339,
+    "sha256": "95FFC559FDDDCFE7A2B4F4251C985B52D8DA35F6169728BEBD431AB330EB3BF8"
+  },
+  {
+    "path": "08-review/v6-source/v6-final1080-39.png",
+    "bytes": 1813490,
+    "sha256": "BA92A743A6130630101E7BF915AF07875B477A817CE3F2F11B8417BD033551DD"
+  },
+  {
+    "path": "08-review/v6-source/v6-final1080-44p5.png",
+    "bytes": 107714,
+    "sha256": "B3B495EEF9B42836B625551032BE390620FC786183F08614D367AF19CB3ABBDB"
+  },
+  {
+    "path": "08-review/v6-source/v6-final1080-8.png",
+    "bytes": 1686711,
+    "sha256": "F4497F18DB49C4746D83D22B4F8D381665CB0116AE0D159CE91381F8D784F842"
+  },
+  {
+    "path": "08-review/v6-source/v6-final720-18.png",
+    "bytes": 886548,
+    "sha256": "5AC886C495F31E78093C5AA9B740B6E2111359B2E48F04AC9D0A42D67DE11633"
+  },
+  {
+    "path": "08-review/v6-source/v6-final720-30.png",
+    "bytes": 881651,
+    "sha256": "DE9065B4E9BC63F41694F93C34ACCFA01954C6E76DBF52999E1D1AA5C482B0F6"
+  },
+  {
+    "path": "08-review/v6-source/v6-final720-39.png",
+    "bytes": 886401,
+    "sha256": "AC8D4AA7BFD91FCFB080713A396BFEB8FE37C8DC416DDE6AC06A0D46B635246A"
+  },
+  {
+    "path": "08-review/v6-source/v6-final720-44p5.png",
+    "bytes": 78757,
+    "sha256": "ACC38CD1C98B588C3B369D0F13C044A0C1612108DB31D34A40E9CB48B18CF736"
+  },
+  {
+    "path": "08-review/v6-source/v6-final720-8.png",
+    "bytes": 822029,
+    "sha256": "3EF86152738A5683373C8B0505F929601FCBAA305AE6CF7B8F6D217D2C10B9CB"
+  },
+  {
+    "path": "README.md",
+    "bytes": 2017,
+    "sha256": "419E70FA433334FA40457AAB756E9449371BDBFFE5AD85B1E9E99A5E70A327E0"
+  }
+]

@@ -11,8 +11,9 @@ import { DEFAULT_PUBLIC_SITE_ORIGIN, DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE,
 import { PUBLIC_PAGE_PATHS } from "../lib/public-pages";
 import { SERVICE_PAGES } from "../lib/services";
 import { BLOG_POSTS } from "../lib/blog";
-import { getPricingPackages, publicPricingPackages, configuredEditingPackage } from "../lib/pricing.server";
-import { formatPackagePrice, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
+import { getPricingPackages, publicPricingPackages, configuredEditingPackage, configuredPublicEditingPackages } from "../lib/pricing.server";
+import { getPricingCatalogMeta } from "../lib/pricing-seo";
+import { formatPackagePrice, formatVideoRange, getIncludedEditorCount, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
 import { resolveWebEnv } from "../lib/context.server";
 import { getSiteSettingsSnapshot, saveSearchCrawlingEnabled } from "../lib/site-settings.server";
 import {
@@ -270,6 +271,7 @@ function successFeedback(message: string): SeoManagerFeedback {
 function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackages>) {
   const pages: Array<{ path: string; label: string; title: string; description: string; focusKeyword?: string; socialTitle?: string; socialDescription?: string; socialImageUrl?: string }> = [];
   const byPath = new Map<string, typeof pages[number]>();
+  const editingPackages = configuredPublicEditingPackages(pricingPackages);
   const add = (page: typeof pages[number]) => { byPath.set(page.path, page); };
   const blogPostsByPath = new Map(BLOG_POSTS.map((post) => [`/blog/${post.slug}`, post]));
   const servicesByPath = new Map(SERVICE_PAGES.map((service) => [`/services/${service.slug}`, service]));
@@ -288,7 +290,11 @@ function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackage
     } else if (path === "/services") {
       add({ path, label: "Services", title: "Video Editing Services for YouTube & Podcasts | EdiCut", description: "Compare video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. See each service's scope and choose support for your next upload.", focusKeyword: "video editing services" });
     } else if (path === "/pricing") {
-      add({ path, label: "Pricing", title: "Video Editing Cost & Packages | EdiCut", description: "Compare video editing costs for single videos and monthly packages. Review footage limits, turnaround targets, and included revision rounds before choosing.", focusKeyword: "video editing cost" });
+      const metadata = getPricingCatalogMeta(editingPackages, "single");
+      add({ path, label: "Pricing", ...metadata, focusKeyword: "video editing pricing" });
+    } else if (path === "/pricing/monthly-packages") {
+      const metadata = getPricingCatalogMeta(editingPackages, "monthly");
+      add({ path, label: "Monthly packages", ...metadata, focusKeyword: "monthly video editing packages" });
     } else if (path === "/portfolio") {
       add({ path, label: "Portfolio", title: "Video Editing Examples for YouTube & Podcasts | EdiCut", description: "Explore credited video editing references for YouTube, podcasts, gaming, and commercial formats. Use the examples to plan a style for your next edit.", focusKeyword: "video editing examples" });
     } else if (path === "/faq") {
@@ -336,7 +342,8 @@ function getPackageSeoDescription(editingPackage: EditingPackage) {
     return `Order a ${formatPackagePrice(editingPackage.basePrice)} short-form video edit for TikTok, Instagram Reels, or YouTube Shorts. One vertical, captioned edit up to 60 seconds, with at least ${editingPackage.revisionRounds} revision rounds included.`;
   }
   if (editingPackage.packageType === "monthly") {
-    return `${editingPackage.editingHoursPerMonth} editing hours per month at ${editingPackage.editingHoursPerWorkday} hours per workday across ${editingPackage.workingDaysPerMonth} working days, with two dedicated video editors. ${editingPackage.bestFor}`;
+    const editorCount = getIncludedEditorCount(editingPackage);
+    return `${editingPackage.editingHoursPerMonth} editing hours per month for an estimated ${formatVideoRange(editingPackage.estimatedVideosPerMonth)} videos, at ${editingPackage.editingHoursPerWorkday} hours per workday across ${editingPackage.workingDaysPerMonth} working days, with ${editorCount} dedicated ${editorCount === 1 ? "editor" : "editors"}. ${editingPackage.bestFor}`;
   }
   return `${editingPackage.videoFormat}, ${editingPackage.finishedLength.toLowerCase()} finished from ${editingPackage.rawFootageLimit.toLowerCase()} of footage, with ${editingPackage.revisionRounds} ${editingPackage.revisionRounds === 1 ? "revision" : "revisions"}. See the current scope and price.`;
 }
@@ -348,7 +355,7 @@ export default function AdminSeoRoute() {
 
   return (
     <AdminPanelShell title="SEO" activeTab="seo" account={{ name: adminUser.name || "Admin", detail: adminUser.email }}>
-      <SeoManagerPanel
+      <div className="admin-mobile-route admin-mobile-route--seo"><SeoManagerPanel
         pages={pages}
         findings={actionData?.findings ?? []}
         redirects={redirects}
@@ -359,7 +366,7 @@ export default function AdminSeoRoute() {
         lastAuditAt={actionData?.lastAuditAt}
         feedback={actionData?.feedback}
         isSubmitting={navigation.state !== "idle"}
-      />
+      /></div>
     </AdminPanelShell>
   );
 }

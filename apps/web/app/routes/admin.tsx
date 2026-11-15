@@ -713,7 +713,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
     const headers = new Headers({ "Cache-Control": "no-store" });
     headers.append("Set-Cookie", adminCookie);
     headers.append("Set-Cookie", userCookie);
-    return redirect("/signin?mode=signin", { headers });
+    return redirect("/", { headers });
   }
 
   const adminUser = activeSessionAdmin;
@@ -1481,7 +1481,7 @@ function AdminProjects() {
     >
       <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="customer-projects-title">
         <p className="neo-workspace__eyebrow">Production queue</p>
-        <h2 id="customer-projects-title" className="neo-workspace__module-title mt-1">Customer project requests</h2>
+        <h2 id="customer-projects-title" className="neo-workspace__module-title site-section-title mt-1">Customer project requests</h2>
         <p className="neo-workspace__module-copy mt-2">Review submitted briefs and move each project to editing or customer review. Customers can approve a review cut or request revisions in their workspace.</p>
         <p className="mt-2 text-xs font-bold text-[#687583]" role="status">Showing {workspaceProjectRows.length} of {workspaceProjectCount} projects</p>
         {actionData?.error ? <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{actionData.error}</p> : null}
@@ -1578,7 +1578,7 @@ function AdminOverview() {
     >
       <section className="mb-6" aria-labelledby="admin-overview-heading">
         <p className="neo-workspace__eyebrow">Your workspace</p>
-        <h2 id="admin-overview-heading" className="neo-workspace__title mt-1">Admin overview</h2>
+        <h2 id="admin-overview-heading" className="neo-workspace__title site-section-title mt-1">Admin overview</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687583]">Review incoming work, manage your team, and keep the public site current.</p>
       </section>
 
@@ -1596,9 +1596,9 @@ function AdminOverview() {
       <section className="mt-7" aria-labelledby="admin-shortcuts-heading">
         <div className="mb-3">
           <p className="neo-workspace__eyebrow">Shortcuts</p>
-          <h2 id="admin-shortcuts-heading" className="mt-1 text-lg font-black tracking-[-0.035em]">Admin tools</h2>
+          <h2 id="admin-shortcuts-heading" className="site-section-title mt-1">Admin tools</h2>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="admin-overview-shortcuts grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[
             { title: "Manage clients", description: "Payments, assignments, and client activity", icon: "folder_shared", to: adminPath("/clients") },
             { title: "Role manager", description: "Accounts, roles, and access", icon: "group", to: adminPath("?tab=users") },
@@ -1649,7 +1649,7 @@ function AdminPlaceholder({ tab }: { tab: keyof typeof adminPlaceholderConfigs }
             </span>
             <div>
               <p className="neo-workspace__eyebrow">Admin module</p>
-              <h2 className="neo-workspace__module-title mt-1">{config.title}</h2>
+              <h2 className="neo-workspace__module-title site-section-title mt-1">{config.title}</h2>
               <p className="neo-workspace__module-copy mt-2 max-w-2xl">{config.description}</p>
             </div>
           </div>

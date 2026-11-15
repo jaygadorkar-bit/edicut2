@@ -4,7 +4,7 @@ import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/
 
 // Visiting a link must never sign someone out; only the submitted form does.
 export function loader() {
-  return redirect("/signin?mode=signin");
+  return redirect("/");
 }
 
 export async function action({ request, context }: ActionFunctionArgs) {
@@ -35,5 +35,5 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const headers = new Headers({ "Cache-Control": "no-store" });
   headers.append("Set-Cookie", userCookie);
   headers.append("Set-Cookie", adminCookie);
-  return redirect("/signin?mode=signin", { headers });
+  return redirect("/", { headers });
 }

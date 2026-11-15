@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ getSiteSetting: vi.fn() }));
-vi.mock("./site-settings.server", () => ({ getSiteSetting: mocks.getSiteSetting, saveSiteSetting: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getSiteSetting: vi.fn(), saveSiteSetting: vi.fn() }));
+vi.mock("./site-settings.server", () => ({ getSiteSetting: mocks.getSiteSetting, saveSiteSetting: mocks.saveSiteSetting }));
 
-import { configuredEditingPackage, configuredPublicEditingPackages, defaultPricingPackages, getPricingPackages, publicPricingPackages } from "./pricing.server";
+import { configuredEditingPackage, configuredPublicEditingPackages, defaultPricingPackages, getPricingPackages, publicPricingPackages, savePricingPackages } from "./pricing.server";
 import { INCLUDED_PACKAGE_THUMBNAIL, REQUIRED_PACKAGE_STAFFING, STUDIO_PACKAGE_STAFFING } from "./subscriptions";
 
 beforeEach(() => vi.clearAllMocks());
@@ -15,7 +15,9 @@ describe("configured public editing catalog", () => {
     }))));
     const packages = configuredPublicEditingPackages(await getPricingPackages(null));
     for (const pack of packages) {
-      expect(pack.basePrice).toBe(399);
+      expect(pack.basePrice).toBe(319.2);
+      expect(pack.regularPrice).toBe(399);
+      expect(pack.saleDiscountPercent).toBe(20);
       expect(pack.features).toContain("Light template-based branded motion");
       expect(pack.features).toContain("Custom sound design");
       expect(pack.features).toContain(INCLUDED_PACKAGE_THUMBNAIL);
@@ -30,7 +32,16 @@ describe("configured public editing catalog", () => {
       "monthly", "monthly", "monthly", "single", "single", "single",
     ]);
     expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "monthly").map((item) => [item.editingHoursPerMonth, item.editingHoursPerWorkday])).toEqual([
-      [88, 4], [110, 5], [110, 5],
+      [96, 4], [192, 8], [384, 16],
+    ]);
+    expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "monthly").map((item) => [item.workingDaysPerMonth, item.estimatedVideosPerMonth])).toEqual([
+      [24, { minimum: 4, maximum: 6 }], [24, { minimum: 8, maximum: 12 }], [24, { minimum: 16, maximum: 24 }],
+    ]);
+    expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "monthly").map((item) => [item.regularPrice, item.basePrice, item.saleDiscountPercent])).toEqual([
+      [2149, 1719.2, 20], [900, 720, 20], [1800, 1440, 20],
+    ]);
+    expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "single").map((item) => [item.regularPrice, item.basePrice, item.saleDiscountPercent])).toEqual([
+      [25, 20, 20], [100, 80, 20], [250, 200, 20],
     ]);
     expect(configuredPublicEditingPackages(defaultPricingPackages).every(item =>
       item.features.includes(INCLUDED_PACKAGE_THUMBNAIL) && item.deliverables.includes(INCLUDED_PACKAGE_THUMBNAIL),
@@ -97,8 +108,8 @@ describe("configured public editing catalog", () => {
 
     expect(packages).toHaveLength(6);
     expect(packages.map((item) => item.slug)).toEqual(["creator", "creator-plus", "creator-pro", "short-form-video-editing", "single-creator", "single-feature"]);
-    expect(packages.map((item) => item.price)).toEqual(["$2,149", "$2,649", "$3,149", "$25", "$109", "$249"]);
-    expect(packages[0]).toMatchObject({ packageType: "monthly", editingHoursPerMonth: 88, editingHoursPerWorkday: 4 });
+    expect(packages.map((item) => item.price)).toEqual(["$2,149", "$900", "$1,800", "$25", "$100", "$250"]);
+    expect(packages[0]).toMatchObject({ packageType: "monthly", editingHoursPerMonth: 96, editingHoursPerWorkday: 4, turnaround: "4 editing hours per workday across 24 working days" });
     expect(packages.find((item) => item.slug === "creator-plus")?.active).toBe(false);
     expect(packages.find((item) => item.slug === "creator-plus")?.features).not.toContain("Old package feature");
   });
@@ -169,6 +180,23 @@ describe("configured public editing catalog", () => {
     });
   });
 
+  it("updates old default single-video prices while retaining other custom prices", async () => {
+    const saved = defaultPricingPackages.map((item) => item.slug === "single-creator"
+      ? { ...item, price: "$109" }
+      : item.slug === "single-feature"
+        ? { ...item, price: "$249" }
+        : item.slug === "short-form-video-editing"
+          ? { ...item, price: "$29" }
+          : item);
+    mocks.getSiteSetting.mockResolvedValue(JSON.stringify({ version: 1, packages: saved }));
+
+    const packages = await getPricingPackages(null);
+
+    expect(packages.find((item) => item.slug === "single-creator")?.price).toBe("$100");
+    expect(packages.find((item) => item.slug === "single-feature")?.price).toBe("$250");
+    expect(packages.find((item) => item.slug === "short-form-video-editing")?.price).toBe("$29");
+  });
+
   it("normalizes invalid saved sort values to the package list order", async () => {
     const saved = defaultPricingPackages.map((item) => ({ ...item, sortOrder: null as unknown as number }));
     mocks.getSiteSetting.mockResolvedValue(JSON.stringify(saved));
@@ -198,21 +226,41 @@ describe("configured public editing catalog", () => {
 
     expect(packages.map((item) => item.slug)).not.toContain("single-short");
     expect(packages.map((item) => item.slug)).toContain("single-feature");
-    expect(feature).toMatchObject({ name: "Feature Video", basePrice: 249, finishedLength: "Up to 30 minutes" });
+    expect(feature).toMatchObject({ name: "Feature Video", basePrice: 200, regularPrice: 250, saleDiscountPercent: 20, finishedLength: "Up to 30 minutes" });
     expect(configuredEditingPackage("single-short", packages)).toBeNull();
   });
 
-  it("updates the saved default Feature Video price while preserving other admin settings", async () => {
+  it("keeps an Admin-set Feature Video price while preserving other package settings", async () => {
     const saved = defaultPricingPackages.map((item) => item.slug === "single-feature"
       ? { ...item, price: "$189", description: "Custom feature description", badge: "Editor pick" }
       : item);
-    mocks.getSiteSetting.mockResolvedValue(JSON.stringify(saved));
+    mocks.getSiteSetting.mockResolvedValue(JSON.stringify({ version: 1, packages: saved }));
 
     const packages = await getPricingPackages(null);
     const feature = packages.find((item) => item.slug === "single-feature");
 
-    expect(feature).toMatchObject({ price: "$249", description: "Custom feature description", badge: "Editor pick" });
-    expect(configuredEditingPackage("single-feature", packages)).toMatchObject({ basePrice: 249 });
+    expect(feature).toMatchObject({ price: "$189", description: "Custom feature description", badge: "Editor pick" });
+    expect(configuredEditingPackage("single-feature", packages)).toMatchObject({ basePrice: 151.2, regularPrice: 189, saleDiscountPercent: 20 });
+  });
+
+  it("marks saved pricing as Admin-managed so historical-looking prices are not reset on later reads", async () => {
+    const oldMonthlyPrices = new Map([["creator", "$549"], ["creator-plus", "$1,049"], ["creator-pro", "$1,549"]]);
+    const editedPackages = defaultPricingPackages.map((item) => ({
+      ...item,
+      price: item.slug === "single-feature" ? "$189" : oldMonthlyPrices.get(item.slug) ?? item.price,
+    }));
+
+    await savePricingPackages(null, editedPackages);
+
+    const [db, key, rawValue] = mocks.saveSiteSetting.mock.calls[0] as [null, string, string, unknown?];
+    expect(db).toBeNull();
+    expect(key).toBe("pricing_packages");
+    expect(JSON.parse(rawValue)).toMatchObject({ version: 1 });
+    mocks.getSiteSetting.mockResolvedValue(rawValue);
+
+    const packages = await getPricingPackages(null);
+    expect(packages.filter((item) => item.packageType === "monthly").map((item) => item.price)).toEqual(["$549", "$1,049", "$1,549"]);
+    expect(configuredEditingPackage("single-feature", packages)).toMatchObject({ basePrice: 151.2, regularPrice: 189, saleDiscountPercent: 20 });
   });
 
   it("preserves a custom Feature Video price", async () => {
@@ -222,13 +270,13 @@ describe("configured public editing catalog", () => {
     const packages = await getPricingPackages(null);
 
     expect(packages.find((item) => item.slug === "single-feature")?.price).toBe("$279");
-    expect(configuredEditingPackage("single-feature", packages)).toMatchObject({ basePrice: 279 });
+    expect(configuredEditingPackage("single-feature", packages)).toMatchObject({ basePrice: 223.2, regularPrice: 279, saleDiscountPercent: 20 });
   });
 
   it("uses the configured whole-dollar price in both public and checkout package data", () => {
     const configured = defaultPricingPackages.map((item) => item.slug === "single-creator" ? { ...item, price: "$119", name: "Creator Video Plus" } : item);
     const offer = configuredEditingPackage("single-creator", configured);
-    expect(offer).toMatchObject({ packageType: "single", name: "Creator Video Plus", basePrice: 119 });
+    expect(offer).toMatchObject({ packageType: "single", name: "Creator Video Plus", basePrice: 95.2, regularPrice: 119, saleDiscountPercent: 20 });
     expect(configuredEditingPackage("single-creator", configured.map((item) => item.slug === "single-creator" ? { ...item, active: false } : item))).toBeNull();
   });
 
@@ -245,24 +293,24 @@ describe("configured public editing catalog", () => {
     const offer = configuredEditingPackage("creator-pro", packages);
     const studio = publicPackages.find((item) => item.slug === "creator-pro");
 
-    expect(publicPackages.every((item) => item.features.includes("Two dedicated video editors"))).toBe(true);
-    expect(publicPackages.every((item) => item.deliverables.includes("Two dedicated video editors"))).toBe(true);
     expect(publicPackages[0]?.features).toEqual(expect.arrayContaining([...REQUIRED_PACKAGE_STAFFING]));
     expect(publicPackages[0]?.deliverables).toEqual(expect.arrayContaining([...REQUIRED_PACKAGE_STAFFING]));
     expect(publicPackages[0]?.features).not.toContain("66 reserved editing hours per month");
-    expect(publicPackages[0]?.features).toContain("88 reserved editing hours per month");
+    expect(publicPackages[0]?.features).toContain("One dedicated video editor");
+    expect(publicPackages[0]?.features).toContain("96 reserved editing hours per month (estimated 4–6 videos/month)");
+    expect(publicPackages[0]?.features.join(" ")).not.toMatch(/revision rounds?/i);
     expect(studio?.features).toEqual(expect.arrayContaining([...STUDIO_PACKAGE_STAFFING]));
-    expect(offer?.features).toContain("110 reserved editing hours per month shared by two editors");
-    expect(offer?.features).not.toContain("Dedicated video editor");
+    expect(offer?.features).toContain("384 reserved editing hours per month (estimated 16–24 videos/month)");
+    expect(offer?.features).not.toContain("One dedicated video editor");
     expect(offer?.features).toEqual(expect.arrayContaining([...STUDIO_PACKAGE_STAFFING]));
     expect(offer?.deliverables).toEqual(expect.arrayContaining([...STUDIO_PACKAGE_STAFFING]));
   });
 
-  it("replaces stale saved editor and revision counts with the current package minimums", async () => {
+  it("replaces stale saved editor counts and removes monthly revision counts", async () => {
     const saved = defaultPricingPackages.map((item) => ({
       ...item,
-      features: [...item.features, "Dedicated video editor", "One revision round per edit"],
-      deliverables: [...item.deliverables, "Dedicated video editor", "1 revision round per edit"],
+      features: [...item.features, "Dedicated video editor", "Two dedicated video editors", "One revision round per edit"],
+      deliverables: [...item.deliverables, "Dedicated video editor", "Two dedicated video editors", "1 revision round per edit"],
       revisions: "1 revision round",
     }));
     mocks.getSiteSetting.mockResolvedValue(JSON.stringify(saved));
@@ -270,12 +318,22 @@ describe("configured public editing catalog", () => {
     const packages = publicPricingPackages(await getPricingPackages(null));
 
     for (const pack of packages) {
-      expect(pack.features).toContain("Two dedicated video editors");
-      expect(pack.deliverables).toContain("Two dedicated video editors");
+      const isSingleEditorMonthly = pack.packageType === "monthly" && pack.slug !== "creator-pro";
+      const expectedEditor = isSingleEditorMonthly ? "One dedicated video editor" : "Two dedicated video editors";
+      expect(pack.features).toContain(expectedEditor);
+      expect(pack.deliverables).toContain(expectedEditor);
+      expect(pack.features).not.toContain(isSingleEditorMonthly ? "Two dedicated video editors" : "One dedicated video editor");
+      expect(pack.deliverables).not.toContain(isSingleEditorMonthly ? "Two dedicated video editors" : "One dedicated video editor");
       expect(pack.features.join(" ")).not.toMatch(/\b(?:one|1) revision round\b/i);
       expect(pack.deliverables.join(" ")).not.toMatch(/\b(?:one|1) revision round\b/i);
-      expect(pack.features.some((feature) => /at least 2 revision rounds|three revision rounds/i.test(feature))).toBe(true);
-      expect(pack.revisions).toMatch(/(?:at least )?[23] revision rounds?/i);
+      if (pack.packageType === "monthly") {
+        expect(pack.features.join(" ")).not.toMatch(/revision rounds?/i);
+        expect(pack.deliverables.join(" ")).not.toMatch(/revision rounds?/i);
+        expect(pack.revisions).toBe("Editing and feedback use the reserved monthly hours");
+      } else {
+        expect(pack.features.some((feature) => /at least 2 revision rounds|three revision rounds/i.test(feature))).toBe(true);
+        expect(pack.revisions).toMatch(/(?:at least )?[23] revision rounds?/i);
+      }
     }
   });
 
@@ -294,8 +352,30 @@ describe("configured public editing catalog", () => {
 
     expect(starter?.price).toBe("$2,999");
     expect(starter?.description).toBe(defaultPricingPackages[0]?.description);
-    expect(starter?.features).toContain("88 reserved editing hours per month");
+    expect(starter?.features).toContain("96 reserved editing hours per month (estimated 4–6 videos/month)");
     expect(starter?.features).not.toContain("22 reserved editing hours per month");
-    expect(starter?.deliverables).toContain("4 editing hours per workday across 22 working days");
+    expect(starter?.deliverables).toContain("4 editing hours per workday across 24 working days");
+  });
+
+  it("replaces legacy monthly video quotas consistently without duplicating estimates or changing saved prices", async () => {
+    const saved = defaultPricingPackages.map((item) => item.slug === "creator-plus" ? {
+      ...item, price: "$900", features: ["4 videos monthly", "Custom sound design"],
+      deliverables: ["4 videos per month", "Color correction"],
+    } : item);
+    mocks.getSiteSetting.mockResolvedValue(JSON.stringify(saved));
+    const packages = await getPricingPackages(null);
+    const publicPackages = publicPricingPackages(publicPricingPackages(packages));
+    const record = publicPackages.find(item => item.slug === "creator-plus")!;
+    const pack = configuredEditingPackage(record.slug, publicPackages)!;
+
+    expect(record.price).toBe("$900");
+    expect(pack.basePrice).toBe(720);
+    expect(pack.features[0]).toBe("8–12 estimated videos per month");
+    for (const items of [record.features, record.deliverables, pack.features, pack.deliverables]) {
+      expect(items.filter(item => item === "8–12 estimated videos per month")).toHaveLength(1);
+      expect(items.join(" ")).not.toMatch(/\b4 videos (?:monthly|per month)\b/);
+    }
+    expect(pack.features).toContain("Custom sound design");
+    expect(pack.deliverables).toContain("Color correction");
   });
 });

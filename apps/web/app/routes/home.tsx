@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useLoaderData, useSearchParams } from "react-router";
-import { Check, UsersRound } from "lucide-react";
+import { Link, useLoaderData, useSearchParams } from "react-router";
+import { UsersRound } from "lucide-react";
 import {
   ButtonLink,
   ContactSection,
@@ -11,13 +11,17 @@ import {
   WhyHireUsSection,
 } from "../components/site/Marketing.js";
 import { HomePricingSection } from "../components/site/PricingPacks";
+import { ServiceBenefitsTicker } from "../components/site/ServiceBenefitsTicker";
 import { HomeServicesSection } from "../components/site/HomeServicesSection";
+import priceStyles from "../styles/package-prices.css?url";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
+import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server.ts";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { submitContactInquiry } from "../lib/contact-intake.server";
-import { createRouteMeta } from "../lib/seo";
+import { createRouteMeta, DEFAULT_SEO_TITLE } from "../lib/seo";
+import { SHORT_FORM_PACKAGE_SLUG, formatPackagePrice } from "../lib/subscriptions";
 import pricingStyles from "../styles/pricing.css?url";
 import filmStyles from "../styles/why-hire-us-film.css?url";
 import servicesStyles from "../styles/home-services.css?url";
@@ -25,6 +29,7 @@ import servicesStyles from "../styles/home-services.css?url";
 export const links: LinksFunction = () => [
   { rel: "preload", href: "/fonts/dm-sans-latin-ext-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
   { rel: "stylesheet", href: pricingStyles },
+  { rel: "stylesheet", href: priceStyles },
   { rel: "stylesheet", href: filmStyles },
   { rel: "stylesheet", href: servicesStyles },
 ];
@@ -118,22 +123,22 @@ function SparklesIcon({ size = 54 }: { size?: number }) {
 }
 
 const topRowAudience = [
-  ["sports_esports", "Gaming video editing", "YouTube gameplay, stream highlights, reaction videos, and gaming Shorts."],
-  ["podcasts", "Podcast video editing", "Video podcast episodes, interview highlights, and short-form clips."],
-  ["fitness_center", "Fitness video editing", "Workout videos, exercise tutorials, coaching, and wellness content."],
+  ["sports_esports", "Gaming video editing", "YouTube gameplay, stream highlights, reaction videos, and gaming Shorts.", "/services/gaming-video-editing"],
+  ["podcasts", "Podcast video editing", "Video podcast episodes, interview highlights, and short-form clips.", "/services/podcast-video-editing"],
+  ["fitness_center", "Fitness video editing", "Workout videos, exercise tutorials, coaching, and wellness content.", "/services"],
 ] as const;
 
 const middleRowAudience = [
-  ["home_work", "Real estate video editing", "Property tours, real estate listing videos, and agent social clips."],
-  ["videocam", "YouTube vlog editing", "Travel vlogs, daily vlogs, and creator videos with a clear story."],
-  ["sentiment_very_satisfied", "Comedy video editing", "Comedy sketches, reaction videos, captions, and punchier timing."],
-  ["self_improvement", "Lifestyle video editing", "Lifestyle videos about travel, beauty, routines, and everyday life."],
+  ["home_work", "Real estate video editing", "Property tours, real estate listing videos, and agent social clips.", "/services/real-estate-video-editing"],
+  ["videocam", "YouTube vlog editing", "Travel vlogs, daily vlogs, and creator videos with a clear story.", "/services/youtube-video-editing"],
+  ["sentiment_very_satisfied", "Comedy video editing", "Comedy sketches, reaction videos, captions, and punchier timing.", "/services"],
+  ["self_improvement", "Lifestyle video editing", "Lifestyle videos about travel, beauty, routines, and everyday life.", "/services/youtube-video-editing"],
 ] as const;
 
 const bottomRowAudience = [
-  ["school", "Educational video editing", "Educational videos, online course lessons, tutorials, and explainers."],
-  ["rate_review", "Product review video editing", "Product reviews with demos, comparisons, and supporting B-roll."],
-  ["auto_awesome", "More video editing services", "YouTube Shorts, Reels, TikToks, and custom creator video formats."],
+  ["school", "Educational video editing", "Educational videos, online course lessons, tutorials, and explainers.", "/services/youtube-video-editing"],
+  ["rate_review", "Product review video editing", "Product reviews with demos, comparisons, and supporting B-roll.", "/services/youtube-video-editing"],
+  ["auto_awesome", "More video editing services", "YouTube Shorts, Reels, TikToks, and custom creator video formats.", "/services/short-form-video-editing"],
 ] as const;
 
 const heroParallax = {
@@ -147,11 +152,16 @@ const heroParallax = {
   sparkles: { x: -0.08, y: -0.4, rotation: 10, rotationPerPixel: -0.03 },
 } as const;
 
-export const meta: MetaFunction = (args) => {
+export const meta: MetaFunction<typeof loader> = (args) => {
+  const shortFormPrice = args.loaderData?.packages.find((item) => item.slug === SHORT_FORM_PACKAGE_SLUG)?.basePrice;
+  const description = typeof shortFormPrice === "number" && Number.isFinite(shortFormPrice)
+    ? `Short-form video editing from ${formatPackagePrice(shortFormPrice)} per video. YouTube and podcast editing, a 48-hour first-cut target, and a 14-day refund guarantee.`
+    : "YouTube, Shorts, and podcast video editing with a 48-hour first-cut target and a 14-day refund guarantee.";
+
   return createRouteMeta(
     args,
-    "YouTube Video Editor for Creators | EdiCut",
-    "Need a YouTube video editor? EdiCut edits long-form videos, Shorts, podcast episodes, and thumbnails with clear scope, revisions, and a managed review process.",
+    DEFAULT_SEO_TITLE,
+    description,
   );
 };
 
@@ -159,21 +169,23 @@ export async function action({ request, context }: ActionFunctionArgs) {
   return submitContactInquiry({ request, context, returnTo: "/" });
 }
 
-export async function loader({ context }: LoaderFunctionArgs) {
+export async function loader({ request, context }: LoaderFunctionArgs) {
   const db = getSupabaseClient(context) ? null : getDbFromContext(context);
-  const [packages, portfolioSections] = await Promise.all([
+  const [packages, portfolioSections, suppressFirstOrderOffer] = await Promise.all([
     getPricingPackages(db, context).then(configuredPublicEditingPackages),
     getPortfolioSections(db, context).then(publicPortfolioSections),
+    shouldSuppressFirstOrderOffer(request, context),
   ]);
 
   return {
     packages,
     portfolioSections,
+    suppressFirstOrderOffer,
   };
 }
 
 export default function HomePage() {
-  const { packages, portfolioSections } = useLoaderData<typeof loader>();
+  const { packages, portfolioSections, suppressFirstOrderOffer } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const sent = searchParams.get("sent") === "1";
   const error = searchParams.get("error");
@@ -397,41 +409,39 @@ export default function HomePage() {
                 <rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="currentColor" />
                 <path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="white" />
               </svg>
-              <span className="leading-tight">Video editing service for YouTubers</span>
+              <span className="hidden leading-tight sm:inline">Video editing service for YouTubers</span>
+              <span className="leading-tight sm:hidden">YouTube video editing</span>
             </div>
 
             {/* Main Hero Headline */}
             <h1 className="neo-hero-title mt-7 tracking-tight neo-ink">
-              <span className="neo-hero-title-line neo-hero-title-line--one">Need a YouTube</span>{" "}
-              <span className="neo-hero-title-line neo-hero-title-line--two">video editor</span>{" "}
-              <span className="neo-hero-title-line neo-hero-title-line--three">for your channel?</span>
+              <span className="sr-only">Need a video editor for YouTube, Instagram, TikTok, or Facebook?</span>
+              <span className="block" aria-hidden="true">Need a video editor</span>
+              <span className="neo-home-hero-platforms" aria-hidden="true">
+                <span>for YouTube?</span>
+                <span>for Instagram?</span>
+                <span>for TikTok?</span>
+                <span>for Facebook?</span>
+              </span>
             </h1>
 
             {/* Subtitle */}
             <p className="neo-hero-subtitle yt-subtitle mx-auto mt-5 max-w-2xl leading-7 neo-muted sm:mt-6 sm:leading-8">
-              YouTube video editing for long-form uploads and Shorts, podcast video edits, and thumbnail design—with clear scope and focused reviews.
+              One-stop content creation solution: video editing, VFX, thumbnail design, content writing, trend research, and more.
             </p>
 
-            {/* Neomorphic CTA Action Buttons */}
+            {/* Primary video editing CTAs */}
             <div className="neo-hero-actions mt-8 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row sm:gap-3.5">
               <ButtonLink to="/pricing">
-                See video editing plans
+                Video editing plans
               </ButtonLink>
               <ButtonLink to="/portfolio">
-                Explore video editing examples
+                Explore portfolio
               </ButtonLink>
             </div>
 
-            <div className="pack-value-strip home-hero-value-strip" role="list" aria-label="Video editing benefits">
-              {[
-                ["48 hours", "first-cut target"],
-                ["Custom dashboard", "to manage all your videos"],
-                ["Clear pricing", "single videos & monthly plans"],
-              ].map(([value, label]) => (
-                <span key={label} role="listitem"><Check size={16} aria-hidden="true" />{value} {label}</span>
-              ))}
-            </div>
           </div>
+          <ServiceBenefitsTicker />
         </section>
 
         {/* Center-Aligned "Who EdiCut Is For" Section with 3 - 4 - 3 Grid */}
@@ -444,7 +454,7 @@ export default function HomePage() {
                 <span className="hidden sm:inline">Video editing by content type</span>
                 <span className="sm:hidden">Video editing services</span>
               </p>
-              <h2 className="yt-title mt-3 neo-ink">
+              <h2 className="site-section-title mt-3 neo-ink">
                 Video editing services for every creator format
               </h2>
             </div>
@@ -453,12 +463,14 @@ export default function HomePage() {
             <div className="neo-audience-grid mt-12 space-y-4 sm:space-y-5">
               {/* Top Row: 3 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
-                {topRowAudience.map(([icon, title, description]) => (
+                {topRowAudience.map(([icon, title, description, href]) => (
                   <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>
-                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">{title}</h3>
+                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">
+                      <Link className="underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:decoration-current" to={href}>{title}</Link>
+                    </h3>
                     <p className="mt-2 text-xs font-medium leading-5 neo-muted">{description}</p>
                   </article>
                 ))}
@@ -466,12 +478,14 @@ export default function HomePage() {
 
               {/* Middle Row: 4 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
-                {middleRowAudience.map(([icon, title, description]) => (
+                {middleRowAudience.map(([icon, title, description, href]) => (
                   <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>
-                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">{title}</h3>
+                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">
+                      <Link className="underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:decoration-current" to={href}>{title}</Link>
+                    </h3>
                     <p className="mt-2 text-xs font-medium leading-5 neo-muted">{description}</p>
                   </article>
                 ))}
@@ -479,12 +493,14 @@ export default function HomePage() {
 
               {/* Bottom Row: 3 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
-                {bottomRowAudience.map(([icon, title, description]) => (
+                {bottomRowAudience.map(([icon, title, description, href]) => (
                   <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>
-                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">{title}</h3>
+                    <h3 className="mt-3.5 text-sm font-black leading-tight neo-ink sm:text-base">
+                      <Link className="underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:decoration-current" to={href}>{title}</Link>
+                    </h3>
                     <p className="mt-2 text-xs font-medium leading-5 neo-muted">{description}</p>
                   </article>
                 ))}
@@ -494,7 +510,7 @@ export default function HomePage() {
         </section>
 
         <WhyHireUsSection />
-        <HomePricingSection packages={packages} />
+        <HomePricingSection packages={packages} suppressFirstOrderOffer={suppressFirstOrderOffer} />
         <PortfolioSection sections={portfolioSections} />
         <HomeServicesSection />
         <FAQSection />

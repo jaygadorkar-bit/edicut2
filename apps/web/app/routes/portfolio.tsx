@@ -6,13 +6,15 @@ import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { createRouteMeta } from "../lib/seo";
-import { formatPackagePrice, type SingleVideoPackage } from "../lib/subscriptions";
+import type { SingleVideoPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
+import { PackagePriceDisplay } from "../components/site/PackagePriceDisplay";
+import "../styles/package-prices.css";
 import "../styles/portfolio.css";
 
 export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Video Editing Examples for YouTube & Podcasts | EdiCut",
-  "Explore credited video editing references for YouTube, podcasts, gaming, and commercial formats. Use the examples to plan a style for your next edit.",
+  "Credited Video Editing References | EdiCut",
+  "Browse credited reference examples for YouTube, podcasts, gaming, and commercial video formats. Each example is from its original channel and can help you plan a style.",
 );
 
 export async function loader({ context }: LoaderFunctionArgs) {
@@ -29,7 +31,7 @@ export async function loader({ context }: LoaderFunctionArgs) {
 
 export default function PortfolioPage() {
   const { portfolioSections, singleVideoPackages } = useLoaderData<typeof loader>();
-  const startingPrice = singleVideoPackages.length ? Math.min(...singleVideoPackages.map((pack) => pack.basePrice)) : null;
+  const startingPackage = [...singleVideoPackages].sort((left, right) => left.basePrice - right.basePrice)[0] ?? null;
 
   return (
     <PageShell className="portfolio-page">
@@ -42,10 +44,10 @@ export default function PortfolioPage() {
         <div className="portfolio-container portfolio-hero-layout">
           <div className="portfolio-hero-copy">
             <p className="portfolio-kicker neo-section-label"><Film size={18} aria-hidden="true" /> Video editing examples</p>
-            <h1 id="portfolio-title">Where can I see video editing examples?</h1>
+            <h1 id="portfolio-title">Credited video editing examples for YouTube, podcasts &amp; more</h1>
             <p className="portfolio-description">
               Explore YouTube, podcast, gaming, and commercial video formats.
-              Reference examples are credited to their original channels.
+              These are credited reference examples from their original channels, not work produced by EdiCut.
             </p>
             <div className="portfolio-actions">
               <a href="#portfolio" className="neo-button portfolio-button portfolio-button-primary">
@@ -59,18 +61,28 @@ export default function PortfolioPage() {
         </div>
       </section>
       <PortfolioSection full sections={portfolioSections} />
+      <nav className="portfolio-container" aria-label="Explore video editing services">
+        <h2 className="site-section-title">Explore services for these video formats</h2>
+        <div className="portfolio-actions">
+          <Link className="portfolio-text-link" to="/services/youtube-video-editing">YouTube video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          <Link className="portfolio-text-link" to="/services/podcast-video-editing">Podcast video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          <Link className="portfolio-text-link" to="/services/gaming-video-editing">Gaming video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          <Link className="portfolio-text-link" to="/services/short-form-video-editing">Short-form video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          <Link className="portfolio-text-link" to="/services/youtube-thumbnail-design">YouTube thumbnail design <ArrowUpRight size={18} aria-hidden="true" /></Link>
+        </div>
+      </nav>
       <section data-analytics-region="pricing" className="portfolio-packs" aria-labelledby="portfolio-packs-title">
         <div className="portfolio-container">
           <div className="portfolio-packs-panel">
             <div className="portfolio-packs-copy">
               <p className="portfolio-kicker neo-section-label"><Layers3 size={18} aria-hidden="true" /> Your next video starts here</p>
-              <h2 id="portfolio-packs-title">Need video editing for your next upload?</h2>
+              <h2 id="portfolio-packs-title" className="site-section-title">Need video editing for your next upload?</h2>
               <p className="portfolio-description">
                 Put these ideas to work for your channel. Choose an editing pack
                 that fits your publishing schedule, and let us handle the cut.
               </p>
               <ul className="portfolio-packs-benefits">
-                {["Clear monthly scope", "One thumbnail included per video", "Room for your feedback"].map((benefit) => (
+                {["Clear monthly scope", "Free thumbnail with every video", "Room for your feedback"].map((benefit) => (
                   <li key={benefit}><Check size={17} aria-hidden="true" />{benefit}</li>
                 ))}
               </ul>
@@ -79,9 +91,9 @@ export default function PortfolioPage() {
               <div className="portfolio-packs-offer">
                 <span className="portfolio-pack-icon" aria-hidden="true"><Layers3 size={32} strokeWidth={1.5} /></span>
                 <div className="portfolio-packs-offer-copy">
-                  {startingPrice !== null ? <>
+                  {startingPackage ? <>
                     <p>Single video edits from</p>
-                    <p className="portfolio-packs-price">{formatPackagePrice(startingPrice)}<span>/video</span></p>
+                    <div className="portfolio-packs-price"><PackagePriceDisplay pack={startingPackage} unit="/video" variant="portfolio" /></div>
                   </> : <p>Ask us about your next single-video edit.</p>}
                 </div>
               </div>

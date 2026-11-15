@@ -1,0 +1,130 @@
+{
+  "checked_at_utc": "2026-11-14T05:11:30.265837+00:00",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "title": "Video Editing Service for YouTube, Instagram, Facebook & TikTok | EdiCut",
+      "h1": [
+        "Need a video editor for YouTube, Instagram, TikTok, or Facebook?  Need a video editor   for YouTube?  for Instagram?  for TikTok?  for Facebook?"
+      ],
+      "canonical": "https://edicut.com/"
+    },
+    {
+      "path": "/services",
+      "status": 200,
+      "title": "Video Editing Services for Creators | EdiCut",
+      "h1": [
+        "Video editing services for creators"
+      ],
+      "canonical": "https://edicut.com/services"
+    },
+    {
+      "path": "/services/youtube-video-editing",
+      "status": 200,
+      "title": "YouTube Video Editor for Creators | EdiCut",
+      "h1": [
+        "Hire a YouTube video editor for your channel"
+      ],
+      "canonical": "https://edicut.com/services/youtube-video-editing"
+    },
+    {
+      "path": "/services/short-form-video-editing",
+      "status": 200,
+      "title": "Short-Form Video Editing for Shorts, Reels & TikTok | EdiCut",
+      "h1": [
+        "Short-form video editing"
+      ],
+      "canonical": "https://edicut.com/services/short-form-video-editing"
+    },
+    {
+      "path": "/services/podcast-video-editing",
+      "status": 200,
+      "title": "Podcast Video Editing Services | EdiCut",
+      "h1": [
+        "Podcast video editing"
+      ],
+      "canonical": "https://edicut.com/services/podcast-video-editing"
+    },
+    {
+      "path": "/services/gaming-video-editing",
+      "status": 200,
+      "title": "Gaming Video Editing Services for Creators | EdiCut",
+      "h1": [
+        "Gaming video editing"
+      ],
+      "canonical": "https://edicut.com/services/gaming-video-editing"
+    },
+    {
+      "path": "/services/real-estate-video-editing",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "path": "/pricing",
+      "status": 200,
+      "title": "Video Editing Cost & Packages | EdiCut",
+      "h1": [
+        "How much does video editing cost?"
+      ],
+      "canonical": "https://edicut.com/pricing"
+    },
+    {
+      "path": "/pricing/monthly-packages",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "path": "/blog",
+      "status": 200,
+      "title": "Video Editing Guides & Studio Insights | EdiCut Blog",
+      "h1": [
+        "Video editing guides  for your next upload."
+      ],
+      "canonical": "https://edicut.com/blog"
+    },
+    {
+      "path": "/blog/how-to-choose-youtube-video-editing-service",
+      "status": 200,
+      "title": "How to Choose a YouTube Video Editing Service | EdiCut",
+      "h1": [
+        "How to Choose a YouTube Video Editing Service"
+      ],
+      "canonical": "https://edicut.com/blog/how-to-choose-youtube-video-editing-service"
+    },
+    {
+      "path": "/blog/repurpose-youtube-videos-into-shorts",
+      "status": 200,
+      "title": "How to Repurpose YouTube Videos Into Shorts | EdiCut",
+      "h1": [
+        "How to Repurpose a YouTube Video Into Shorts That Stand Alone"
+      ],
+      "canonical": "https://edicut.com/blog/repurpose-youtube-videos-into-shorts"
+    },
+    {
+      "path": "/blog/video-podcast-editing-checklist",
+      "status": 200,
+      "title": "Video Podcast Editing Checklist for Creators | EdiCut",
+      "h1": [
+        "Video Podcast Editing Checklist: From Recording to Final Review"
+      ],
+      "canonical": "https://edicut.com/blog/video-podcast-editing-checklist"
+    },
+    {
+      "path": "/blog/youtube-video-editing-brief-checklist",
+      "status": 200,
+      "title": "YouTube Video Editing Brief Checklist + Sample | EdiCut",
+      "h1": [
+        "The YouTube Video Editing Brief Checklist (With a Sample Brief)"
+      ],
+      "canonical": "https://edicut.com/blog/youtube-video-editing-brief-checklist"
+    },
+    {
+      "path": "/services/youtube-thumbnail-design",
+      "status": 200,
+      "title": "YouTube Thumbnail Design for Creator Videos | EdiCut",
+      "h1": [
+        "YouTube thumbnail design"
+      ],
+      "canonical": "https://edicut.com/services/youtube-thumbnail-design"
+    }
+  ]
+}

@@ -39,10 +39,16 @@ describe("Worker static asset routing", () => {
     expect(shouldServeStaticAsset("GET", "/favicon.png")).toBe(true);
   });
 
-  it("routes public HTML pages through the Worker before serving their prerendered asset", () => {
-    expect(shouldServeStaticPublicPage("GET", "/")).toBe(true);
+  it("keeps pages with Admin-managed prices on the live Worker renderer", () => {
+    for (const path of ["/", "/pricing", "/pricing/creator-pro", "/pricing/short-form-video-editing", "/portfolio"]) {
+      expect(shouldServeStaticPublicPage("GET", path)).toBe(false);
+      expect(shouldServeStaticPublicPage("HEAD", path)).toBe(false);
+    }
+  });
+
+  it("routes other public HTML pages through the Worker before serving their prerendered asset", () => {
     expect(shouldServeStaticPublicPage("HEAD", "/services/youtube-video-editing/")).toBe(true);
-    expect(shouldServeStaticPublicPage("GET", "/pricing/creator-pro")).toBe(true);
+    expect(shouldServeStaticPublicPage("GET", "/why-hire-us")).toBe(true);
     expect(shouldServeStaticPublicPage("GET", "/about")).toBe(false);
     expect(shouldServeStaticPublicPage("GET", "/dashboard")).toBe(false);
     expect(shouldServeStaticPublicPage("POST", "/")).toBe(false);

@@ -635,7 +635,7 @@ function EventList({
                 >
                   <div className="notification-event__main">
                     <Link
-                      to={event.to}
+                      to={event.actionTo || event.to}
                       className="notification-event__link"
                       onClick={() => {
                         markGroupRead();
@@ -679,80 +679,68 @@ function EventList({
                         </time>
                       </span>
                     </Link>
-                    <div className="notification-event__actions">
-                      <Link
-                        to={event.actionTo || event.to}
-                        className="notification-event__action"
-                        onClick={() => {
-                          markGroupRead();
-                          close?.();
+                    <details
+                      className="notification-event__menu"
+                      onKeyDown={(key) => {
+                        if (key.key === "Escape") {
+                          key.preventDefault();
+                          key.currentTarget.open = false;
+                          key.currentTarget.querySelector("summary")?.focus();
+                        }
+                      }}
+                    >
+                      <summary
+                        aria-label={`More options for ${event.title}${group.events.length > 1 ? `, ${group.events.length} updates` : ""}: ${event.detail}`}
+                        title="More options"
+                        onClick={(click) => {
+                          const details = click.currentTarget.parentElement;
+                          const bounds = click.currentTarget.getBoundingClientRect();
+                          const panelHeight = 96;
+                          const panelWidth = Math.min(184, window.innerWidth - 16);
+                          const top = window.innerHeight - bounds.bottom >= panelHeight + 8
+                            ? bounds.bottom + 4
+                            : Math.max(8, bounds.top - panelHeight - 4);
+                          const left = Math.max(
+                            8,
+                            Math.min(window.innerWidth - panelWidth - 8, bounds.right - panelWidth),
+                          );
+                          details?.style.setProperty("--notification-menu-top", `${top}px`);
+                          details?.style.setProperty("--notification-menu-left", `${left}px`);
                         }}
                       >
-                        {event.actionLabel || "Open update"}
-                      </Link>
-                      <details
-                        className="notification-event__menu"
-                        onKeyDown={(key) => {
-                          if (key.key === "Escape") {
-                            key.preventDefault();
-                            key.currentTarget.open = false;
-                            key.currentTarget.querySelector("summary")?.focus();
-                          }
-                        }}
+                        <Icon name="more_vert" />
+                      </summary>
+                      <div
+                        className="notification-event__menu-panel"
+                        role="group"
+                        aria-label="Notification actions"
                       >
-                        <summary
-                          aria-label={`More options for ${event.title}${group.events.length > 1 ? `, ${group.events.length} updates` : ""}: ${event.detail}`}
-                          title="More options"
+                        <button
+                          type="button"
+                          className="notification-event__menu-item"
                           onClick={(click) => {
-                            const details = click.currentTarget.parentElement;
-                            const bounds = click.currentTarget.getBoundingClientRect();
-                            const panelHeight = 96;
-                            const panelWidth = Math.min(184, window.innerWidth - 16);
-                            const top = window.innerHeight - bounds.bottom >= panelHeight + 8
-                              ? bounds.bottom + 4
-                              : Math.max(8, bounds.top - panelHeight - 4);
-                            const left = Math.max(
-                              8,
-                              Math.min(window.innerWidth - panelWidth - 8, bounds.right - panelWidth),
-                            );
-                            details?.style.setProperty("--notification-menu-top", `${top}px`);
-                            details?.style.setProperty("--notification-menu-left", `${left}px`);
+                            click.currentTarget.closest("details")!.open = false;
+                            context.mark(group.events, unread);
                           }}
                         >
-                          <Icon name="more_vert" />
-                        </summary>
-                        <div
-                          className="notification-event__menu-panel"
-                          role="group"
-                          aria-label="Notification actions"
+                          {unread ? "Mark as read" : "Mark as unread"}
+                        </button>
+                        <button
+                          type="button"
+                          className="notification-event__menu-item notification-event__menu-item--danger"
+                          aria-label={`Hide ${event.title} from this browser`}
+                          title="Hides these notifications from this browser only"
+                          onClick={(click) => {
+                            const next = moveFocusAfterRemoval(click.currentTarget);
+                            click.currentTarget.closest("details")!.open = false;
+                            context.dismiss(group.events);
+                            requestAnimationFrame(() => next?.focus());
+                          }}
                         >
-                          <button
-                            type="button"
-                            className="notification-event__menu-item"
-                            onClick={(click) => {
-                              click.currentTarget.closest("details")!.open = false;
-                              context.mark(group.events, unread);
-                            }}
-                          >
-                            {unread ? "Mark as read" : "Mark as unread"}
-                          </button>
-                          <button
-                            type="button"
-                            className="notification-event__menu-item notification-event__menu-item--danger"
-                            aria-label={`Hide ${event.title} from this browser`}
-                            title="Hides these notifications from this browser only"
-                            onClick={(click) => {
-                              const next = moveFocusAfterRemoval(click.currentTarget);
-                              click.currentTarget.closest("details")!.open = false;
-                              context.dismiss(group.events);
-                              requestAnimationFrame(() => next?.focus());
-                            }}
-                          >
-                            Hide here
-                          </button>
-                        </div>
-                      </details>
-                    </div>
+                          Hide here
+                        </button>
+                      </div>
+                    </details>
                   </div>
                 </li>
               );

@@ -2,7 +2,13 @@ import type { PortfolioSection, PortfolioVideo } from "./portfolio.server";
 
 // Public YouTube references for the demo portfolio, credited to their channels.
 // These are samples, not client projects or claimed EdiCut results.
-function sample(youtubeId: string, title: string, creatorName: string, tag: string): PortfolioVideo {
+function sample(
+  youtubeId: string,
+  title: string,
+  creatorName: string,
+  tag: string,
+  orientation: PortfolioVideo["orientation"] = "horizontal",
+): PortfolioVideo {
   return {
     id: `sample-${youtubeId}`,
     title,
@@ -13,7 +19,7 @@ function sample(youtubeId: string, title: string, creatorName: string, tag: stri
     youtubeId,
     videoProvider: "youtube",
     thumbnailUrl: `https://i.ytimg.com/vi/${youtubeId}/maxresdefault.jpg`,
-    orientation: "horizontal",
+    orientation,
     sortOrder: 0,
   };
 }
@@ -51,8 +57,18 @@ const videos = {
   pixel: sample("EGkGRs6YhoM", "Google Pixel 9 / Pro Review", "Marques Brownlee", "Review"),
 };
 
+const reelsShortsVideos = [
+  sample("UxdX2_UA65o", "MEET my Production team!!| THANK YOU FOR 1 MILLION SUBS🥹❤️ #shorts", "Marie Stella", "Comedy skit", "vertical"),
+  sample("gbRWYnZu_2c", "When Your Homie Mumbles On The Beat", "is0kenny", "Music and comedy", "vertical"),
+  sample("LX6nZ5TPWcg", "MY NEW OBSESSION? #shorts", "Kat", "Lifestyle", "vertical"),
+  sample("XIH3wWLVylQ", "When you hit 100k subs… 🎉", "SoupTimmy", "Creator milestone", "vertical"),
+  sample("h6Pwn5Q7bs0", "Mom’s glowup transformation", "Sahana K", "Beauty", "vertical"),
+  sample("mw6XLX1pDes", "letting tik tok filters figure out what color to dye my hair 🤠🌈", "Wendyskin", "Hair and beauty", "vertical"),
+];
+
 const sections = [
   { name: "Featured", slug: "featured", videos: [videos.dji, videos.tyla, videos.ghost, videos.iphone, videos.rubin, videos.macbook] },
+  { name: "Reels/Shorts", slug: "reels-shorts", videos: reelsShortsVideos },
   { name: "Podcast", slug: "podcast", videos: [videos.rubin, videos.metaverse, videos.huberman, videos.altman, videos.bezos, videos.altmanFollowup] },
   { name: "Gaming", slug: "gaming", videos: [videos.ghost, videos.zelda, videos.godOfWar, videos.spiderMan, videos.horizon, videos.granTurismo] },
   { name: "Commercial", slug: "commercial", videos: [videos.dji, videos.nike, videos.air3, videos.pocket3, videos.mavic4, videos.mavic3] },

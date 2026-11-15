@@ -11,6 +11,7 @@ import type { CloudinaryImageResource, CloudinaryVideoResource, CloudinaryUsage 
 import type { PricingPackage } from "../../lib/pricing.server";
 import type { PortfolioSection } from "../../lib/portfolio.server";
 import { DASHBOARD_FEATURES, type RoleFeatureAccess } from "../../lib/role-feature-access";
+import { PACKAGE_SALE_DISCOUNT_PERCENT } from "../../lib/subscriptions";
 
 const MarketingPanel = lazy(() => import("./MarketingPanel").then(module => ({ default: module.MarketingPanel })));
 const AffiliateAdminPanel = lazy(() => import("./AffiliateAdminPanel").then(module => ({ default: module.AffiliateAdminPanel })));
@@ -145,7 +146,7 @@ export default function AdminManagementPanel() {
           </>
         )}
       >
-        <div className="space-y-8">
+        <div className="admin-management-content space-y-8">
           {tab === "users" && actionError ? (
             <div className="rounded-2xl border border-red-100 bg-red-50 px-5 py-4 text-sm font-bold text-red-600">{actionError}</div>
           ) : null}
@@ -155,7 +156,7 @@ export default function AdminManagementPanel() {
           {tab === "users" ? (
             <>
               <header className="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="text-2xl font-black tracking-tight">Role manager</h2><p className="mt-1 text-sm text-slate-600">Manage accounts, staff roles, and access. Client work and assignments are in Clients.</p></div>
+                <div><h2 className="site-section-title">Role manager</h2><p className="mt-1 text-sm text-slate-600">Manage accounts, staff roles, and access. Client work and assignments are in Clients.</p></div>
                 <Link to={adminPath("/clients")} className="neo-workspace__secondary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold">Open clients</Link>
               </header>
               <div className="flex flex-wrap gap-3 sm:hidden">
@@ -861,7 +862,7 @@ function RoleManagementPanel({
             </span>
             <div className="min-w-0">
               <p className="neo-workspace__eyebrow">Access control</p>
-              <h2 className="neo-role-access-title">Role permissions</h2>
+              <h2 className="neo-role-access-title site-section-title">Role permissions</h2>
               <p className="neo-role-access-description">
                 Choose which customer dashboard pages each role can open. Customer accounts use a separate session and cannot open the admin panel.
               </p>
@@ -1267,9 +1268,9 @@ function PackageForm({
         <Field label="Slug">
           <input name="slug" defaultValue={pkg?.slug || ""} readOnly className={inputClass} placeholder="medium" />
         </Field>
-        <Field label="Price">
+        <Field label="Regular price">
           <input name="price" required inputMode="numeric" defaultValue={pkg?.price || ""} className={inputClass} placeholder="$999" aria-describedby="package-price-help" />
-          <span id="package-price-help" className="mt-1 block text-xs font-medium text-slate-500">Whole-dollar USD price. This is the price used at checkout.</span>
+          <span id="package-price-help" className="mt-1 block text-xs font-medium text-slate-500">Regular whole-dollar USD price; the {PACKAGE_SALE_DISCOUNT_PERCENT}% sale price is calculated automatically for the site and checkout.</span>
         </Field>
         <Field label="Purchase type">
           <input value={pkg?.packageType === "single" ? "Single video · one-time" : "Monthly editing hours"} readOnly className={inputClass} />

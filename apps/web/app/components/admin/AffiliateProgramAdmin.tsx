@@ -42,7 +42,7 @@ export function AffiliateProgramAdmin({
       <header className="neo-workspace__panel grid gap-4 p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <p className="neo-workspace__eyebrow">Partner operations</p>
-          <h2 id="affiliate-program-title" className="neo-workspace__module-title mt-1">Affiliate program</h2>
+          <h2 id="affiliate-program-title" className="neo-workspace__module-title site-section-title mt-1">Affiliate program</h2>
           <p className="neo-workspace__module-copy mt-2 max-w-3xl">Review partner applications, manage payout requests, and set the program-wide attribution and payout rules.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:min-w-64">

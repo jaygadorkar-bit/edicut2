@@ -107,7 +107,7 @@ export default function AdminRecruitingFormsPage() {
 
   return (
     <AdminPanelShell title="Recruiting forms" activeTab="recruiting-forms" account={{ name: admin.name || admin.email, detail: admin.email }}>
-      <div className="recruiting-page">
+      <div className="admin-mobile-route admin-mobile-route--recruiting recruiting-page">
         <header className="recruiting-heading">
           <div>
             <p className="recruiting-eyebrow"><BriefcaseBusiness size={15} aria-hidden="true" />Partner recruitment</p>

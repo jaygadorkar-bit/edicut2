@@ -1,0 +1,98 @@
+/* Dense admin interaction surfaces; the workspace marker keeps client views untouched. */
+@media (max-width: 1023px) {
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-workspace,
+    .project-review--proofing
+  ),
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-workspace *,
+    .project-review--proofing *
+  ):not(video, iframe, canvas, svg, img),
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog,
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog *:not(video, iframe, canvas, svg, img) {
+    margin: 0 !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-workspace *,
+    .project-review--proofing *
+  ):not(video, iframe, canvas, svg, img),
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog *:not(video, iframe, canvas, svg, img) {
+    min-width: 0;
+  }
+
+  /* Keep media geometry and the existing independent scroll regions intact. */
+  .neo-workspace[data-workspace-scope="admin"] .review-player__stage {
+    padding: 0 !important;
+    aspect-ratio: 16 / 9;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-room-list,
+    .chat-timeline,
+    .review-feedback__threads
+  ) {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog .notification-dialog__body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-layout,
+    .review-workbench,
+    .review-player
+  ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog {
+    margin: 0 !important;
+    padding: 4px !important;
+    max-width: calc(100vw - 8px);
+    width: min(520px, calc(100vw - 8px));
+    max-height: calc(100dvh - var(--notification-dialog-top, 4px) - 4px);
+  }
+}
+
+@media (max-width: 767px) {
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .chat-workspace,
+    .project-review--proofing
+  ),
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(input, textarea, select),
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog :is(input, textarea, select) {
+    font-size: 16px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .chat-layout {
+    border-radius: 12px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .review-player__stage {
+    min-height: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.chat-conversation, .chat-empty-conversation, .chat-timeline, .review-feedback__threads) {
+    min-height: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] + .notification-dialog {
+    inset: var(--notification-dialog-top, 4px) 4px auto;
+    width: calc(100vw - 8px);
+    max-height: calc(100dvh - var(--notification-dialog-top, 4px) - 4px);
+    border-radius: 12px;
+  }
+}

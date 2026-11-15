@@ -22,4 +22,12 @@ describe("portfolio category content", () => {
     expect(section.videos.length).toBeGreaterThanOrEqual(6);
     expect(new Set(section.videos.map((video) => video.youtubeId)).size).toBe(section.videos.length);
   });
+
+  it("includes credited vertical Shorts in the Reels/Shorts category", () => {
+    const reelsShorts = defaultPortfolioSections.find((section) => section.slug === "reels-shorts");
+
+    expect(reelsShorts?.videos).toHaveLength(6);
+    expect(reelsShorts?.videos.every((video) => video.orientation === "vertical")).toBe(true);
+    expect(reelsShorts?.videos.every((video) => video.uniqueSellingPoint === "YouTube sample")).toBe(true);
+  });
 });

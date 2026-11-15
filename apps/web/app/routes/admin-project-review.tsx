@@ -11,5 +11,7 @@ export function headers() {
 export const loader = (args: LoaderFunctionArgs) =>
   projectReviewLoader(args, true);
 export default function AdminProjectReviewRoute() {
+  // Keep ProjectReviewPage's root as a direct workspace child; its layout styles
+  // use that relationship to size the review player correctly.
   return <ProjectReviewPage admin />;
 }

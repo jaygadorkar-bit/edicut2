@@ -7,18 +7,21 @@ export type DatabaseClient = ReturnType<typeof drizzlePostgres<typeof schema>>;
 
 type ClientCache = {
   url?: string;
+  transport?: DatabaseTransport;
   db?: DatabaseClient;
 };
+
+export type DatabaseTransport = "direct" | "hyperdrive";
 
 declare global {
   // eslint-disable-next-line no-var
   var __edicutDbCache: ClientCache | undefined;
 }
 
-function createDatabase(url: string): DatabaseClient {
+function createDatabase(url: string, transport: DatabaseTransport = "direct"): DatabaseClient {
   const host = new URL(url).hostname;
   const isLocalDatabase = ["localhost", "127.0.0.1", "[::1]"].includes(host);
-  const isHyperdrive = host.endsWith(".hyperdrive.local");
+  const isHyperdrive = transport === "hyperdrive";
 
   return drizzlePostgres(postgres(url, {
     // Hyperdrive supplies the production connection pool and terminates TLS to
@@ -42,12 +45,15 @@ function createDatabase(url: string): DatabaseClient {
   }), { schema });
 }
 
-export function createCloudflareDb(envSource: Record<string, string | undefined>) {
+export function createCloudflareDb(
+  envSource: Record<string, string | undefined>,
+  options: { transport: DatabaseTransport },
+) {
   const { DATABASE_URL } = parseDatabaseEnv(envSource);
   // Hyperdrive owns the connection pool. Cloudflare recommends creating the
   // lightweight Postgres.js client per request instead of sharing sockets from
   // a module-global Worker isolate cache.
-  return createDatabase(DATABASE_URL);
+  return createDatabase(DATABASE_URL, options.transport);
 }
 
 export function createNodeDb(envSource: Record<string, string | undefined>) {
@@ -58,13 +64,14 @@ export function createNodeDb(envSource: Record<string, string | undefined>) {
 function getCachedDatabase(url: string) {
   const cache = (globalThis.__edicutDbCache ??= {});
 
-  if (cache.db && cache.url === url) {
+  if (cache.db && cache.url === url && cache.transport === "direct") {
     return cache.db;
   }
 
   const db = createDatabase(url);
 
   cache.url = url;
+  cache.transport = "direct";
   cache.db = db;
 
   return db;

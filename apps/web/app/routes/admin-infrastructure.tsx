@@ -72,7 +72,7 @@ export default function AdminInfrastructureRoute() {
         </div>
       )}
     >
-      <ServiceUsagePanel providers={providers} />
+      <div className="admin-mobile-route admin-mobile-route--infrastructure"><ServiceUsagePanel providers={providers} /></div>
     </AdminPanelShell>
   );
 }

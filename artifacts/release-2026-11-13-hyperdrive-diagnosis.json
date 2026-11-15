@@ -1,0 +1,10 @@
+{
+  "operation": "read-only SELECT 1 in a remote development preview using the existing production Hyperdrive binding",
+  "database_writes": false,
+  "binding_connection_hostname_matches_old_suffix_assumption": false,
+  "explicit_hyperdrive_transport": { "ssl": false, "fetch_types": false, "status": 200, "connected": true },
+  "explicit_hyperdrive_transport_with_application_startup_options": { "status": 200, "connected": true },
+  "previous_application_hostname_inference": { "ssl": "require", "status": 503, "code": "SSL_NOT_SUPPORTED" },
+  "fixed_application_client": { "status": 200, "connected": true, "query": "SELECT 1" },
+  "resolution": "Pass the trusted binding transport explicitly. Retain TLS for direct hosted Postgres endpoints. Hyperdrive continues to require TLS on its configured origin connection."
+}

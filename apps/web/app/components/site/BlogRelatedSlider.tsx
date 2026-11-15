@@ -72,7 +72,7 @@ export function BlogRelatedSlider({ posts }: { posts: BlogPost[] }) {
 
   return <section className="blog-related" aria-labelledby={`${id}-heading`}>
     <div className="blog-section-heading blog-related__heading">
-      <h2 id={`${id}-heading`}>Keep your next upload moving</h2>
+      <h2 id={`${id}-heading`} className="site-section-title">Keep your next upload moving</h2>
       <div className="blog-related__tools">
         <Link to="/blog">All guides <ArrowUpRight size={17} aria-hidden="true" /></Link>
         {posts.length > 1 ? <div className="blog-related__arrows">

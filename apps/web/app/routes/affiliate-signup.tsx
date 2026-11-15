@@ -135,7 +135,7 @@ export default function AffiliateSignupPage() {
 
         <section id="affiliate-application" className="affiliate-application" aria-labelledby="affiliate-application-title">
           <div className="affiliate-application__heading"><span className="affiliate-application__symbol"><Handshake size={22} aria-hidden="true" /></span><p>Partner application</p></div>
-          <h2 id="affiliate-application-title">{approved ? "Welcome to the partnership." : pending ? "You’re on our list." : "Let’s grow together."}</h2>
+          <h2 id="affiliate-application-title" className="site-section-title">{approved ? "Welcome to the partnership." : pending ? "You’re on our list." : "Let’s grow together."}</h2>
           {!approved && !pending ? <p className="affiliate-application__intro">Tell us how to reach you and how you’d introduce EdiCut to your community.</p> : null}
 
           {actionData?.error ? <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold leading-6 text-red-800" role="alert">{actionData.error}</p> : null}

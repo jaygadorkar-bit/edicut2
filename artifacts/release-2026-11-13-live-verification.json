@@ -1,0 +1,158 @@
+{
+  "checked_at_utc": "2026-11-13T13:06:51.829726+00:00",
+  "user_agent": "EdiCutReleaseCheck/1.0",
+  "deployment": "edicut-web production, version 80899b61-9f12-457c-b327-4c2b53492b9b",
+  "routes": {
+    "/health": {
+      "status": 503,
+      "headers": {
+        "content-type": "application/json",
+        "content-length": "92",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 92,
+      "health_status": null,
+      "database_connected": false,
+      "health_fields": [
+        "database",
+        "ok",
+        "service",
+        "timestamp"
+      ]
+    },
+    "/": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 125689
+    },
+    "/pricing": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 82790
+    },
+    "/pricing/short-form-video-editing": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 72495
+    },
+    "/pricing/single-creator": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 63330
+    },
+    "/portfolio": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 64174
+    },
+    "/sitemap.xml": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/xml; charset=utf-8",
+        "content-length": "1901",
+        "cache-control": "public, max-age=300, s-maxage=300"
+      },
+      "bytes_read": 1901
+    },
+    "/robots.txt": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8",
+        "content-length": "63",
+        "cache-control": "no-store"
+      },
+      "bytes_read": 63
+    },
+    "/why-hire-us": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-length": "65313",
+        "cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=60",
+        "cf-cache-status": "MISS"
+      },
+      "bytes_read": 65313
+    },
+    "/affiliate-signup": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store, private"
+      },
+      "bytes_read": 16696
+    }
+  },
+  "www_redirect": {
+    "status": 308,
+    "headers": {
+      "content-length": "0",
+      "location": "https://edicut.com/"
+    },
+    "redirects_to_apex": true
+  },
+  "package_media_references": {
+    "video_source_present": true,
+    "poster_present": true
+  },
+  "media": {
+    "/media/short-form-editing-hero-45s-v8-720p.mp4": {
+      "status": 200,
+      "headers": {
+        "content-type": "video/mp4",
+        "content-length": "10800163",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "cf-cache-status": "MISS"
+      },
+      "remote_bytes": 10800163,
+      "local_bytes": 10800163,
+      "remote_sha256": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "local_sha256": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "byte_length_matches": true,
+      "sha256_matches": true
+    },
+    "/media/short-form-editing-hero-poster-v8-720p.webp": {
+      "status": 200,
+      "headers": {
+        "content-type": "image/webp",
+        "content-length": "83582",
+        "cache-control": "public, max-age=604800, stale-while-revalidate=86400",
+        "cf-cache-status": "MISS"
+      },
+      "remote_bytes": 83582,
+      "local_bytes": 83582,
+      "remote_sha256": "649141acb557597f7ba1bb1a2edeaa268d604be89808cd6d3f2aeddc10b6afaf",
+      "local_sha256": "649141acb557597f7ba1bb1a2edeaa268d604be89808cd6d3f2aeddc10b6afaf",
+      "byte_length_matches": true,
+      "sha256_matches": true
+    }
+  },
+  "health_followup": {
+    "status": 503,
+    "service": "web",
+    "ok": false,
+    "database": "unavailable",
+    "cache_control": "no-store"
+  },
+  "summary": {
+    "all_required_routes_200": true,
+    "health_database_connected": false,
+    "www_redirects_to_apex": true,
+    "package_references_v8_media": true,
+    "v8_assets_match_local": true
+  }
+}

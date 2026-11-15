@@ -75,7 +75,7 @@ export default function WhyHireUsPage() {
       </section>
 
       <section className="studio-benefits studio-container" aria-labelledby="studio-benefits-title">
-        <div className="studio-section-heading"><h2 id="studio-benefits-title">What makes a YouTube video editor worth hiring?</h2><p>Keep the creative connection of a dedicated editor, with the people and process to make it dependable.</p></div>
+        <div className="studio-section-heading"><h2 id="studio-benefits-title" className="site-section-title">What makes a YouTube video editor worth hiring?</h2><p>Keep the creative connection of a dedicated editor, with the people and process to make it dependable.</p></div>
         <div className="studio-benefits__grid">{benefits.map(({ artwork: Artwork, title, copy, note, icon: Icon }) => (
           <article className="studio-benefit neo-surface group" key={title}><div className="studio-benefit__artwork"><Artwork /></div><h3>{title}</h3><p>{copy}</p><span className="studio-benefit__note neo-icon-badge"><Icon size={16} aria-hidden="true" />{note}</span></article>
         ))}</div>
@@ -83,7 +83,7 @@ export default function WhyHireUsPage() {
 
       <section className="studio-comparison" aria-labelledby="studio-comparison-title">
         <div className="studio-container">
-          <div className="studio-section-heading"><div><p className="studio-kicker neo-section-label"><Columns2 size={15} aria-hidden="true" />Studio advantage</p><h2 id="studio-comparison-title">Video editing studio or freelance editor?</h2></div><p>Great editing is only part of the job. Here’s how the studio model supports everything around it.</p></div>
+          <div className="studio-section-heading"><div><p className="studio-kicker neo-section-label"><Columns2 size={15} aria-hidden="true" />Studio advantage</p><h2 id="studio-comparison-title" className="site-section-title">Video editing studio or freelance editor?</h2></div><p>Great editing is only part of the job. Here’s how the studio model supports everything around it.</p></div>
           <div className="studio-comparison__table-wrap neo-surface"><table className="studio-comparison__table"><caption className="studio-sr-only">Working with a solo freelancer compared with the EdiCut studio</caption>
             <thead><tr><th scope="col"><span className="studio-sr-only">Service</span></th><th scope="col">Solo freelancer<span>An individual approach</span></th><th scope="col"><span className="studio-comparison__brand">EdiCut studio <ShieldCheck size={18} aria-hidden="true" /></span><span>A team in your corner</span></th></tr></thead>
             <tbody>{comparisonRows.map((row) => <tr key={row.category}><th scope="row">{row.category}</th><td>{row.solo}</td><td><span className="studio-comparison__answer"><Check size={17} aria-hidden="true" />{row.studio}</span></td></tr>)}</tbody>
@@ -106,7 +106,7 @@ export default function WhyHireUsPage() {
       <FaqSection items={faqs.map(({ q, a }) => ({ question: q, answer: a }))} />
 
       <section className="studio-closing studio-container" aria-labelledby="studio-closing-title">
-        <div className="studio-closing__panel neo-surface group"><div><h2 id="studio-closing-title">Ready to hire a YouTube video editor?</h2><p>Start with one video, or find a monthly plan that fits your publishing rhythm.</p></div><div className="studio-closing__actions"><Link to="/pricing" className="studio-button neo-button neo-button--primary">See plans and pricing <ArrowRight size={17} aria-hidden="true" /></Link><Link to="/contact" className="studio-button neo-button neo-button--secondary">Let’s talk about your channel</Link><span>Single videos and monthly plans available.</span></div></div>
+        <div className="studio-closing__panel neo-surface group"><div><h2 id="studio-closing-title" className="site-section-title">Ready to hire a YouTube video editor?</h2><p>Start with one video, or find a monthly plan that fits your publishing rhythm.</p></div><div className="studio-closing__actions"><Link to="/pricing" className="studio-button neo-button neo-button--primary">See plans and pricing <ArrowRight size={17} aria-hidden="true" /></Link><Link to="/contact" className="studio-button neo-button neo-button--secondary">Let’s talk about your channel</Link><span>Single videos and monthly plans available.</span></div></div>
       </section>
     </PageShell>
   );

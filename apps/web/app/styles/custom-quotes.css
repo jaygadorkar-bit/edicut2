@@ -13,7 +13,7 @@
 .quote-form-section { padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--quote-line); }
 .quote-form-section:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 .quote-form-section, .quote-builder :is(input, :is(select, .site-select__trigger), textarea, fieldset), .quote-error-summary { scroll-margin-top: 145px; }
-.quote-form-section h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 23px; font-weight: 750; letter-spacing: -.03em; }
+.quote-form-section h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
 .quote-form-section h2 svg { color: var(--quote-muted); flex: 0 0 auto; }
 .quote-form-section > p { margin-bottom: 22px; font-size: 13px; color: var(--quote-muted); line-height: 1.7; }
 .quote-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -78,7 +78,6 @@
 .quote-confirmation-reference strong { display: block; margin-top: 4px; }
 .quote-confirmation-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 24px; margin-top: 30px; }
 .admin-quotes-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
-.admin-quotes-heading h2 { font-size: 28px; font-weight: 750; letter-spacing: -.035em; }
 .admin-quotes-heading p { margin-top: 8px; color: var(--quote-muted); font-size: 13px; line-height: 1.6; }
 .admin-quotes-heading > a { flex: 0 0 auto; gap: 9px; padding: 12px 18px; font-size: 12px; }
 .quote-admin-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 26px; }
@@ -158,7 +157,6 @@
   .quote-hero > p:not(.neo-section-label) { font-size: 15px; }
   .quote-builder, .quote-summary { padding: 20px; border-radius: 20px; }
   .quote-field-grid, .quote-choices--services > div { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .quote-form-section h2 { font-size: 21px; }
   .quote-choices legend { display: block; }
   .quote-choices legend span { display: block; margin-top: 5px; }
   .quote-choices:not(.quote-choices--services) > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

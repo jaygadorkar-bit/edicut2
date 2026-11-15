@@ -103,5 +103,33 @@ describe("getDbFromContext", () => {
     expect(getDbFromContext(firstRequest)).toBe(firstDb);
     expect(getDbFromContext(secondRequest)).toBe(secondDb);
     expect(createCloudflareDbMock).toHaveBeenCalledTimes(2);
+    expect(createCloudflareDbMock).toHaveBeenNthCalledWith(1,
+      { DATABASE_URL: "postgresql://hyperdrive" },
+      { transport: "hyperdrive" },
+    );
+  });
+
+  it("uses explicit Hyperdrive transport for opaque hostnames and keeps transport in cache identity", () => {
+    const hyperdriveDb = { transport: "hyperdrive" };
+    const directDb = { transport: "direct" };
+    createCloudflareDbMock.mockReturnValueOnce(hyperdriveDb).mockReturnValueOnce(directDb);
+    const env: Record<string, unknown> = {
+      SUPABASE_HYPERDRIVE: { connectionString: "postgresql://opaque-endpoint" },
+    };
+    const request = { cf: { env } };
+
+    expect(getDbFromContext(request)).toBe(hyperdriveDb);
+    delete env.SUPABASE_HYPERDRIVE;
+    env.SUPABASE_DATABASE_URL = "postgresql://opaque-endpoint";
+    expect(getDbFromContext(request)).toBe(directDb);
+
+    expect(createCloudflareDbMock).toHaveBeenNthCalledWith(1,
+      { DATABASE_URL: "postgresql://opaque-endpoint" },
+      { transport: "hyperdrive" },
+    );
+    expect(createCloudflareDbMock).toHaveBeenNthCalledWith(2,
+      { DATABASE_URL: "postgresql://opaque-endpoint" },
+      { transport: "direct" },
+    );
   });
 });

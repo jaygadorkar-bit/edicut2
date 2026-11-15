@@ -22,5 +22,5 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 }
 export default function AdminTickets() {
   const { actor, state, requested } = useLoaderData<typeof loader>();
-  return <ChatWorkspace key={requested || 'all'} actor={actor} initialState={state} view="tickets" renderShell={(content, navigationPanel) => <AdminPanelShell title="Support tickets" activeTab="tickets" account={{ name: actor.name, detail: 'Administrator' }} conversationTo="/site/node-logmin/tickets" navigationPanel={navigationPanel}>{content}</AdminPanelShell>} />;
+  return <ChatWorkspace key={requested || 'all'} actor={actor} initialState={state} view="tickets" renderShell={(content, navigationPanel) => <AdminPanelShell title="Support tickets" activeTab="tickets" account={{ name: actor.name, detail: 'Administrator' }} conversationTo="/site/node-logmin/tickets" navigationPanel={navigationPanel}><div className="admin-mobile-route admin-mobile-route--tickets">{content}</div></AdminPanelShell>} />;
 }

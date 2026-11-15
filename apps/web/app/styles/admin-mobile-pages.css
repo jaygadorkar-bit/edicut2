@@ -1,0 +1,232 @@
+/* Specialized admin pages: the workspace shell owns the page gutters. */
+@media (max-width: 1023px) {
+  .neo-workspace[data-workspace-scope="admin"] .project-review--proofing {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route,
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route * {
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route {
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(h1, h2, h3, p, label, a, button, input, select, textarea, code, pre) {
+    overflow-wrap: anywhere;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(button, a[role="button"], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route table {
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where([role="region"]:has(> table), .overflow-x-auto, .recruiting-sheet-wrap, .recruiting-answer-sheet-wrap) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(pre, code) {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(svg, img, video, canvas) {
+    max-width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--account :where(.grid, form, section, aside) {
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--account :where(.p-5, .p-4, .px-5, .py-5, .px-4, .py-4) {
+    padding: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--account > .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--user-detail :where(.admin-user__summary, .admin-user__profile, .admin-user__side-panel) {
+    padding: 4px !important;
+    margin: 4px 0 !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--projects :where(.review-project-heading, .project-card header, .project-review__heading) {
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--recruiting :where(.recruiting-heading, .recruiting-toolbar, .recruiting-pagination) {
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--recruiting :where(.recruiting-sheet-wrap, .recruiting-answer-sheet-wrap) {
+    margin-inline: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--quotes :where(.admin-quotes-heading, .quote-admin-list-heading, .quote-admin-record > header, .quote-admin-record-meta, .quote-admin-pagination, .quote-admin-pagination nav, .quote-admin-scope) {
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--quotes :where(.quote-admin-metrics) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--quotes :where(.quote-admin-record, .quote-admin-list, .quote-admin-empty) {
+    padding: 4px !important;
+    margin-block: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--marketing :where(.marketing-content-heading, .marketing-content-toolbar, .marketing-upload-form, .marketing-library__filters, .marketing-library__bulk-form) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px !important;
+    width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--marketing :where(.marketing-control, .marketing-search, .marketing-control--file) {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 130px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--marketing :where(.marketing-asset-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--marketing :where(.marketing-asset-card, .marketing-asset-card__preview) {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--video-storage :where(.video-storage__panel, .video-storage__youtube, .video-storage__connection) {
+    padding: 4px !important;
+    margin-block: 4px !important;
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--video-storage :where(.video-storage__connection, .video-storage__youtube, .video-storage__panel > .flex) {
+    flex-wrap: wrap;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--infrastructure :where(.neo-workspace__panel, article, section) {
+    padding: 4px !important;
+    margin-block: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--update :where(article, header, dl, .grid) {
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--update article {
+    padding: 4px !important;
+    margin-block: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--analytics :where(section, article, .grid, .flex) {
+    gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--analytics :where(.neo-workspace__panel, article) {
+    padding: 4px !important;
+    margin-block: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--error-log,
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--threat-log,
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--seo {
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--error-log :where(.neo-workspace__panel, article, section),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--threat-log :where(.neo-workspace__panel, article, section),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--seo :where(.neo-workspace__panel, article, section) {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--error-log :where(table),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--threat-log :where(table),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--seo :where(table) {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--chat :where(.chat-workspace),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--tickets :where(.chat-workspace) {
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr) !important;
+    overflow: hidden;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--chat :where(.chat-layout),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--tickets :where(.chat-layout) {
+    height: min(70dvh, 640px) !important;
+    min-height: 300px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route,
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(section, article, aside, form, header, footer, nav, label, div) {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(.space-y-6 > :not([hidden]) ~ :not([hidden]), .space-y-5 > :not([hidden]) ~ :not([hidden]), .gap-6, .gap-5, .gap-4, .gap-3) {
+    row-gap: 4px !important;
+    column-gap: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(button, a[role="button"], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    min-height: 44px;
+    padding: 4px !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route :where(textarea) {
+    min-height: 88px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--marketing :where(.marketing-asset-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--chat :where(.chat-workspace),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--tickets :where(.chat-workspace) {
+    height: auto !important;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--chat :where(.chat-layout),
+  .neo-workspace[data-workspace-scope="admin"] .admin-mobile-route--tickets :where(.chat-layout) {
+    height: min(72dvh, 620px) !important;
+    min-height: 300px !important;
+  }
+}

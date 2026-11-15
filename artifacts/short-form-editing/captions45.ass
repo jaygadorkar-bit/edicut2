@@ -1,0 +1,35 @@
+[Script Info]
+Title: EdiCut 45-second promo captions
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 360
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Default,Arial,22,&H00EEF4F1,&H00EED835,&H00432110,&H80000000,-1,0,0,0,100,100,0,0,1,2,1,2,26,26,22,1
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.75,0:00:01.56,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}At {\c&H00EED835&}EdiCut{\c&H00EEF4F1&},
+Dialogue: 0,0:00:01.86,0:00:03.22,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}Leave the editing to us. You
+Dialogue: 0,0:00:03.63,0:00:06.49,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}keep {\c&H00EED835&}creating{\c&H00EEF4F1&} while our team takes care
+Dialogue: 0,0:00:07.12,0:00:08.55,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}of every cut. {\c&H0055BEFF&}Record more{\c&H00EEF4F1&}
+Dialogue: 0,0:00:08.55,0:00:10.35,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}of what you love, share it
+Dialogue: 0,0:00:10.35,0:00:12.38,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}consistently, and give your audience
+Dialogue: 0,0:00:12.80,0:00:15.10,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}more reasons to come back.
+Dialogue: 0,0:00:15.10,0:00:17.84,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}Send us your footage.
+Dialogue: 0,0:00:18.23,0:00:20.30,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}and watch our {\c&H00EED835&}expert editors{\c&H00EEF4F1&}
+Dialogue: 0,0:00:20.30,0:00:22.35,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}shape it into a polished
+Dialogue: 0,0:00:22.35,0:00:24.43,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}{\c&H0055BEFF&}masterpiece{\c&H00EEF4F1&}.
+Dialogue: 0,0:00:24.98,0:00:26.65,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}We bring the moments together,
+Dialogue: 0,0:00:26.65,0:00:28.00,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}refine the pacing and make every video
+Dialogue: 0,0:00:28.00,0:00:29.31,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}ready to represent your best work—
+Dialogue: 0,0:00:29.57,0:00:31.27,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}without adding another task to your day.
+Dialogue: 0,0:00:31.93,0:00:33.80,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}{\c&H00EED835&}Publish more{\c&H00EEF4F1&} with less effort,
+Dialogue: 0,0:00:33.80,0:00:36.29,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}and keep your creative momentum moving.
+Dialogue: 0,0:00:36.58,0:00:37.52,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}{\c&H0055BEFF&}EdiCut{\c&H00EEF4F1&} is your one-stop solution
+Dialogue: 0,0:00:38.08,0:00:38.74,Default,,0,0,0,,{\fad(100,100)\move(320,338,320,334,0,160)}for content creation,
+Dialogue: 0,0:00:38.77,0:00:39.22,Default,,0,0,0,,{\fad(70,70)\move(320,338,320,334,0,120)}from raw footage to finished video.
+Dialogue: 0,0:00:39.62,0:00:40.59,Default,,0,0,0,,{\fad(90,90)\move(320,338,320,334,0,140)}You create. We make it ready to share.

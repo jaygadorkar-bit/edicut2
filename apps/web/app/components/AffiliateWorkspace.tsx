@@ -91,11 +91,11 @@ export function AffiliateWorkspace({ program, isSubmitting }: Props) {
 
   return <section className="affiliate-workspace" aria-labelledby="affiliate-title">
     <header className="affiliate-hero affiliate-card">
-      <div><p className="neo-workspace__eyebrow">EdiCut partner program</p><h2 id="affiliate-title" className="neo-workspace__module-title">Your affiliate workspace</h2><p className="neo-workspace__module-copy">Track referrals, build campaign links, and manage your commission payouts.</p></div>
+      <div><p className="neo-workspace__eyebrow">EdiCut partner program</p><h2 id="affiliate-title" className="neo-workspace__module-title site-section-title">Your affiliate workspace</h2><p className="neo-workspace__module-copy">Track referrals, build campaign links, and manage your commission payouts.</p></div>
       {code ? <span className={`affiliate-badge ${program.active ? "is-active" : "is-paused"}`}>{program.active ? "Partner active" : "Code paused"}</span> : null}
     </header>
     {!code ? <section className="affiliate-card" aria-labelledby="affiliate-application-title">
-      <p className="neo-workspace__eyebrow">Apply to join</p><h2 id="affiliate-application-title" className="neo-workspace__module-title">Tell us how you’ll share EdiCut</h2>
+      <p className="neo-workspace__eyebrow">Apply to join</p><h2 id="affiliate-application-title" className="neo-workspace__module-title site-section-title">Tell us how you’ll share EdiCut</h2>
       {application ? <div className="affiliate-application-state"><p><strong>Application {readable(application.status)}</strong> · submitted {date(application.createdAt)}</p>{application.reviewNote ? <p>{application.reviewNote}</p> : null}
         {application.status === "pending" ? <p>We’re reviewing your application. You’ll be able to apply again if the team needs more information.</p> : null}
         {application.status === "approved" ? <p>Your application is approved. Your partner profile is being prepared.</p> : null}

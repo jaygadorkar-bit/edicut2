@@ -41,6 +41,19 @@ describe("public service content", () => {
     expect(youtube?.questions.some((item) => /compare before hiring/i.test(item.question))).toBe(true);
   });
 
+  it("publishes a substantive real-estate editing page for the homepage audience card", () => {
+    const realEstate = getServiceBySlug("real-estate-video-editing");
+
+    expect(realEstate).toMatchObject({
+      heading: "Real estate video editing for property tours",
+      metaTitle: "Real Estate Video Editing for Property Tours | EdiCut",
+      format: "Property tours and listing videos",
+    });
+    expect(realEstate?.description.length).toBeLessThanOrEqual(180);
+    expect(realEstate?.preparation.length).toBeGreaterThanOrEqual(4);
+    expect(realEstate?.questions.some((item) => /property tour|listing video/i.test(item.question))).toBe(true);
+  });
+
   it("does not resolve unknown or incomplete service paths", () => {
     expect(getServiceBySlug(undefined)).toBeUndefined();
     expect(getServiceBySlug("")).toBeUndefined();

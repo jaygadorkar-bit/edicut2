@@ -196,7 +196,7 @@ export function BlogText({ children }: { children: string }) {
 
 export function BlogCta() {
   return <section className="blog-cta" aria-labelledby="blog-cta-title">
-    <div><h2 id="blog-cta-title">Your next video, with a clear plan.</h2><p>Share your footage, format, and deadline. We’ll help you find the right editing scope.</p></div>
+    <div><h2 id="blog-cta-title" className="site-section-title">Your next video, with a clear plan.</h2><p>Share your footage, format, and deadline. We’ll help you find the right editing scope.</p></div>
     <Link className="neo-button neo-button--primary" to="/contact">Discuss your project <ArrowUpRight size={18} aria-hidden="true" /></Link>
   </section>;
 }

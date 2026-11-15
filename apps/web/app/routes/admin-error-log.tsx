@@ -69,12 +69,14 @@ export default function AdminErrorLogRoute() {
         </div>
       )}
     >
+      <div className="admin-mobile-route admin-mobile-route--error-log">
       <section className="mb-6" aria-labelledby="admin-error-log-heading">
         <p className="neo-workspace__eyebrow">Application and Cloudflare events</p>
         <h1 id="admin-error-log-heading" className="neo-workspace__title mt-1">Error log</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687583]">Investigate sampled edge responses alongside deduplicated application 500 diagnostics and their safe stack details.</p>
       </section>
       <SecurityLogDashboard kind="errors" snapshot={snapshot} applicationErrors={applicationErrors} />
+      </div>
     </AdminPanelShell>
   );
 }

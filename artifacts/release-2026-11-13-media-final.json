@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-13T13:20:29.969921+00:00",
+  "status": "pass",
+  "checks": {
+    "timeline_16_story_shots_41s_plus_4s_outro": true,
+    "archive_timeline_matches_v8": true,
+    "recording_shots_use_standing_source_name": true,
+    "native_standing_recording_sources_match_archive": true,
+    "public_720_sha_matches_v8_and_archive_master": true,
+    "master_probes_45s_24fps_audio_stereo": true,
+    "master_dimensions_match_resolution": true,
+    "mix_captions_outros_unchanged_vs_v7": true,
+    "archive_manifest_all_hashes_valid": true,
+    "archive_has_12_matched_sources": true,
+    "all_public_and_archive_masters_fully_decode": true
+  },
+  "recording_source": {
+    "source_file_hashes": {
+      "720": {
+        "active_sha256": "fcfd3552d07999d5b9778a82a98a9b8a0697471576139b276d74a78e21be0aca",
+        "archive_sha256": "fcfd3552d07999d5b9778a82a98a9b8a0697471576139b276d74a78e21be0aca",
+        "matches": true
+      },
+      "1080": {
+        "active_sha256": "4a228c1b47cff7c1ddd13e82638d6fc6df71274107acf86d09f1beb40f783ea9",
+        "archive_sha256": "4a228c1b47cff7c1ddd13e82638d6fc6df71274107acf86d09f1beb40f783ea9",
+        "matches": true
+      }
+    },
+    "timeline_intervals": [
+      {
+        "shot_id": "makerwide",
+        "story_start_seconds": 3.0,
+        "story_end_seconds": 5.5,
+        "source_file_pattern": "source-recording-{resolution}.mp4",
+        "source_start_seconds": 0.0,
+        "source_end_seconds": 2.5
+      },
+      {
+        "shot_id": "makertightbowl",
+        "story_start_seconds": 7.0,
+        "story_end_seconds": 9.25,
+        "source_file_pattern": "source-recording-{resolution}.mp4",
+        "source_start_seconds": 6.0,
+        "source_end_seconds": 8.25
+      },
+      {
+        "shot_id": "makerlate",
+        "story_start_seconds": 24.5,
+        "story_end_seconds": 27.0,
+        "source_file_pattern": "source-recording-{resolution}.mp4",
+        "source_start_seconds": 10.0,
+        "source_end_seconds": 12.5
+      },
+      {
+        "shot_id": "makerfinishedbowl",
+        "story_start_seconds": 38.0,
+        "story_end_seconds": 41.0,
+        "source_file_pattern": "source-recording-{resolution}.mp4",
+        "source_start_seconds": 12.0,
+        "source_end_seconds": 15.0
+      }
+    ],
+    "visual_review_evidence": "artifacts/short-form-editing/v8/review/site-standing-maker-v8-proof.png"
+  },
+  "public_720": {
+    "path": "apps/web/public/media/short-form-editing-hero-45s-v8-720p.mp4",
+    "sha256": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+    "size_bytes": 10800163
+  },
+  "masters": {
+    "sha256": {
+      "public_720": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "v8_720": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "archive_720": "f7ced419285bdb933791ef0b3cd15401f01185a5168048e50b7801d6c60b564a",
+      "v8_1080": "f5b49cd307d24d6ffb94e14f46d96f49dd562d1600be842f2191cab74b4ad412",
+      "archive_1080": "f5b49cd307d24d6ffb94e14f46d96f49dd562d1600be842f2191cab74b4ad412"
+    },
+    "probe": {
+      "public_720": {
+        "duration_seconds": 45.0,
+        "size_bytes": 10800163,
+        "video": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "24/1"
+        },
+        "audio": {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      },
+      "v8_720": {
+        "duration_seconds": 45.0,
+        "size_bytes": 10800163,
+        "video": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "24/1"
+        },
+        "audio": {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      },
+      "archive_720": {
+        "duration_seconds": 45.0,
+        "size_bytes": 10800163,
+        "video": {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "24/1"
+        },
+        "audio": {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      },
+      "v8_1080": {
+        "duration_seconds": 45.0,
+        "size_bytes": 21491796,
+        "video": {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "r_frame_rate": "24/1"
+        },
+        "audio": {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      },
+      "archive_1080": {
+        "duration_seconds": 45.0,
+        "size_bytes": 21491796,
+        "video": {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "r_frame_rate": "24/1"
+        },
+        "audio": {
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      }
+    },
+    "full_decode": {
+      "public_720": {
+        "passed": true,
+        "return_code": 0,
+        "stderr": ""
+      },
+      "v8_720": {
+        "passed": true,
+        "return_code": 0,
+        "stderr": ""
+      },
+      "archive_720": {
+        "passed": true,
+        "return_code": 0,
+        "stderr": ""
+      },
+      "v8_1080": {
+        "passed": true,
+        "return_code": 0,
+        "stderr": ""
+      },
+      "archive_1080": {
+        "passed": true,
+        "return_code": 0,
+        "stderr": ""
+      }
+    }
+  },
+  "unchanged_v7_inputs": {
+    "audio_mix": {
+      "sha256": "9dd3ab9591eb736a0a35b2bbc12027a389f267b1f1658a987a79cbeff94e8e41",
+      "matches_v7": true,
+      "matches_archive": true
+    },
+    "captions_720": {
+      "sha256": "6c1a36d41aaf7c0e9dcc8a96ebf139617c520562d37440884365deffb75b5bb0",
+      "matches_v7": true,
+      "matches_archive": true
+    },
+    "captions_1080": {
+      "sha256": "2220acb6b942c5d353e94ed02b1f4f837c59d58499930acc0878ce75f1a26d89",
+      "matches_v7": true,
+      "matches_archive": true
+    },
+    "outro_720": {
+      "sha256": "5d8fe028948a1c60b3fb682f25dcfebd0ec0333c3a586da3d61fbc98e9c26d58",
+      "matches_v7": true,
+      "matches_archive": true
+    },
+    "outro_1080": {
+      "sha256": "54f19905621de792fe105cc35d1414e8d6c36eecca7926b86cf9b2aad4146b0b",
+      "matches_v7": true,
+      "matches_archive": true
+    }
+  },
+  "archive_manifest": {
+    "path": "artifacts/short-form-editing/edicut-promo-editable-v8/MANIFEST.sha256.json",
+    "file_count": 108,
+    "invalid_paths": [],
+    "missing_paths": []
+  },
+  "scope": "Read-only QA of media, source bindings, timeline, and archive; this report file is the only write."
+}

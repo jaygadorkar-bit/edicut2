@@ -78,7 +78,7 @@ export default function PrivacyPage() {
                   <span className="neo-icon-badge flex h-9 w-9 items-center justify-center rounded-xl">
                     <span className="material-symbols-outlined text-[20px]">{section.icon}</span>
                   </span>
-                  <h2 className="text-xl font-black neo-ink">{section.title}</h2>
+                  <h2 className="site-section-title neo-ink">{section.title}</h2>
                 </div>
                 <p className="mt-3.5 text-sm font-medium leading-relaxed neo-muted pl-12">
                   {section.copy}

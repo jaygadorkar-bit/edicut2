@@ -1,0 +1,13 @@
+{
+  "url": "https://edicut.com/pricing/creator-plus",
+  "status": 200,
+  "confirmedEstimateVisible": true,
+  "staleCountPresent": false,
+  "health": {
+    "status": 200,
+    "ok": true,
+    "service": "web",
+    "database": "connected",
+    "timestamp": "2026-11-14T00:46:13.733Z"
+  }
+}

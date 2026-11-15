@@ -148,7 +148,7 @@ export default function VideoStorage() {
       activeTab="projects"
       account={{ name: admin.name || "Admin", detail: admin.email }}
     >
-      <div className="video-storage">
+      <div className="admin-mobile-route admin-mobile-route--video-storage video-storage">
         <Link className="review-back" to="/site/node-logmin/projects">
           Back to projects
         </Link>
@@ -241,7 +241,7 @@ export default function VideoStorage() {
             </button>
           </Form> : null}
           <section className="video-storage__youtube">
-            <h2>YouTube backup</h2>
+            <h2 className="site-section-title">YouTube backup</h2>
             <p>{storage.connected ? `Connected to ${storage.channelName}. Existing YouTube versions remain playable. Drive is used for new uploads while connected.` : "YouTube uploads can remain available as an alternate storage option."}</p>
             <Form method="post"><input type="hidden" name="intent" value="connect-youtube" /><button type="submit" className="review-button" disabled={!schemaReady || !config.ready}><Youtube size={17} />{storage.connected ? "Reconnect YouTube" : "Connect YouTube"}</button></Form>
           {storage.connected ? (

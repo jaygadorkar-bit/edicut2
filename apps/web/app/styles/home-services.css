@@ -111,7 +111,10 @@
 
 @media (min-width: 960px) {
   .home-services__intro h2 {
-    font-size: clamp(2rem, 3.5vw, 2.625rem);
+    font-size: var(--type-size-section-title);
+    font-weight: var(--type-weight-section-title);
+    line-height: var(--type-leading-section-title);
+    letter-spacing: var(--type-tracking-section-title);
   }
 
   .home-services__platforms {

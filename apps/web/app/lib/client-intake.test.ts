@@ -66,7 +66,7 @@ describe("channel and project intake", () => {
   });
 });
 describe("purchased capacity", () => {
-  it("keeps hour and video units distinct", () => { expect(purchaseAllowance("creator", "monthly")).toBe(5280); expect(purchaseAllowance("single-creator", "single")).toBe(1); expect(purchaseAllowance("creator", "single")).toBe(0); expect(purchaseAllowance("unrecognized", "monthly")).toBe(0); });
+  it("keeps hour and video units distinct", () => { expect(purchaseAllowance("creator", "monthly")).toBe(5760); expect(purchaseAllowance("single-creator", "single")).toBe(1); expect(purchaseAllowance("creator", "single")).toBe(0); expect(purchaseAllowance("unrecognized", "monthly")).toBe(0); });
   it("clamps monthly expiration at month end without a rollover", () => {
     expect(purchaseExpiry(new Date("2026-01-31T12:30:00Z"), "monthly")?.toISOString()).toBe("2026-02-28T12:30:00.000Z");
     expect(purchaseExpiry(new Date("2028-01-31T12:30:00Z"), "monthly")?.toISOString()).toBe("2028-02-29T12:30:00.000Z");

@@ -17,9 +17,17 @@ export function shouldServeStaticAsset(method: string, pathname: string) {
   return isImmutableAssetPath(pathname) || PUBLIC_ASSET_PATH.test(pathname);
 }
 
+export function hasLivePricingContent(pathname: string) {
+  const normalizedPath = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  return normalizedPath === "/"
+    || normalizedPath === "/pricing"
+    || normalizedPath.startsWith("/pricing/")
+    || normalizedPath === "/portfolio";
+}
+
 /** Public HTML must pass through the Worker so host redirects run before assets. */
 export function shouldServeStaticPublicPage(method: string, pathname: string) {
   if (method !== "GET" && method !== "HEAD") return false;
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
-  return STATIC_PUBLIC_PAGE_PATHS.has(normalizedPath);
+  return !hasLivePricingContent(normalizedPath) && STATIC_PUBLIC_PAGE_PATHS.has(normalizedPath);
 }

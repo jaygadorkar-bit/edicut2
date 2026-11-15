@@ -1,0 +1,128 @@
+[Script Info]
+Title: EdiCut 45s current-word karaoke captions (v4)
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Default,Arial,40,&H00FFFFFF,&H0000FFFF,&H00401B0B,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,2,80,80,61,1
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.40,0:00:00.86,Default,,0,0,0,,{\c&H0000FFFF&}At{\c&H00FFFFFF&} EdiCut, leave\Nthe editing to us.
+Dialogue: 0,0:00:00.86,0:00:01.28,Default,,0,0,0,,At {\c&H0000FFFF&}EdiCut,{\c&H00FFFFFF&} leave\Nthe editing to us.
+Dialogue: 0,0:00:01.28,0:00:01.66,Default,,0,0,0,,At EdiCut, leave\Nthe editing to us.
+Dialogue: 0,0:00:01.66,0:00:02.08,Default,,0,0,0,,At EdiCut, {\c&H0000FFFF&}leave{\c&H00FFFFFF&}\Nthe editing to us.
+Dialogue: 0,0:00:02.08,0:00:02.22,Default,,0,0,0,,At EdiCut, leave\N{\c&H0000FFFF&}the{\c&H00FFFFFF&} editing to us.
+Dialogue: 0,0:00:02.22,0:00:02.46,Default,,0,0,0,,At EdiCut, leave\Nthe {\c&H0000FFFF&}editing{\c&H00FFFFFF&} to us.
+Dialogue: 0,0:00:02.46,0:00:02.78,Default,,0,0,0,,At EdiCut, leave\Nthe editing {\c&H0000FFFF&}to{\c&H00FFFFFF&} us.
+Dialogue: 0,0:00:02.78,0:00:02.98,Default,,0,0,0,,At EdiCut, leave\Nthe editing to {\c&H0000FFFF&}us.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:03.60,0:00:03.84,Default,,0,0,0,,{\c&H0000FFFF&}You{\c&H00FFFFFF&} keep creating\Nwhile our team
+Dialogue: 0,0:00:03.84,0:00:04.02,Default,,0,0,0,,You {\c&H0000FFFF&}keep{\c&H00FFFFFF&} creating\Nwhile our team
+Dialogue: 0,0:00:04.02,0:00:04.42,Default,,0,0,0,,You keep {\c&H0000FFFF&}creating{\c&H00FFFFFF&}\Nwhile our team
+Dialogue: 0,0:00:04.42,0:00:04.86,Default,,0,0,0,,You keep creating\N{\c&H0000FFFF&}while{\c&H00FFFFFF&} our team
+Dialogue: 0,0:00:04.86,0:00:05.04,Default,,0,0,0,,You keep creating\Nwhile {\c&H0000FFFF&}our{\c&H00FFFFFF&} team
+Dialogue: 0,0:00:05.04,0:00:05.30,Default,,0,0,0,,You keep creating\Nwhile our {\c&H0000FFFF&}team{\c&H00FFFFFF&}
+Dialogue: 0,0:00:05.30,0:00:05.54,Default,,0,0,0,,{\c&H0000FFFF&}takes{\c&H00FFFFFF&} care\Nof every cut.
+Dialogue: 0,0:00:05.54,0:00:05.78,Default,,0,0,0,,takes {\c&H0000FFFF&}care{\c&H00FFFFFF&}\Nof every cut.
+Dialogue: 0,0:00:05.78,0:00:05.90,Default,,0,0,0,,takes care\N{\c&H0000FFFF&}of{\c&H00FFFFFF&} every cut.
+Dialogue: 0,0:00:05.90,0:00:06.12,Default,,0,0,0,,takes care\Nof {\c&H0000FFFF&}every{\c&H00FFFFFF&} cut.
+Dialogue: 0,0:00:06.12,0:00:06.36,Default,,0,0,0,,takes care\Nof every {\c&H0000FFFF&}cut.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:07.06,0:00:07.24,Default,,0,0,0,,{\c&H0000FFFF&}Record{\c&H00FFFFFF&} more of\Nwhat you love,
+Dialogue: 0,0:00:07.24,0:00:07.64,Default,,0,0,0,,Record {\c&H0000FFFF&}more{\c&H00FFFFFF&} of\Nwhat you love,
+Dialogue: 0,0:00:07.64,0:00:07.84,Default,,0,0,0,,Record more {\c&H0000FFFF&}of{\c&H00FFFFFF&}\Nwhat you love,
+Dialogue: 0,0:00:07.84,0:00:07.96,Default,,0,0,0,,Record more of\N{\c&H0000FFFF&}what{\c&H00FFFFFF&} you love,
+Dialogue: 0,0:00:07.96,0:00:08.08,Default,,0,0,0,,Record more of\Nwhat {\c&H0000FFFF&}you{\c&H00FFFFFF&} love,
+Dialogue: 0,0:00:08.08,0:00:08.32,Default,,0,0,0,,Record more of\Nwhat you {\c&H0000FFFF&}love,{\c&H00FFFFFF&}
+Dialogue: 0,0:00:08.58,0:00:08.84,Default,,0,0,0,,{\c&H0000FFFF&}share{\c&H00FFFFFF&} it consistently,\Nand give your audience
+Dialogue: 0,0:00:08.84,0:00:08.98,Default,,0,0,0,,share {\c&H0000FFFF&}it{\c&H00FFFFFF&} consistently,\Nand give your audience
+Dialogue: 0,0:00:08.98,0:00:09.36,Default,,0,0,0,,share it {\c&H0000FFFF&}consistently,{\c&H00FFFFFF&}\Nand give your audience
+Dialogue: 0,0:00:09.36,0:00:09.92,Default,,0,0,0,,share it consistently,\Nand give your audience
+Dialogue: 0,0:00:09.92,0:00:09.94,Default,,0,0,0,,share it consistently,\N{\c&H0000FFFF&}and{\c&H00FFFFFF&} give your audience
+Dialogue: 0,0:00:09.94,0:00:10.14,Default,,0,0,0,,share it consistently,\Nand {\c&H0000FFFF&}give{\c&H00FFFFFF&} your audience
+Dialogue: 0,0:00:10.14,0:00:10.30,Default,,0,0,0,,share it consistently,\Nand give {\c&H0000FFFF&}your{\c&H00FFFFFF&} audience
+Dialogue: 0,0:00:10.30,0:00:10.64,Default,,0,0,0,,share it consistently,\Nand give your {\c&H0000FFFF&}audience{\c&H00FFFFFF&}
+Dialogue: 0,0:00:10.64,0:00:11.06,Default,,0,0,0,,{\c&H0000FFFF&}more{\c&H00FFFFFF&} reasons\Nto come back.
+Dialogue: 0,0:00:11.06,0:00:11.44,Default,,0,0,0,,more {\c&H0000FFFF&}reasons{\c&H00FFFFFF&}\Nto come back.
+Dialogue: 0,0:00:11.44,0:00:11.78,Default,,0,0,0,,more reasons\N{\c&H0000FFFF&}to{\c&H00FFFFFF&} come back.
+Dialogue: 0,0:00:11.78,0:00:11.90,Default,,0,0,0,,more reasons\Nto {\c&H0000FFFF&}come{\c&H00FFFFFF&} back.
+Dialogue: 0,0:00:11.90,0:00:12.18,Default,,0,0,0,,more reasons\Nto come {\c&H0000FFFF&}back.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:13.08,0:00:13.34,Default,,0,0,0,,{\c&H0000FFFF&}Send{\c&H00FFFFFF&} us your\Nfootage and
+Dialogue: 0,0:00:13.34,0:00:13.50,Default,,0,0,0,,Send {\c&H0000FFFF&}us{\c&H00FFFFFF&} your\Nfootage and
+Dialogue: 0,0:00:13.50,0:00:13.62,Default,,0,0,0,,Send us {\c&H0000FFFF&}your{\c&H00FFFFFF&}\Nfootage and
+Dialogue: 0,0:00:13.62,0:00:13.82,Default,,0,0,0,,Send us your\N{\c&H0000FFFF&}footage{\c&H00FFFFFF&} and
+Dialogue: 0,0:00:13.82,0:00:14.26,Default,,0,0,0,,Send us your\Nfootage {\c&H0000FFFF&}and{\c&H00FFFFFF&}
+Dialogue: 0,0:00:14.26,0:00:14.44,Default,,0,0,0,,{\c&H0000FFFF&}watch{\c&H00FFFFFF&} our\Nexpert editors
+Dialogue: 0,0:00:14.44,0:00:14.66,Default,,0,0,0,,watch {\c&H0000FFFF&}our{\c&H00FFFFFF&}\Nexpert editors
+Dialogue: 0,0:00:14.66,0:00:14.96,Default,,0,0,0,,watch our\N{\c&H0000FFFF&}expert{\c&H00FFFFFF&} editors
+Dialogue: 0,0:00:14.96,0:00:15.36,Default,,0,0,0,,watch our\Nexpert {\c&H0000FFFF&}editors{\c&H00FFFFFF&}
+Dialogue: 0,0:00:15.36,0:00:15.76,Default,,0,0,0,,{\c&H0000FFFF&}shape{\c&H00FFFFFF&} it into a\Npolished masterpiece.
+Dialogue: 0,0:00:15.76,0:00:15.96,Default,,0,0,0,,shape {\c&H0000FFFF&}it{\c&H00FFFFFF&} into a\Npolished masterpiece.
+Dialogue: 0,0:00:15.96,0:00:16.18,Default,,0,0,0,,shape it {\c&H0000FFFF&}into{\c&H00FFFFFF&} a\Npolished masterpiece.
+Dialogue: 0,0:00:16.18,0:00:16.30,Default,,0,0,0,,shape it into {\c&H0000FFFF&}a{\c&H00FFFFFF&}\Npolished masterpiece.
+Dialogue: 0,0:00:16.30,0:00:16.68,Default,,0,0,0,,shape it into a\N{\c&H0000FFFF&}polished{\c&H00FFFFFF&} masterpiece.
+Dialogue: 0,0:00:16.68,0:00:17.48,Default,,0,0,0,,shape it into a\Npolished {\c&H0000FFFF&}masterpiece.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:18.42,0:00:18.56,Default,,0,0,0,,{\c&H0000FFFF&}We{\c&H00FFFFFF&} bring the\Nmoments together,
+Dialogue: 0,0:00:18.56,0:00:18.74,Default,,0,0,0,,We {\c&H0000FFFF&}bring{\c&H00FFFFFF&} the\Nmoments together,
+Dialogue: 0,0:00:18.74,0:00:18.94,Default,,0,0,0,,We bring {\c&H0000FFFF&}the{\c&H00FFFFFF&}\Nmoments together,
+Dialogue: 0,0:00:18.94,0:00:19.16,Default,,0,0,0,,We bring the\N{\c&H0000FFFF&}moments{\c&H00FFFFFF&} together,
+Dialogue: 0,0:00:19.16,0:00:19.76,Default,,0,0,0,,We bring the\Nmoments {\c&H0000FFFF&}together,{\c&H00FFFFFF&}
+Dialogue: 0,0:00:20.14,0:00:20.38,Default,,0,0,0,,{\c&H0000FFFF&}refine{\c&H00FFFFFF&} the pacing,\Nand make every video
+Dialogue: 0,0:00:20.38,0:00:20.70,Default,,0,0,0,,refine {\c&H0000FFFF&}the{\c&H00FFFFFF&} pacing,\Nand make every video
+Dialogue: 0,0:00:20.70,0:00:21.02,Default,,0,0,0,,refine the {\c&H0000FFFF&}pacing,{\c&H00FFFFFF&}\Nand make every video
+Dialogue: 0,0:00:21.02,0:00:21.40,Default,,0,0,0,,refine the pacing,\Nand make every video
+Dialogue: 0,0:00:21.40,0:00:21.62,Default,,0,0,0,,refine the pacing,\N{\c&H0000FFFF&}and{\c&H00FFFFFF&} make every video
+Dialogue: 0,0:00:21.62,0:00:21.74,Default,,0,0,0,,refine the pacing,\Nand {\c&H0000FFFF&}make{\c&H00FFFFFF&} every video
+Dialogue: 0,0:00:21.74,0:00:21.98,Default,,0,0,0,,refine the pacing,\Nand make {\c&H0000FFFF&}every{\c&H00FFFFFF&} video
+Dialogue: 0,0:00:21.98,0:00:22.50,Default,,0,0,0,,refine the pacing,\Nand make every {\c&H0000FFFF&}video{\c&H00FFFFFF&}
+Dialogue: 0,0:00:22.50,0:00:22.72,Default,,0,0,0,,{\c&H0000FFFF&}ready{\c&H00FFFFFF&} to represent\Nyour best work—
+Dialogue: 0,0:00:22.72,0:00:23.00,Default,,0,0,0,,ready {\c&H0000FFFF&}to{\c&H00FFFFFF&} represent\Nyour best work—
+Dialogue: 0,0:00:23.00,0:00:23.30,Default,,0,0,0,,ready to {\c&H0000FFFF&}represent{\c&H00FFFFFF&}\Nyour best work—
+Dialogue: 0,0:00:23.30,0:00:23.64,Default,,0,0,0,,ready to represent\N{\c&H0000FFFF&}your{\c&H00FFFFFF&} best work—
+Dialogue: 0,0:00:23.64,0:00:23.92,Default,,0,0,0,,ready to represent\Nyour {\c&H0000FFFF&}best{\c&H00FFFFFF&} work—
+Dialogue: 0,0:00:23.92,0:00:24.26,Default,,0,0,0,,ready to represent\Nyour best {\c&H0000FFFF&}work—{\c&H00FFFFFF&}
+Dialogue: 0,0:00:24.72,0:00:25.02,Default,,0,0,0,,{\c&H0000FFFF&}without{\c&H00FFFFFF&} adding another\Ntask to your day.
+Dialogue: 0,0:00:25.02,0:00:25.44,Default,,0,0,0,,without {\c&H0000FFFF&}adding{\c&H00FFFFFF&} another\Ntask to your day.
+Dialogue: 0,0:00:25.44,0:00:25.64,Default,,0,0,0,,without adding {\c&H0000FFFF&}another{\c&H00FFFFFF&}\Ntask to your day.
+Dialogue: 0,0:00:25.64,0:00:25.94,Default,,0,0,0,,without adding another\N{\c&H0000FFFF&}task{\c&H00FFFFFF&} to your day.
+Dialogue: 0,0:00:25.94,0:00:26.18,Default,,0,0,0,,without adding another\Ntask {\c&H0000FFFF&}to{\c&H00FFFFFF&} your day.
+Dialogue: 0,0:00:26.18,0:00:26.28,Default,,0,0,0,,without adding another\Ntask to {\c&H0000FFFF&}your{\c&H00FFFFFF&} day.
+Dialogue: 0,0:00:26.28,0:00:26.48,Default,,0,0,0,,without adding another\Ntask to your {\c&H0000FFFF&}day.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:27.34,0:00:27.76,Default,,0,0,0,,{\c&H0000FFFF&}Publish{\c&H00FFFFFF&} more\Nwith less effort,
+Dialogue: 0,0:00:27.76,0:00:28.06,Default,,0,0,0,,Publish {\c&H0000FFFF&}more{\c&H00FFFFFF&}\Nwith less effort,
+Dialogue: 0,0:00:28.06,0:00:28.42,Default,,0,0,0,,Publish more\N{\c&H0000FFFF&}with{\c&H00FFFFFF&} less effort,
+Dialogue: 0,0:00:28.42,0:00:28.66,Default,,0,0,0,,Publish more\Nwith {\c&H0000FFFF&}less{\c&H00FFFFFF&} effort,
+Dialogue: 0,0:00:28.66,0:00:29.02,Default,,0,0,0,,Publish more\Nwith less {\c&H0000FFFF&}effort,{\c&H00FFFFFF&}
+Dialogue: 0,0:00:29.34,0:00:29.64,Default,,0,0,0,,{\c&H0000FFFF&}and{\c&H00FFFFFF&} keep your creative\Nmomentum moving.
+Dialogue: 0,0:00:29.64,0:00:29.78,Default,,0,0,0,,and {\c&H0000FFFF&}keep{\c&H00FFFFFF&} your creative\Nmomentum moving.
+Dialogue: 0,0:00:29.78,0:00:29.92,Default,,0,0,0,,and keep {\c&H0000FFFF&}your{\c&H00FFFFFF&} creative\Nmomentum moving.
+Dialogue: 0,0:00:29.92,0:00:30.28,Default,,0,0,0,,and keep your {\c&H0000FFFF&}creative{\c&H00FFFFFF&}\Nmomentum moving.
+Dialogue: 0,0:00:30.28,0:00:30.44,Default,,0,0,0,,and keep your creative\N{\c&H0000FFFF&}momentum{\c&H00FFFFFF&} moving.
+Dialogue: 0,0:00:30.44,0:00:31.12,Default,,0,0,0,,and keep your creative\Nmomentum {\c&H0000FFFF&}moving.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:31.92,0:00:32.24,Default,,0,0,0,,{\c&H0000FFFF&}EdiCut{\c&H00FFFFFF&} is\Nyour one-stop
+Dialogue: 0,0:00:32.24,0:00:32.60,Default,,0,0,0,,EdiCut {\c&H0000FFFF&}is{\c&H00FFFFFF&}\Nyour one-stop
+Dialogue: 0,0:00:32.60,0:00:32.76,Default,,0,0,0,,EdiCut is\N{\c&H0000FFFF&}your{\c&H00FFFFFF&} one-stop
+Dialogue: 0,0:00:32.76,0:00:33.34,Default,,0,0,0,,EdiCut is\Nyour {\c&H0000FFFF&}one-stop{\c&H00FFFFFF&}
+Dialogue: 0,0:00:33.34,0:00:33.70,Default,,0,0,0,,{\c&H0000FFFF&}solution{\c&H00FFFFFF&} for\Ncontent creation,
+Dialogue: 0,0:00:33.70,0:00:34.00,Default,,0,0,0,,solution {\c&H0000FFFF&}for{\c&H00FFFFFF&}\Ncontent creation,
+Dialogue: 0,0:00:34.00,0:00:34.30,Default,,0,0,0,,solution for\N{\c&H0000FFFF&}content{\c&H00FFFFFF&} creation,
+Dialogue: 0,0:00:34.30,0:00:34.74,Default,,0,0,0,,solution for\Ncontent {\c&H0000FFFF&}creation,{\c&H00FFFFFF&}
+Dialogue: 0,0:00:35.24,0:00:35.54,Default,,0,0,0,,{\c&H0000FFFF&}from{\c&H00FFFFFF&} raw footage\Nto finished video.
+Dialogue: 0,0:00:35.54,0:00:35.80,Default,,0,0,0,,from {\c&H0000FFFF&}raw{\c&H00FFFFFF&} footage\Nto finished video.
+Dialogue: 0,0:00:35.80,0:00:36.04,Default,,0,0,0,,from raw {\c&H0000FFFF&}footage{\c&H00FFFFFF&}\Nto finished video.
+Dialogue: 0,0:00:36.04,0:00:36.60,Default,,0,0,0,,from raw footage\N{\c&H0000FFFF&}to{\c&H00FFFFFF&} finished video.
+Dialogue: 0,0:00:36.60,0:00:36.84,Default,,0,0,0,,from raw footage\Nto {\c&H0000FFFF&}finished{\c&H00FFFFFF&} video.
+Dialogue: 0,0:00:36.84,0:00:37.34,Default,,0,0,0,,from raw footage\Nto finished {\c&H0000FFFF&}video.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:38.12,0:00:38.18,Default,,0,0,0,,{\c&H0000FFFF&}You{\c&H00FFFFFF&} create.\NWe make
+Dialogue: 0,0:00:38.18,0:00:38.40,Default,,0,0,0,,You {\c&H0000FFFF&}create.{\c&H00FFFFFF&}\NWe make
+Dialogue: 0,0:00:38.40,0:00:39.12,Default,,0,0,0,,You create.\NWe make
+Dialogue: 0,0:00:39.12,0:00:39.32,Default,,0,0,0,,You create.\N{\c&H0000FFFF&}We{\c&H00FFFFFF&} make
+Dialogue: 0,0:00:39.32,0:00:39.72,Default,,0,0,0,,You create.\NWe {\c&H0000FFFF&}make{\c&H00FFFFFF&}
+Dialogue: 0,0:00:39.72,0:00:39.86,Default,,0,0,0,,{\c&H0000FFFF&}it{\c&H00FFFFFF&} ready\Nto share.
+Dialogue: 0,0:00:39.86,0:00:40.00,Default,,0,0,0,,it {\c&H0000FFFF&}ready{\c&H00FFFFFF&}\Nto share.
+Dialogue: 0,0:00:40.00,0:00:40.26,Default,,0,0,0,,it ready\N{\c&H0000FFFF&}to{\c&H00FFFFFF&} share.
+Dialogue: 0,0:00:40.26,0:00:40.48,Default,,0,0,0,,it ready\Nto {\c&H0000FFFF&}share.{\c&H00FFFFFF&}

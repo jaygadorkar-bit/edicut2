@@ -174,7 +174,7 @@ export default function AdminAccountRoute() {
       activeTab="settings"
       account={{ name: adminUser.name || "Admin", detail: adminUser.email }}
     >
-      <div className="space-y-6">
+      <div className="admin-mobile-route admin-mobile-route--account space-y-6">
         <Link to={returnTo} className="inline-flex items-center gap-2 text-xs font-black text-[#6d55e8] transition hover:text-[#5b44d3]">
           <span className="material-symbols-outlined text-[17px]">arrow_back</span>
           Back to admin panel

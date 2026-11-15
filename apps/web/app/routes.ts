@@ -9,6 +9,7 @@ export default [
   route("services", "routes/services.tsx"),
   route("services/:slug", "routes/service.tsx"),
   route("pricing", "routes/pricing.tsx"),
+  route("pricing/monthly-packages", "routes/pricing-monthly.tsx"),
   route("pricing/:slug", "routes/package.tsx"),
   route("portfolio", "routes/portfolio.tsx"),
   route("blog", "routes/blog.tsx"),

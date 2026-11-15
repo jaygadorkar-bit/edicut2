@@ -9,10 +9,25 @@ import {
   isIndexablePublicPath,
   shouldIndexPage,
   serializeJsonLd,
+  DEFAULT_SEO_TITLE,
+  DEFAULT_SEO_DESCRIPTION,
 } from "./seo";
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
 
 describe("SEO helpers", () => {
+  it("uses concise homepage-oriented SEO defaults", () => {
+    const meta = createPageMeta(DEFAULT_SEO_TITLE, "Video editing services for creators.", {
+      appUrl: "https://edicut.com",
+      pathname: "/",
+    });
+
+    expect(DEFAULT_SEO_TITLE).toBe("YouTube & Short-Form Video Editing Service | EdiCut");
+    expect(DEFAULT_SEO_TITLE.length).toBeLessThanOrEqual(60);
+    expect(DEFAULT_SEO_DESCRIPTION.length).toBeLessThanOrEqual(155);
+    expect(meta).toContainEqual({ title: DEFAULT_SEO_TITLE });
+    expect(meta).toContainEqual({ property: "og:title", content: DEFAULT_SEO_TITLE });
+  });
+
   it("uses the production origin when the configured URL is local", () => {
     expect(getCanonicalSiteOrigin("http://localhost:3002")).toBe("https://edicut.com");
     expect(getCanonicalUrl("http://127.0.0.1:3002", "/pricing/creator/")).toBe(
@@ -30,6 +45,9 @@ describe("SEO helpers", () => {
     expect(isIndexablePublicPath("/services/youtube-video-editing")).toBe(true);
     expect(isIndexablePublicPath("/services/not-a-service")).toBe(false);
     expect(isIndexablePublicPath("/pricing/creator")).toBe(true);
+    expect(isIndexablePublicPath("/pricing/monthly-packages")).toBe(true);
+    expect(isIndexablePublicPath("/pricing/single-studio")).toBe(false);
+    expect(isIndexablePublicPath("/pricing/basic")).toBe(false);
     expect(isIndexablePublicPath("/dashboard")).toBe(false);
     expect(isIndexablePublicPath("/checkout/creator")).toBe(false);
     expect(isIndexablePublicPath("/pricing/creator/extra")).toBe(false);
@@ -134,8 +152,37 @@ describe("SEO helpers", () => {
     const graph = schema["@graph"];
 
     expect(schema["@context"]).toBe("https://schema.org");
-    expect(graph[0]).toMatchObject({ "@type": "Organization", name: "EdiCut", alternateName: "edicut.com", url: "https://edicut.com/", logo: "https://edicut.com/favicon.png" });
+    expect(graph[0]).toMatchObject({ "@type": "Organization", name: "EdiCut", alternateName: "edicut.com", url: "https://edicut.com/", logo: "https://edicut.com/icons/edicut-logo.svg" });
     expect(graph[1]).toMatchObject({ "@type": "WebSite", name: "EdiCut", alternateName: "edicut.com", url: "https://edicut.com/" });
     expect(serializeJsonLd({ name: "</script>" })).toContain("\\u003c/script>");
+  });
+
+  it("keeps public page entities aligned with resolved search metadata and canonical URLs", () => {
+    const meta = createPageMeta("Contact", "Share your brief.", {
+      pathname: "/contact", appUrl: "https://edicut.com",
+      pageOverride: { title: "Contact our editors", description: "Discuss your next video." },
+    });
+    expect(meta).toContainEqual({ name: "googlebot", content: "max-image-preview:large, max-video-preview:-1" });
+    expect(meta).toContainEqual({ "script:ld+json": expect.objectContaining({
+      "@type": "ContactPage", "@id": "https://edicut.com/contact",
+      name: "Contact our editors", description: "Discuss your next video.",
+    }) });
+  });
+
+  it("does not publish page entities or preview permissions for private, error, or staging pages", () => {
+    for (const context of [
+      { pathname: "/dashboard", appUrl: "https://edicut.com" },
+      { pathname: "/contact", appUrl: "http://localhost:3002" },
+      { pathname: "/contact", appUrl: "https://edicut.com", crawlingEnabled: false },
+      { pathname: "/contact", appUrl: "https://edicut.com", pageOverride: { indexable: false } },
+    ]) {
+      const meta = createPageMeta("Page", "Description", context);
+      expect(meta.some(item => "script:ld+json" in item)).toBe(false);
+      expect(meta.some(item => "name" in item && item.name === "googlebot")).toBe(false);
+    }
+    const alias = createPageMeta("Contact", "Description", {
+      pathname: "/contact", appUrl: "https://edicut.com", pageOverride: { canonicalPath: "/services" },
+    });
+    expect(alias.some(item => "script:ld+json" in item)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { isImmutableAssetPath } from "./static-assets";
+import { hasLivePricingContent, isImmutableAssetPath } from "./static-assets";
 import { normalizePathname } from "../app/lib/usage-protection.server";
 
 const CONTENT_SECURITY_POLICY = [
@@ -56,6 +56,15 @@ export function withStaticCacheHeaders(response: Response, pathname: string) {
 
 export function withSecurityHeaders(response: Response, request: Request, staticAsset = false) {
   const headers = new Headers(response.headers);
+  const htmlResponse = /^text\/html(?:;|$)/i.test(headers.get("Content-Type") ?? "");
+  if (response.status === 404 && htmlResponse) {
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    headers.set("Cache-Control", "no-store");
+    for (const name of ["CDN-Cache-Control", "Cloudflare-CDN-Cache-Control"]) {
+      if (headers.has(name)) headers.set(name, "no-store");
+    }
+    headers.delete("Expires");
+  }
   const routePolicy = headers.get("Content-Security-Policy");
   // Enforce both policies so private downloads keep their stricter sandbox.
   headers.set("Content-Security-Policy", routePolicy && routePolicy !== CONTENT_SECURITY_POLICY
@@ -68,7 +77,7 @@ export function withSecurityHeaders(response: Response, request: Request, static
   // SPA navigation retains the initial document policy, including sign-in and
   // public entry pages. Permit same-origin microphone requests on HTML only;
   // browser consent is still required and no embedded origin is delegated access.
-  const htmlDocument = !staticAsset && /^text\/html(?:;|$)/i.test(headers.get("Content-Type") ?? "");
+  const htmlDocument = !staticAsset && htmlResponse;
   headers.set("Permissions-Policy", `camera=(), microphone=${htmlDocument ? "(self)" : "()"}, geolocation=(), payment=(), usb=()`);
 
   const url = new URL(request.url);
@@ -79,8 +88,13 @@ export function withSecurityHeaders(response: Response, request: Request, static
   const privatePath = ["/site/node-logmin", "/dashboard", "/checkout", "/signin", "/signout", "/forgot-password", "/update-password", "/auth", "/api"]
     .some(path => pathname === path || pathname.startsWith(`${path}/`));
   const authenticated = /(?:^|;\s*)(?:_session|_edicut_admin)=/.test(request.headers.get("Cookie") ?? "") || request.headers.has("Authorization");
-  if (!staticAsset && (privatePath || authenticated || headers.has("Set-Cookie"))) {
+  const livePricingContent = hasLivePricingContent(pathname);
+  if (!staticAsset && (livePricingContent || privatePath || authenticated || headers.has("Set-Cookie"))) {
     headers.set("Cache-Control", "no-store");
+    for (const name of ["CDN-Cache-Control", "Cloudflare-CDN-Cache-Control"]) {
+      if (headers.has(name)) headers.set(name, "no-store");
+    }
+    headers.delete("Expires");
   }
 
   return new Response(response.body, {

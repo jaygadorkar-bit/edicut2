@@ -1,0 +1,115 @@
+/* Compact mobile layouts for admin panels. All spacing stays within 4px. */
+@media (max-width: 1023px) {
+  .neo-workspace[data-workspace-scope="admin"] :is(
+    .admin-management-content, .clients-workspace, .client-orders-workspace,
+    .affiliate-program-admin, .seo-manager, .security-dashboard, .analytics-dashboard
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.neo-workspace__panel, .clients-panel, article, section) {
+    min-width: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(button, a.neo-workspace__secondary-action, a.clients-button, .clients-icon-button) {
+    min-height: 44px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.overflow-x-auto, [role="region"][aria-label*="scroll horizontally"]) {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.overflow-x-auto, [role="region"][aria-label*="scroll horizontally"]) > table {
+    max-width: none;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-overview-metrics,
+  .neo-workspace[data-workspace-scope="admin"] .clients-columns {
+    gap: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.client-orders-toolbar, .clients-filters, .clients-search-row, .client-order-actions) {
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.client-order-summary, .client-order-actions) {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.affiliate-program-admin, .affiliate-program-admin__item, .clients-detail, .clients-directory) {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  .neo-workspace[data-workspace-scope="admin"] :is(.admin-management-content, .clients-workspace, .client-orders-workspace, .affiliate-program-admin, .seo-manager, .security-dashboard, .analytics-dashboard) {
+    gap: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.admin-overview-metrics, .clients-columns) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .clients-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.neo-workspace__panel, .clients-panel) {
+    border-radius: 12px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-overview-metric {
+    padding: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .admin-overview-metric :is(.neo-workspace__stat-value, .neo-workspace__stat-hint) {
+    overflow-wrap: anywhere;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] .clients-list {
+    max-height: 22rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.clients-detail-tabs, .client-order-filters) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.client-order-filters, .clients-detail-tabs) > * {
+    flex: 0 0 auto;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.client-order-details, .clients-detail-content, .admin-management-content .rounded-2xl) {
+    padding: 4px;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.seo-manager, .security-dashboard, .analytics-dashboard) > * {
+    min-width: 0;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.seo-manager, .security-dashboard, .analytics-dashboard) :is(.overflow-x-auto, [role="region"][aria-label*="scroll horizontally"]) {
+    max-width: 100%;
+  }
+
+  .neo-workspace[data-workspace-scope="admin"] :is(.seo-manager, .security-dashboard, .analytics-dashboard) th,
+  .neo-workspace[data-workspace-scope="admin"] :is(.seo-manager, .security-dashboard, .analytics-dashboard) td {
+    padding: 4px;
+  }
+}

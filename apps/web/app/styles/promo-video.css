@@ -1,0 +1,80 @@
+.package-art {
+  width: 100%;
+  max-width: none;
+  align-self: center;
+}
+
+.package-art-scene {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #fff;
+  border-radius: 0.75rem;
+  background: #edf2f6;
+  box-shadow: 5px 7px 18px #9eafbe30, -4px -4px 14px #ffffffc2;
+}
+
+.package-art-video {
+  position: absolute;
+  inset: 1px;
+  display: block;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  border-radius: 0.65rem;
+  background: #edf2f6;
+  object-fit: cover;
+}
+
+.package-art-video:focus-visible {
+  outline: 2px solid var(--neo-ink);
+  outline-offset: 5px;
+}
+
+.package-art-controls {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0.75rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.package-art-control {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #f4f7faed;
+  backdrop-filter: blur(6px);
+  box-shadow: 3px 4px 10px #18233230, -3px -3px 9px #ffffffb3;
+  color: #b51f31;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.package-art-control:hover {
+  transform: translateY(-1px);
+  box-shadow: 5px 6px 14px #1823324d, -3px -3px 9px #ffffffb3;
+}
+
+.package-art-control:active {
+  transform: translateY(0);
+  box-shadow: inset 2px 2px 5px #18233224, inset -2px -2px 5px #ffffffa6;
+}
+
+.package-art-control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px #16202ddd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .package-art-control {
+    transition: none;
+  }
+}

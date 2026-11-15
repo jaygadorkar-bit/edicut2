@@ -37,10 +37,10 @@ export default function BlogPostPage() {
           <BlogContents sections={post.sections} serviceLink={post.serviceLink} />
           <div className="blog-prose">
             <div className="blog-article-intro">{post.intro.map((paragraph, index) => <p key={index}><BlogText>{paragraph}</BlogText></p>)}</div>
-            {post.sections.map(section => <section className="blog-chapter" id={section.id} key={section.id}><h2>{section.title}</h2>{section.paragraphs.map((paragraph, index) => <p key={index}><BlogText>{paragraph}</BlogText></p>)}{section.bullets ? <ul>{section.bullets.map(item => <li key={item}><BlogText>{item}</BlogText></li>)}</ul> : null}</section>)}
-            <section className="blog-takeaway" aria-labelledby="blog-takeaway-title"><h2 id="blog-takeaway-title">The takeaway</h2><p><BlogText>{post.takeaway}</BlogText></p></section>
-            <section className="blog-questions" id="questions" aria-labelledby="blog-questions-title"><h2 id="blog-questions-title">Common questions</h2>{post.faqs.map(faq => <details key={faq.question}><summary>{faq.question}</summary><p><BlogText>{faq.answer}</BlogText></p></details>)}</section>
-            {post.sources?.length ? <section className="blog-sources" aria-labelledby="blog-sources-title"><h2 id="blog-sources-title">Further reading</h2><ul>{post.sources.map(source => <li key={source.url}><a href={source.url}>{source.label}<ArrowUpRight size={15} aria-hidden="true" /></a></li>)}</ul></section> : null}
+            {post.sections.map(section => <section className="blog-chapter" id={section.id} key={section.id}><h2 className="site-section-title">{section.title}</h2>{section.paragraphs.map((paragraph, index) => <p key={index}><BlogText>{paragraph}</BlogText></p>)}{section.bullets ? <ul>{section.bullets.map(item => <li key={item}><BlogText>{item}</BlogText></li>)}</ul> : null}</section>)}
+            <section className="blog-takeaway" aria-labelledby="blog-takeaway-title"><h2 id="blog-takeaway-title" className="site-section-title">The takeaway</h2><p><BlogText>{post.takeaway}</BlogText></p></section>
+            <section className="blog-questions" id="questions" aria-labelledby="blog-questions-title"><h2 id="blog-questions-title" className="site-section-title">Common questions</h2>{post.faqs.map(faq => <details key={faq.question}><summary>{faq.question}</summary><p><BlogText>{faq.answer}</BlogText></p></details>)}</section>
+            {post.sources?.length ? <section className="blog-sources" aria-labelledby="blog-sources-title"><h2 id="blog-sources-title" className="site-section-title">Further reading</h2><ul>{post.sources.map(source => <li key={source.url}><a href={source.url}>{source.label}<ArrowUpRight size={15} aria-hidden="true" /></a></li>)}</ul></section> : null}
             <div className="blog-back"><Link to="/blog"><ArrowLeft size={17} aria-hidden="true" />All EdiCut guides</Link></div>
           </div>
         </div>

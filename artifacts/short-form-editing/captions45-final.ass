@@ -1,0 +1,32 @@
+﻿[Script Info]
+Title: EdiCut 45-second promo captions aligned to Knox voiceover
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 360
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Default,Arial,20,&H00FFFFFF,&H00DFFFFF,&H00602010,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,2,24,24,18,1
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.40,0:00:02.98,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}At {\c&H0055BDF3&}EdiCut,{\c&H00FFFFFF&} leave\Nthe editing to us.
+Dialogue: 0,0:00:03.60,0:00:05.30,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}You keep creating while our team
+Dialogue: 0,0:00:05.30,0:00:06.36,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}takes care of every cut.
+Dialogue: 0,0:00:07.06,0:00:08.32,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}{\c&H00E6D55F&}Record{\c&H00FFFFFF&} {\c&H00E6D55F&}more{\c&H00FFFFFF&} of what you love,
+Dialogue: 0,0:00:08.58,0:00:10.64,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}share it consistently,\Nand give your audience
+Dialogue: 0,0:00:10.64,0:00:12.18,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}more reasons to come back.
+Dialogue: 0,0:00:13.08,0:00:14.26,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}Send us your footage and
+Dialogue: 0,0:00:14.26,0:00:15.36,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}watch our {\c&H00E6D55F&}expert{\c&H00FFFFFF&} {\c&H00E6D55F&}editors{\c&H00FFFFFF&}
+Dialogue: 0,0:00:15.36,0:00:17.48,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}shape it into\Na polished {\c&H00E6D55F&}masterpiece.{\c&H00FFFFFF&}
+Dialogue: 0,0:00:18.42,0:00:19.76,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}We bring the moments together,
+Dialogue: 0,0:00:20.14,0:00:22.50,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}refine the pacing, and\Nmake every video
+Dialogue: 0,0:00:22.50,0:00:24.26,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}ready to represent your best work—
+Dialogue: 0,0:00:24.72,0:00:26.48,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}without adding another task\Nto your day.
+Dialogue: 0,0:00:27.34,0:00:29.02,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}{\c&H00E6D55F&}Publish{\c&H00FFFFFF&} {\c&H00E6D55F&}more{\c&H00FFFFFF&} with less effort,
+Dialogue: 0,0:00:29.34,0:00:31.12,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}and keep your creative momentum\Nmoving.
+Dialogue: 0,0:00:31.92,0:00:34.74,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}{\c&H0055BDF3&}EdiCut{\c&H00FFFFFF&} is your one-stop solution\Nfor content creation,
+Dialogue: 0,0:00:35.24,0:00:37.34,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}from raw footage\Nto finished video.
+Dialogue: 0,0:00:38.12,0:00:40.48,Default,,0,0,0,,{\fad(100,90)\move(326,334,320,334,0,180)}You create. We make it\Nready to share.

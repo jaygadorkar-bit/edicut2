@@ -1,47 +1,43 @@
 import type { LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Link, useLoaderData, useSearchParams } from "react-router";
-import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck, CalendarDays, Captions, Clapperboard, ClipboardList, Clock3, FileVideo, Film, History, Image, Layers3, Library, MessageSquareText, Pause, Play, Scissors, SlidersHorizontal, UserRoundCheck, UsersRound, WandSparkles } from "lucide-react";
-import { ContactSection, PageShell } from "../components/site/Marketing.js";
-import { EditingArtwork } from "../components/site/EditingArtwork";
+import { Link, redirect, useLoaderData, useSearchParams } from "react-router";
+import { useState } from "react";
+import { ArrowRight, BadgeCheck, CalendarDays, Captions, Clapperboard, ClipboardList, Clock3, FileVideo, Film, History, Image, Layers3, Library, MessageSquareText, Scissors, SlidersHorizontal, UserRoundCheck, UsersRound, WandSparkles } from "lucide-react";
+import { ContactSection, PageShell, PortfolioSection } from "../components/site/Marketing.js";
+import { PackagePromoVideo } from "../components/site/PackagePromoVideo";
 import { PackageChoiceLink } from "../components/site/PackageChoiceLink";
+import { PackagePriceDisplay } from "../components/site/PackagePriceDisplay";
 import { PackageAddOns } from "../components/site/PackageAddOns";
 import { PackageCarousel } from "../components/site/PackageCarousel";
 import { FaqSection } from "../components/site/FaqSection";
 import { packageAddOnTotal, selectedPackageAddOns, type PackageAddOnId } from "../lib/package-addons";
 import packageStyles from "../styles/package.css?url";
+import promoVideoStyles from "../styles/promo-video.css?url";
 import addOnStyles from "../styles/package-addons.css?url";
+import priceStyles from "../styles/package-prices.css?url";
 import { getDbFromContext } from "../lib/db.server";
+import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { getPricingPackages, configuredEditingPackage, configuredPublicEditingPackages, publicPricingPackages } from "../lib/pricing.server";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-import { createRouteMeta } from "../lib/seo";
-import { formatPackagePrice, getCheckoutUrl, REQUIRED_PACKAGE_STAFFING, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
+import { createRouteMeta, serializeJsonLd } from "../lib/seo";
+import { createPackageStructuredData, getPackageSeoDescription, getPackageSeoTitle } from "../lib/package-seo";
+import { getLegacyPricingRedirectPath } from "../lib/pricing-slugs";
+import { formatPackagePrice, formatVideoRange, getCheckoutUrl, getIncludedEditorCount, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
 
-export const links: LinksFunction = () => [{ rel: "stylesheet", href: packageStyles }, { rel: "stylesheet", href: addOnStyles }];
-
-function getPackageSeoDescription(editingPackage: EditingPackage) {
-  if (editingPackage.slug === SHORT_FORM_PACKAGE_SLUG) {
-    return `Order a ${formatPackagePrice(editingPackage.basePrice)} short-form video edit for TikTok, Instagram Reels, or YouTube Shorts. One vertical, captioned edit up to 60 seconds, one custom thumbnail, and at least ${editingPackage.revisionRounds} revision rounds are included.`;
-  }
-  if (editingPackage.packageType === "monthly") {
-    return `${editingPackage.name} includes ${editingPackage.editingHoursPerMonth} monthly editing hours with two dedicated video editors, at ${editingPackage.editingHoursPerWorkday} hours per workday, plus one custom thumbnail per edited video.`;
-  }
-
-  return `${editingPackage.videoFormat}, ${editingPackage.finishedLength.toLowerCase()} finished from ${editingPackage.rawFootageLimit.toLowerCase()} of footage, with ${editingPackage.revisionRounds} ${editingPackage.revisionRounds === 1 ? "revision" : "revisions"} and one custom thumbnail included. See the current scope and price.`;
-}
+export const links: LinksFunction = () => [{ rel: "stylesheet", href: packageStyles }, { rel: "stylesheet", href: promoVideoStyles }, { rel: "stylesheet", href: addOnStyles }, { rel: "stylesheet", href: priceStyles }];
 
 export const meta: MetaFunction<typeof loader> = (args) => createRouteMeta(
   args,
   args.loaderData?.editingPackage
-    ? args.loaderData.editingPackage.slug === SHORT_FORM_PACKAGE_SLUG
-      ? "Short-Form Video Editing | Reels, TikTok & Shorts | EdiCut"
-      : `${args.loaderData.editingPackage.name} ${args.loaderData.editingPackage.packageType === "monthly" ? "Monthly Video Editing Package" : "Editing Package"} | EdiCut`
+    ? getPackageSeoTitle(args.loaderData.editingPackage)
     : "Video Editing Package | EdiCut",
   args.loaderData?.editingPackage ? getPackageSeoDescription(args.loaderData.editingPackage) : "Explore EdiCut single-video editing and monthly editing-hours packages.",
 );
 
 export async function loader({ params, context }: LoaderFunctionArgs) {
+  const legacyPath = params.slug ? getLegacyPricingRedirectPath(params.slug) : null;
+  if (legacyPath) throw redirect(legacyPath, { status: 301 });
+
   const db = getSupabaseClient(context) ? null : getDbFromContext(context);
   const allPackages = await getPricingPackages(db, context);
   const packages = publicPricingPackages(allPackages);
@@ -50,22 +46,23 @@ export async function loader({ params, context }: LoaderFunctionArgs) {
   if (!packageRecord || !editingPackage) throw new Response("Package not found", { status: 404 });
 
   const alternatives = configuredPublicEditingPackages(allPackages).filter((item) => item.slug !== editingPackage.slug);
-  return { packageRecord, editingPackage, alternatives };
+  const portfolioSections = publicPortfolioSections(await getPortfolioSections(db, context));
+  return { packageRecord, editingPackage, alternatives, portfolioSections };
 }
 
 export default function PackagePage() {
-  const { packageRecord, editingPackage, alternatives } = useLoaderData<typeof loader>();
+  const { packageRecord, editingPackage, alternatives, portfolioSections } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const rawAffiliateCode = searchParams.get("ref")?.trim().toUpperCase() ?? "";
   const affiliateCode = /^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(rawAffiliateCode) ? rawAffiliateCode : "";
   const addOns = selectedPackageAddOns(searchParams.getAll("addon"), editingPackage.packageType, editingPackage.slug).map(item => item.id);
   const isMonthly = editingPackage.packageType === "monthly";
   const isShortForm = editingPackage.slug === SHORT_FORM_PACKAGE_SLUG;
-  const editorCount = editingPackage.features.includes(REQUIRED_PACKAGE_STAFFING[1]) ? 2 : 1;
+  const editorCount = getIncludedEditorCount(editingPackage);
   const facts = isMonthly ? [
     [Clock3, "Editing hours per month", `${editingPackage.editingHoursPerMonth} hours`],
+    [Film, "Estimated videos per month", `${formatVideoRange(editingPackage.estimatedVideosPerMonth)} videos`],
     [Clock3, "Editing hours per workday", `${editingPackage.editingHoursPerWorkday} ${editingPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"}`],
-    [Scissors, "Minimum revision rounds per edit", `At least ${editingPackage.revisionRounds}, within reserved hours`],
     [UsersRound, "Included editors", `${editorCount} dedicated ${editorCount === 1 ? "editor" : "editors"}`],
     [CalendarDays, "Monthly planning basis", `${editingPackage.workingDaysPerMonth} working days`],
     [History, "Unused time", "Does not roll over"],
@@ -76,46 +73,23 @@ export default function PackagePage() {
     [Scissors, "Included revisions", `${editingPackage.revisionRounds} ${editingPackage.revisionRounds === 1 ? "round" : "rounds"}`],
     [UsersRound, "Included editors", `${editorCount} dedicated ${editorCount === 1 ? "editor" : "editors"}`],
   ] as const;
-  const shortFormStructuredData = isShortForm ? JSON.stringify({
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Service",
-        name: "Short-form video editing",
-        serviceType: "Short-form video editing",
-        description: "One captioned vertical video edit up to 60 seconds, with one custom thumbnail, for TikTok, Instagram Reels, or YouTube Shorts.",
-        provider: { "@type": "Organization", name: "EdiCut", url: "https://edicut.com" },
-        offers: {
-          "@type": "Offer", url: "https://edicut.com/pricing/short-form-video-editing",
-          priceCurrency: "USD", price: editingPackage.basePrice, availability: "https://schema.org/InStock",
-        },
-      },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: "https://edicut.com/" },
-          { "@type": "ListItem", position: 2, name: "Pricing", item: "https://edicut.com/pricing" },
-          { "@type": "ListItem", position: 3, name: "Short-form video editing", item: "https://edicut.com/pricing/short-form-video-editing" },
-        ],
-      },
-    ],
-  }).replace(/</g, "\\u003c") : null;
+  const structuredData = serializeJsonLd(createPackageStructuredData(editingPackage));
 
   return (
     <PageShell className="package-page">
-      {shortFormStructuredData ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: shortFormStructuredData }} /> : null}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
       <section className="package-hero border-b neo-line" aria-labelledby="package-title">
-        <div className="package-container package-hero-grid">
-          <div className="package-intro">
-            <Link to="/pricing" className="package-back">All packages <ArrowRight size={14} aria-hidden="true" /></Link>
+        <div className="package-container package-hero-layout">
+          <Link to="/pricing" className="package-back">All packages <ArrowRight size={14} aria-hidden="true" /></Link>
+          <div className="package-hero-grid">
             <div className="package-visual">
-              <PackageArtwork />
+              <PackagePromoVideo />
             </div>
+            <aside className="package-selection">
+              <PackageCheckoutCard key={`${editingPackage.slug}:${addOns.join(",")}`} editingPackage={editingPackage} affiliateCode={affiliateCode} initialAddOns={addOns} />
+              <Link to="/pricing" className="package-compare">Compare available packages <ArrowRight size={16} aria-hidden="true" /></Link>
+            </aside>
           </div>
-          <aside className="package-selection">
-            <PackageCheckoutCard key={`${editingPackage.slug}:${addOns.join(",")}`} editingPackage={editingPackage} affiliateCode={affiliateCode} initialAddOns={addOns} />
-            <Link to="/pricing" className="package-compare">Compare available packages <ArrowRight size={16} aria-hidden="true" /></Link>
-          </aside>
         </div>
         <div className="package-container package-scope">
           <div className="package-scope-heading"><h2><ClipboardList size={17} aria-hidden="true" />Your package at a glance</h2>{!isMonthly ? <p><Clock3 size={16} aria-hidden="true" />First-cut target: <strong>{editingPackage.firstCutHours} hours</strong></p> : null}</div>
@@ -126,7 +100,7 @@ export default function PackagePage() {
       {packageRecord.galleryImages.length ? <section className="border-b neo-line px-5 py-16 sm:px-6">
         <div className="mx-auto max-w-7xl">
           <p className="yt-tag neo-section-label"><Image size={16} aria-hidden="true" />Visual showcase</p>
-          <h2 className="mt-3 yt-title font-black neo-ink">Editing style previews</h2>
+          <h2 className="site-section-title mt-3 neo-ink">Editing style previews</h2>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {packageRecord.galleryImages.map((imageUrl, index) => <div key={imageUrl} className={`neo-card overflow-hidden rounded-2xl p-2 ${index === 0 ? "md:col-span-2 md:row-span-2" : ""}`}>
               <img src={optimizeCloudinaryUrl(imageUrl)} alt={`${editingPackage.name} preview ${index + 1}`} loading="lazy" decoding="async" className="aspect-video w-full rounded-xl object-cover" />
@@ -139,7 +113,7 @@ export default function PackagePage() {
         <div className="mx-auto max-w-7xl">
           <div className="package-included-heading">
             <p className="yt-tag neo-section-label"><BadgeCheck size={16} aria-hidden="true" />Included in your package</p>
-            <h2 className="mt-3 yt-title font-black neo-ink">Clear scope, before the first cut.</h2>
+            <h2 className="site-section-title mt-3 neo-ink">Clear scope, before the first cut.</h2>
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {editingPackage.deliverables.map((item) => {
@@ -158,7 +132,7 @@ export default function PackagePage() {
           <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)] lg:items-center">
             <div>
               <p className="yt-tag neo-section-label"><Clapperboard size={16} aria-hidden="true" />Short-form video editing</p>
-              <h2 id="short-form-scope-title" className="mt-3 yt-title font-black neo-ink">One focused short, ready for a vertical feed.</h2>
+              <h2 id="short-form-scope-title" className="site-section-title mt-3 neo-ink">One focused short, ready for a vertical feed.</h2>
               <p className="mt-4 max-w-2xl text-base leading-7 neo-muted">This {formatPackagePrice(editingPackage.basePrice)} package covers one vertical edit up to 60 seconds, made from up to 15 minutes of footage you provide. Share the exact clip or timestamps, the platform, and the point you want viewers to remember. Moment selection from a longer recording, additional versions, and work beyond this scope need a separate quote.</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link to="/services/short-form-video-editing" className="package-compare">How our short-form editing works <ArrowRight size={16} aria-hidden="true" /></Link>
@@ -190,13 +164,15 @@ export default function PackagePage() {
         />
       </> : null}
 
+      <PortfolioSection sections={portfolioSections} />
+
       {alternatives.length ? <section className="border-b neo-line px-5 py-16 sm:px-6">
         <div className="mx-auto max-w-7xl">
-          <div className="text-center"><p className="yt-tag neo-section-label"><Layers3 size={16} aria-hidden="true" />Other options</p><h2 className="mt-3 yt-title font-black neo-ink">Compare the other packages</h2></div>
+          <div className="text-center"><p className="yt-tag neo-section-label"><Layers3 size={16} aria-hidden="true" />Other options</p><h2 className="site-section-title mt-3 neo-ink">Compare the other packages</h2></div>
           <PackageCarousel>
             {alternatives.map((item) => <Link key={item.slug} to={`/pricing/${item.slug}${affiliateCode ? `?ref=${encodeURIComponent(affiliateCode)}` : ""}`} className="neo-card flex min-w-0 flex-col justify-between rounded-2xl p-6 transition hover:border-primary/40">
               <div><span className="neo-pill rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wider neo-muted">{item.packageType === "monthly" ? "Monthly package" : "Single video"}</span><p className="mt-4 text-xl font-black neo-ink">{item.name}</p><p className="mt-2 text-sm font-medium leading-relaxed neo-muted">{item.description}</p></div>
-              <div className="mt-6 flex items-baseline gap-1 border-t neo-line pt-4"><span className="type-price neo-ink">{formatPackagePrice(item.basePrice)}</span><span className="yt-small font-bold neo-muted">{item.packageType === "monthly" ? "/ month" : "/ video"}</span><ArrowRight className="ml-auto" size={17} aria-hidden="true" /></div>
+              <div className="mt-6 flex items-baseline gap-1 border-t neo-line pt-4"><PackagePriceDisplay pack={item} unit={item.packageType === "monthly" ? "/ month" : "/ video"} variant="compact" /><ArrowRight className="ml-auto" size={17} aria-hidden="true" /></div>
             </Link>)}
           </PackageCarousel>
         </div>
@@ -206,45 +182,16 @@ export default function PackagePage() {
   );
 }
 
-function PackageArtwork() {
-  const [playback, setPlayback] = useState<"auto" | "playing" | "paused">("auto");
-  const [reducedMotion, setReducedMotion] = useState(false);
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updatePreference = () => {
-      setReducedMotion(preference.matches);
-      setPlayback("auto");
-    };
-    updatePreference();
-    preference.addEventListener("change", updatePreference);
-    return () => preference.removeEventListener("change", updatePreference);
-  }, []);
-  const paused = playback === "paused" || (playback === "auto" && reducedMotion);
-  return <div className="package-art" data-playback={playback} data-paused={paused}>
-    <div className="package-art-scene">
-      <EditingArtwork stage="edit" timelineScene />
-      <button type="button" className="package-art-playback" aria-label={paused ? "Play artwork animation" : "Pause artwork animation"} onClick={() => setPlayback(paused ? "playing" : "paused")}>
-        {paused ? <Play aria-hidden="true" fill="currentColor" /> : <Pause aria-hidden="true" />}
-      </button>
-      <span className="package-art-caption"><Scissors size={15} aria-hidden="true" />Your footage. A fresh cut.</span>
-    </div>
-  </div>;
-}
-
 function PackageCheckoutCard({ editingPackage, affiliateCode, initialAddOns }: { editingPackage: EditingPackage; affiliateCode: string; initialAddOns: PackageAddOnId[] }) {
   const [addOns, setAddOns] = useState(initialAddOns);
   const extras = packageAddOnTotal(selectedPackageAddOns(addOns, editingPackage.packageType, editingPackage.slug)) / 100;
   const checkoutHref = getCheckoutUrl(editingPackage, { affiliateCode, addOns });
   const isMonthly = editingPackage.packageType === "monthly";
   return <section className="package-checkout neo-surface" aria-labelledby="package-title">
-    <p className="neo-section-label package-kind">
-      {isMonthly ? <CalendarDays size={16} aria-hidden="true" /> : <Film size={16} aria-hidden="true" />}
-      {isMonthly ? "Monthly editing hours" : "Single video edit"}
-    </p>
-            <h1 id="package-title">{editingPackage.slug === SHORT_FORM_PACKAGE_SLUG ? "Short-form Video Editing" : editingPackage.name}</h1>
+    <h1 id="package-title">{editingPackage.slug === SHORT_FORM_PACKAGE_SLUG ? "Short-form Video Editing" : `${editingPackage.name} ${editingPackage.packageType === "monthly" ? "Monthly Video Editing" : "Editing"}`}</h1>
     <div className="package-base-price neo-inset">
       <p className="text-sm font-black neo-ink">{isMonthly ? "Monthly package price" : "One-time video price"}</p>
-      <p className="text-3xl font-black neo-ink">{formatPackagePrice(editingPackage.basePrice)}<span className="block text-right text-xs font-medium neo-muted">{isMonthly ? "/month" : "one time"}</span></p>
+      <PackagePriceDisplay pack={editingPackage} unit={isMonthly ? "/month" : "one time"} variant="summary" />
     </div>
     <ul className="mt-5 grid gap-3 text-xs font-bold neo-ink">
       {editingPackage.features.slice(0, 2).map((feature) => {

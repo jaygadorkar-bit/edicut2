@@ -69,7 +69,7 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
       <VisibleEnquiryReadTracker messages={messages} />
       {params.get("event") ? <p className="enquiries-notice">Showing the selected enquiry. <Link to="/dashboard/messages" className="underline">View all enquiries</Link></p> : null}
       <div className="enquiries-heading">
-        <div><h2>Enquiries</h2><p>Messages from contact forms across EdiCut appear here.</p></div>
+        <div><h2 className="site-section-title">Enquiries</h2><p>Messages from contact forms across EdiCut appear here.</p></div>
         <Link to="/contact#contact" className="neo-button"><Icon name="open_in_new" />Contact form</Link>
       </div>
       {flash ? <p role="status" className="enquiries-notice enquiries-notice--success">{flash}</p> : null}
@@ -91,8 +91,9 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
           <span className="enquiries-page-count">Page {page} of {totalPages}</span>
         </div>
 
+        <div className="enquiries-controls">
         <details className="enquiries-import">
-          <summary><Icon name="upload_file" />Import enquiries<Icon name="expand_more" /></summary>
+          <summary aria-label="Import enquiries" title="Import enquiries"><Icon name="upload_file" />Import enquiries<Icon name="expand_more" /></summary>
           <Form method="post" encType="multipart/form-data" className="enquiries-import-form">
             <input type="hidden" name="intent" value="import" />
             <input type="hidden" name="returnTo" value={currentPath} />
@@ -114,6 +115,7 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
           <label><input type="checkbox" checked={selected.length === messages.length} onChange={(event) => setSelected(event.target.checked ? messages.map(message => message.id) : [])} />Select this page</label>
           <button type="submit" form="bulk-delete-form" disabled={isSubmitting || selected.length === 0} className="enquiries-delete"><Icon name="delete" />Delete selected{selected.length ? ` (${selected.length})` : ""}</button>
         </div> : null}
+        </div>
 
         {messages.length === 0 ? <div className="enquiries-empty"><span className="neo-icon-badge"><Icon name="inbox" /></span><h3>{filter === "all" ? "No enquiries yet" : "No enquiries in this view"}</h3><p>{filter === "all" ? "New contact form submissions will appear here." : "Choose another filter to see your other enquiries."}</p></div> : (
           <div className="enquiries-messages">
@@ -125,7 +127,14 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
                   <div className="enquiry-meta"><span className={`enquiry-status${message.repliedAt ? " is-replied" : ""}`}>{message.repliedAt ? "Replied" : "Awaiting reply"}</span><time dateTime={new Date(message.createdAt).toISOString()}>{formatDate(message.createdAt)}</time></div>
                 </div>
                 {message.projectType || message.monthlyVolume ? <div className="enquiry-details">{message.projectType ? <span><Icon name="video_library" />{message.projectType}</span> : null}{message.monthlyVolume ? <span><Icon name="calendar_month" />{message.monthlyVolume}</span> : null}</div> : null}
-                <p className="enquiry-message">{message.message}</p>
+                <p className="enquiry-message enquiry-message--desktop">{message.message}</p>
+                <details className="enquiry-mobile-message">
+                  <summary aria-label={`Message details from ${message.name}`}>
+                    <span className="enquiry-message-preview">{message.message.replace(/\s+/g, " ").trim()}</span>
+                    <span className="enquiry-message-toggle">Message details<Icon name="expand_more" /></span>
+                  </summary>
+                  <p className="enquiry-message">{message.message}</p>
+                </details>
                 {message.lastReply ? <div className="neo-inset enquiry-last-reply"><p>Last reply</p><p>{message.lastReply}</p></div> : null}
                 <details className="enquiry-reply"><summary><Icon name="reply" />Reply to {message.name}<Icon name="expand_more" /></summary><ReplyForm message={message} returnTo={currentPath} isSubmitting={isSubmitting} isSending={isSubmitting && navigation.formData?.get("intent") === "reply" && navigation.formData.get("messageId") === message.id} /></details>
               </div>

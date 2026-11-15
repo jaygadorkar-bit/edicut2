@@ -260,7 +260,7 @@ export function SeoManagerPanel({
   const hasAudit = Boolean(lastAuditAt);
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-5 sm:px-6 lg:px-8">
+    <div className="seo-manager mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-5 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="neo-workspace__eyebrow flex items-center gap-2"><Globe2 size={14} aria-hidden="true" /> SITE VISIBILITY</p>

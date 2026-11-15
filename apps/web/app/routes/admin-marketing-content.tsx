@@ -224,7 +224,7 @@ export default function AdminMarketingContentPage() {
 
   return (
     <AdminPanelShell title="Marketing content" activeTab="marketing-content" account={{ name: admin.name || admin.email, detail: admin.email }}>
-      <main className="marketing-content-page">
+      <main className="admin-mobile-route admin-mobile-route--marketing marketing-content-page">
         <header className="marketing-content-heading">
           <h1>Marketing content</h1>
           <div className="marketing-content-count" aria-label={`${assets.length} assets in the library, ${filteredAssets.length} shown, ${selectedIds.length} selected`}>

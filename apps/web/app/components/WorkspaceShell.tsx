@@ -235,7 +235,7 @@ export function WorkspaceShell({
 
   return (
     <WorkspaceNotificationsProvider scope={chatScope}>
-    <div className={`neo-workspace min-h-screen ${showMobileBottomNav ? "neo-workspace--bottom-nav-enabled" : ""} ${hideMobileHeading ? "neo-workspace--hide-mobile-heading" : ""}`} data-sidebar-collapsed={isCollapsed}>
+    <div className={`neo-workspace min-h-screen ${showMobileBottomNav ? "neo-workspace--bottom-nav-enabled" : ""} ${hideMobileHeading ? "neo-workspace--hide-mobile-heading" : ""}`} data-workspace-scope={chatScope} data-sidebar-collapsed={isCollapsed}>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{chatCounts.projects} unread chat messages and {chatCounts.tickets} unread ticket messages.</span>
       <aside className={`neo-workspace__sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:flex lg:flex-col ${isCollapsed ? "w-[78px]" : "w-[238px]"}`}>
         <div className={`flex h-full min-h-0 flex-col py-5 ${isCollapsed ? "px-3" : "px-4"}`}>
@@ -331,7 +331,7 @@ export function WorkspaceShell({
                 <h1 className="neo-workspace__title mt-1 truncate">{title}</h1>
               </div>
             )}
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="neo-workspace__header-actions flex shrink-0 items-center gap-2 sm:gap-3">
               {settingsTarget ? (
                 <Link to={settingsTarget} className="neo-workspace__icon-button" aria-label="Settings" title="Settings">
                   <span className="material-symbols-outlined text-[19px]">settings</span>

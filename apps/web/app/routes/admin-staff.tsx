@@ -97,6 +97,6 @@ export default function AdminStaffRoute() {
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   return <AdminPanelShell title="Admin account details" activeTab="users" account={{ name: actor.name || "Admin", detail: actor.email }}>
-    <AdminUserDetails user={target} canEdit returnTo={returnTo} adminAccount={{ self: actor.id === target.id }} result={result} busy={navigation.state !== "idle"} pendingIntent={navigation.formData?.get("intent")?.toString()} />
+    <div className="admin-mobile-route admin-mobile-route--user-detail"><AdminUserDetails user={target} canEdit returnTo={returnTo} adminAccount={{ self: actor.id === target.id }} result={result} busy={navigation.state !== "idle"} pendingIntent={navigation.formData?.get("intent")?.toString()} /></div>
   </AdminPanelShell>;
 }

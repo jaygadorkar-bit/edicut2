@@ -118,6 +118,7 @@ export default function AdminAnalyticsRoute() {
         </div>
       )}
     >
+      <div className="admin-mobile-route admin-mobile-route--analytics">
       <section className="mb-6" aria-labelledby="admin-analytics-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -152,6 +153,7 @@ export default function AdminAnalyticsRoute() {
           {(snapshot) => <AnalyticsDashboard snapshot={snapshot} interactions={interactions} engagedSessions={engagedSessions} report={report} pendingPeriod={pendingPeriod} onPeriodChange={changePeriod} />}
         </Await>
       </Suspense>
+      </div>
     </AdminPanelShell>
   );
 }

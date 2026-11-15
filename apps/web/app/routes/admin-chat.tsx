@@ -25,5 +25,5 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 }
 export default function AdminChat() {
   const { actor, state, requested } = useLoaderData<typeof loader>();
-  return <ChatWorkspace key={requested || "all"} actor={actor} initialState={state} renderShell={(content, navigationPanel) => <AdminPanelShell title="Chat rooms" activeTab="chat" account={{ name: actor.name, detail: "Administrator" }} navigationPanel={navigationPanel}>{content}</AdminPanelShell>} />;
+  return <ChatWorkspace key={requested || "all"} actor={actor} initialState={state} renderShell={(content, navigationPanel) => <AdminPanelShell title="Chat rooms" activeTab="chat" account={{ name: actor.name, detail: "Administrator" }} navigationPanel={navigationPanel}><div className="admin-mobile-route admin-mobile-route--chat">{content}</div></AdminPanelShell>} />;
 }

@@ -1,10 +1,11 @@
 import type { MetaDescriptor } from "react-router";
 import { DEFAULT_CONTACT_EMAIL } from "./contact-email";
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
+import { getLegacyPricingRedirectPath } from "./pricing-slugs";
 
-export const DEFAULT_SEO_TITLE = "YouTube Video Editor for Creators | EdiCut";
+export const DEFAULT_SEO_TITLE = "YouTube & Short-Form Video Editing Service | EdiCut";
 export const DEFAULT_SEO_DESCRIPTION =
-  "Need a YouTube video editor? EdiCut edits long-form videos, Shorts, podcast episodes, and thumbnails with clear scope, revisions, and a managed review process.";
+  "Video editing for YouTube, Shorts, and podcasts with a 48-hour first-cut target and a 14-day refund guarantee.";
 export const DEFAULT_PUBLIC_SITE_ORIGIN = "https://edicut.com";
 export const SOCIAL_PREVIEW_IMAGE_PATH = "/images/edicut-homepage-share-2026.png";
 
@@ -73,6 +74,7 @@ export function getCanonicalUrl(appUrl: string | undefined, pathname: string) {
 
 export function isIndexablePublicPath(pathname: string) {
   const normalized = normalizePublicPath(pathname);
+  if (normalized.startsWith("/pricing/") && getLegacyPricingRedirectPath(normalized.slice("/pricing/".length))) return false;
   return INDEXABLE_PUBLIC_PATHS.has(normalized) || /^\/pricing\/[a-z0-9-]{1,100}$/.test(normalized);
 }
 
@@ -109,7 +111,7 @@ export function createPageMeta(title: string, description: string, context: SeoP
   const socialDescription = pageOverride?.socialDescription?.trim() || pageDescription;
   const socialImageUrl = getSafeSocialImageUrl(pageOverride?.socialImageUrl, appUrl);
 
-  return [
+  const metadata: MetaDescriptor[] = [
     { title: pageTitle },
     { name: "description", content: pageDescription },
     { name: "robots", content: robots },
@@ -129,6 +131,34 @@ export function createPageMeta(title: string, description: string, context: SeoP
     { name: "twitter:title", content: socialTitle },
     { name: "twitter:description", content: socialDescription },
   ];
+
+  if (canIndexBySitePolicy) {
+    metadata.push({ name: "googlebot", content: "max-image-preview:large, max-video-preview:-1" });
+    // Use the same resolved metadata as the canonical and search snippet. Do
+    // not describe a duplicate URL or a private/error page as a public entity.
+    if (normalizePublicPath(canonicalPath) === normalizePublicPath(context.pathname ?? "/")) {
+      metadata.push({ "script:ld+json": createWebPageStructuredData(canonicalUrl, pageTitle, pageDescription) });
+    }
+  }
+  return metadata;
+}
+
+export function createWebPageStructuredData(url: string, name: string, description: string) {
+  const pathname = new URL(url).pathname;
+  const pageType = pathname === "/contact" ? "ContactPage"
+    : pathname === "/why-hire-us" ? "AboutPage"
+      : ["/services", "/pricing", "/pricing/monthly-packages", "/portfolio", "/blog"].includes(pathname) ? "CollectionPage" : "WebPage";
+  return {
+    "@context": "https://schema.org",
+    "@type": pageType,
+    "@id": url,
+    url,
+    name,
+    description,
+    inLanguage: "en",
+    isPartOf: { "@id": `${DEFAULT_PUBLIC_SITE_ORIGIN}/#website` },
+    publisher: { "@id": `${DEFAULT_PUBLIC_SITE_ORIGIN}/#organization` },
+  };
 }
 
 export function applySeoTitleTemplate(title: string, template?: string) {
@@ -195,9 +225,15 @@ export function createSiteStructuredData(appUrl?: string) {
         name: "EdiCut",
         alternateName: "edicut.com",
         url: `${origin}/`,
-        logo: `${origin}/favicon.png`,
+        logo: `${origin}/icons/edicut-logo.svg`,
         description: DEFAULT_SEO_DESCRIPTION,
         email: DEFAULT_CONTACT_EMAIL,
+        sameAs: [
+          "https://www.facebook.com/edicut.media",
+          "https://www.tiktok.com/@edicut.studio",
+          "https://www.youtube.com/@EdiCut-studio",
+          "https://www.linkedin.com/company/edicut-studio/",
+        ],
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",

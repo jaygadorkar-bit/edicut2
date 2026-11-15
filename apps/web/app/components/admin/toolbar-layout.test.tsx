@@ -44,6 +44,8 @@ describe("toolbar and workspace frame", () => {
     expect(css).toMatch(/\.neo-admin-toolbar__inner\s*\{[^}]*max-width: 80rem/);
     expect(css).toContain('.neo-app-shell:has(.neo-workspace) .neo-admin-toolbar__inner');
     expect(css).toContain('--neo-workspace-frame-max: 1500px');
+    expect(css).toContain('.neo-signout-dialog {');
+    expect(css).toContain('.neo-signout-dialog__glyph {');
   });
 });
 

@@ -78,7 +78,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
   if (!formData) return { error: "Submit a valid workspace form under 4 KB." };
   if (formData.get("intent") !== "logout") return null;
   const session = await getSession(request.headers.get("Cookie"), context);
-  return redirect("/signin?redirectTo=/dashboard", {
+  return redirect("/", {
     headers: { "Set-Cookie": await destroySession(session, context) },
   });
 }
@@ -347,7 +347,7 @@ export default function DashboardRoute() {
             <>
           <section aria-labelledby="workspace-overview-title">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div><p className="text-[10px] font-black uppercase tracking-[0.17em] text-[#9699ac]">Your workspace</p><h2 id="workspace-overview-title" className="mt-1 text-xl font-black tracking-[-0.035em]">Project overview</h2></div>
+              <div><p className="text-[10px] font-black uppercase tracking-[0.17em] text-[#9699ac]">Your workspace</p><h2 id="workspace-overview-title" className="site-section-title mt-1">Project overview</h2></div>
               {canViewProjects ? <Link to="/dashboard/projects" className="text-xs font-black text-[#6d55e8] underline">View all projects</Link> : null}
             </div>
             {dashboardMetrics.length ? (

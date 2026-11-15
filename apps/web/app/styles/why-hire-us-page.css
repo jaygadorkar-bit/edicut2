@@ -34,13 +34,20 @@
   margin: 0;
 }
 
-.studio-page h1,
-.studio-page .studio-section-heading h2,
-.studio-page .studio-closing h2 {
+.studio-page h1 {
   font-size: clamp(36px, 4.5vw, 62px);
   font-weight: 750;
   line-height: 1.06;
   letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.studio-page .studio-section-heading h2.site-section-title,
+.studio-page .studio-closing h2.site-section-title {
+  font-size: var(--type-size-section-title);
+  font-weight: var(--type-weight-section-title);
+  line-height: var(--type-leading-section-title);
+  letter-spacing: var(--type-tracking-section-title);
   text-wrap: balance;
 }
 
@@ -89,7 +96,7 @@
 .studio-benefits { padding-top: 96px; padding-bottom: 88px; }
 .studio-section-heading { display: grid; justify-items: center; gap: 20px; max-width: 760px; margin: 0 auto 42px; text-align: center; }
 .studio-section-heading .studio-kicker { margin-inline: auto; }
-.studio-page .studio-section-heading h2,
+.studio-page .studio-section-heading h2.site-section-title { max-width: 590px; color: var(--studio-ink); }
 .studio-page .studio-section-heading > p { max-width: 590px; color: var(--studio-muted); font-size: 16px; line-height: 1.65; }
 .studio-benefits__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .studio-benefit { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 24px 24px 26px; border-radius: 26px; text-align: center; }
@@ -122,7 +129,6 @@
 .studio-page .studio-comparison__footnote { margin: 22px auto 0; color: var(--studio-muted); font-size: 12px; line-height: 1.65; max-width: 780px; text-align: center; }
 
 .studio-closing__panel { display: grid; grid-template-columns: 1.2fr 0.8fr; align-items: center; gap: 48px; padding: 48px; border-radius: 28px; }
-.studio-page .studio-closing h2 { font-size: clamp(34px, 3.7vw, 48px); }
 .studio-page .studio-closing p { max-width: 420px; color: var(--studio-muted); font-size: 15px; line-height: 1.7; margin-top: 18px; }
 .studio-closing__actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; max-width: 320px; width: 100%; justify-self: end; }
 .studio-closing__actions > span { margin-top: 4px; color: var(--studio-muted); font-size: 12px; line-height: 1.5; text-align: center; }
@@ -175,7 +181,6 @@
   .studio-comparison__answer { flex-direction: column; gap: 5px; }
   .studio-comparison__answer svg { width: 15px; height: 15px; margin-top: 0; }
   .studio-closing__panel { grid-template-columns: 1fr; padding: 28px 20px; gap: 24px; text-align: center; }
-  .studio-page .studio-closing h2 { font-size: clamp(28px, 6.5vw, 36px); line-height: 1.12; }
   .studio-page .studio-closing p { margin: 16px auto 0; font-size: 14px; line-height: 1.65; }
   .studio-closing__actions { justify-self: center; max-width: 350px; }
   .studio-closing__actions .neo-button { min-height: 50px; padding: 12px 14px; font-size: 13px; font-weight: 650; line-height: 1.45; }

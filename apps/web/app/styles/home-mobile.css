@@ -1,4 +1,45 @@
 /* Phone-only homepage refinements. Shared pages and desktop keep their layout. */
+
+.neo-homepage .neo-home-hero-platforms {
+  display: inline-grid;
+  vertical-align: top;
+}
+
+.neo-homepage .neo-home-hero-platforms > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(0.85em, 0, 0);
+  animation: neo-home-hero-platform-cycle 16s cubic-bezier(0.22, 0.68, 0.25, 1) infinite;
+  animation-delay: var(--neo-home-platform-offset, 0s);
+}
+
+.neo-homepage .neo-home-hero-platforms > span:nth-child(2) { --neo-home-platform-offset: 4s; }
+.neo-homepage .neo-home-hero-platforms > span:nth-child(3) { --neo-home-platform-offset: 8s; }
+.neo-homepage .neo-home-hero-platforms > span:nth-child(4) { --neo-home-platform-offset: 12s; }
+
+@keyframes neo-home-hero-platform-cycle {
+  0% { opacity: 0; transform: translate3d(0.85em, 0, 0); }
+  5% { opacity: 1; transform: translate3d(0, 0, 0); }
+  17% { opacity: 1; transform: translate3d(0, 0, 0); }
+  24% { opacity: 0; transform: translate3d(-0.85em, 0, 0); }
+  25%, 100% { opacity: 0; transform: translate3d(0.85em, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-homepage .neo-home-hero-platforms > span { animation: none; opacity: 0; transform: none; }
+  .neo-homepage .neo-home-hero-platforms > span:first-child { opacity: 1; }
+}
+
+#portfolio .neo-portfolio-slide h3.neo-portfolio-card-title {
+  font-size: var(--type-size-tag);
+  line-height: var(--type-leading-body);
+}
+
+#portfolio .neo-portfolio-slide.neo-portfolio-slide--reel {
+  flex-basis: min(68vw, 15.625rem);
+}
+
 @media (max-width: 639px) {
   .neo-homepage-shell {
     --neo-muted: #5b6875;
@@ -23,7 +64,7 @@
   }
 
   .neo-homepage .neo-homepage-hero {
-    padding: 2rem 1.25rem 2.5rem;
+    padding: 1.25rem 0.75rem 3.5rem;
   }
 
   .neo-homepage .neo-hero-glow {
@@ -44,54 +85,47 @@
   }
 
   .neo-homepage .neo-hero-title {
-    margin-top: 1.5rem;
-    line-height: var(--type-leading-heading);
+    margin-top: 0.9rem;
+    font-size: clamp(1.55rem, 8.4vw, 2.5rem);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
     text-wrap: balance;
   }
 
-  .neo-homepage .neo-hero-title-line,
-  .neo-homepage .neo-hero-title-line > span {
-    display: inline;
-  }
-
-  .neo-homepage .neo-hero-title-line {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-
-  .neo-homepage .neo-hero-title-line:not(:last-child)::after {
-    content: " ";
-  }
-
-  .neo-homepage .neo-hero-title-mobile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-size: clamp(1.75rem, 8vw, 2rem);
-    line-height: var(--type-leading-heading);
-  }
-
-  .neo-homepage .neo-hero-title-mobile > span {
-    display: block;
+  .neo-homepage .neo-hero-title > .block[aria-hidden="true"] {
+    white-space: nowrap;
   }
 
   .neo-homepage .neo-hero-subtitle {
-    margin-top: 1rem;
+    margin-top: 0.65rem;
     max-width: 18rem;
-    font-size: 1rem;
-    line-height: 1.4;
+    font-size: clamp(0.875rem, 4vw, 0.9375rem);
+    line-height: 1.45;
     text-wrap: pretty;
   }
 
   .neo-homepage .neo-hero-actions {
-    margin-top: 1.5rem;
-    gap: 0.75rem;
+    margin-top: 1rem;
+    gap: 0.5rem;
   }
 
-  .neo-homepage .home-hero-value-strip {
-    max-width: 26rem;
-    margin: 1rem auto 0;
+  .neo-home.neo-homepage .neo-hero-actions > .neo-button {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  .neo-homepage .neo-homepage-hero .home-hero-value-strip__viewport {
+    scrollbar-width: none;
+  }
+
+  .neo-homepage .neo-homepage-hero .home-hero-value-strip__viewport::-webkit-scrollbar {
+    display: none;
+  }
+
+  .neo-homepage .home-hero-value-strip__group li,
+  .neo-homepage .home-hero-value-strip__group span {
+    font-size: 0.75rem;
   }
 
   .neo-homepage .neo-audience-grid {
@@ -113,11 +147,13 @@
     margin: 0 auto;
   }
 
-  .neo-homepage #creators h2 {
+  .neo-homepage #creators h2.site-section-title {
     max-width: 18rem;
     margin: 0.75rem auto 0;
-    font-size: 1.75rem;
-    line-height: 1.12;
+    font-size: var(--type-size-section-title);
+    font-weight: var(--type-weight-section-title);
+    line-height: var(--type-leading-section-title);
+    letter-spacing: var(--type-tracking-section-title);
     text-align: center;
     text-wrap: balance;
   }
@@ -304,12 +340,12 @@
     border-radius: 1.25rem;
   }
 
-  #portfolio .neo-portfolio-slide h3 {
+  #portfolio .neo-portfolio-slide h3.neo-portfolio-card-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    font-size: var(--type-size-body);
+    font-size: var(--type-size-caption);
     line-height: var(--type-leading-body);
     text-wrap: pretty;
   }
@@ -558,8 +594,8 @@
     padding: 0.625rem 0.375rem;
   }
 
-  .neo-homepage #creators h2 {
-    font-size: 1.625rem;
+  .neo-homepage #creators h2.site-section-title {
+    font-size: var(--type-size-section-title);
   }
 }
 

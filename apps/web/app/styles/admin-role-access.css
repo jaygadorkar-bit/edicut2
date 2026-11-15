@@ -47,10 +47,6 @@
 .neo-role-access-title {
   margin: 0.3rem 0 0;
   color: var(--workspace-ink);
-  font-size: clamp(1.5rem, 2.8vw, 2rem);
-  font-weight: var(--font-weight-black);
-  letter-spacing: var(--type-tracking-heading);
-  line-height: 1.15;
 }
 
 .neo-role-access-description {

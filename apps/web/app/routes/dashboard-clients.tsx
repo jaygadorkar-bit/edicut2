@@ -97,7 +97,7 @@ export default function ManagerClientsRoute() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="neo-workspace__eyebrow">Manager workspace</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-[#17202a]">Assigned clients</h2>
+            <h2 className="site-section-title mt-1 text-[#17202a]">Assigned clients</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687583]">Client contact details, active projects, and recent work assigned to you.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

@@ -1,0 +1,19 @@
+[Script Info]
+Title: EdiCut Upbeat Promo
+ScriptType: v4.00+
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+PlayResX: 640
+PlayResY: 360
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Arial,20,&H00FFFFFF,&H0068D4F3,&H00152230,&H5006111B,-1,0,0,0,100,100,0,0,1,1.2,0,2,24,24,25,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.10,0:00:02.60,Caption,,0,0,0,,{\fad(120,90)\move(330,331,320,331,0,200)}At {\c&H0068D4F3&}EdiCut{\c&H00FFFFFF&}, leave editing to us.
+Dialogue: 0,0:00:02.77,0:00:04.90,Caption,,0,0,0,,{\fad(120,90)\move(330,331,320,331,0,200)}{\c&H0068D4F3&}Record more{\c&H00FFFFFF&} and grow your audience.
+Dialogue: 0,0:00:05.00,0:00:07.70,Caption,,0,0,0,,{\fad(120,90)\move(330,340,320,340,0,200)}Our expert editors turn footage\Ninto a {\c&H0068D4F3&}masterpiece{\c&H00FFFFFF&}.
+Dialogue: 0,0:00:07.75,0:00:10.85,Caption,,0,0,0,,{\fad(120,90)\move(330,340,320,340,0,200)}So you can {\c&H0068D4F3&}publish more{\c&H00FFFFFF&}\Nwith less effort.
+Dialogue: 0,0:00:10.95,0:00:14.85,Caption,,0,0,0,,{\fad(120,90)\move(330,340,320,340,0,200)}{\c&H0068D4F3&}EdiCut:{\c&H00FFFFFF&} your one-stop solution\Nfor all your content creation needs.
