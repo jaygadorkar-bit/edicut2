@@ -20,7 +20,7 @@ describe("admin account details", () => {
     const forms = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map(match => match[0]);
     const profile = forms.find(form => form.includes('value="save-profile"'))!;
     expect(profile).toContain('encType="multipart/form-data"');
-    for (const name of ["name", "email", "phone", "country", "profileImageUrl", "profileImageFile", "role", "active"]) expect(profile).toContain(`name="${name}"`);
+    for (const name of ["name", "email", "phone", "country", "billingEmail", "address", "zipCode", "profileImageUrl", "profileImageFile", "role", "active"]) expect(profile).toContain(`name="${name}"`);
     expect(profile).not.toContain('name="password"');
     expect(forms.filter(form => form.includes('value="reset-password"'))).toHaveLength(1);
     expect(forms.filter(form => form.includes('value="reset-creator-profile"'))).toHaveLength(1);

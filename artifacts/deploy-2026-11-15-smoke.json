@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "url": "https://edicut.com/health",
+      "status": 200,
+      "database": "connected",
+      "canonicalUrl": "https://edicut.com/health"
+    },
+    {
+      "url": "https://www.edicut.com/health",
+      "status": 200,
+      "database": "connected",
+      "canonicalUrl": "https://edicut.com/health"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "mainContentMatchesBuild": true,
+      "sha256": "0b1a146aa30413281e3f4ed1194481fc9985ab7d8b7e3caa958e4f71fb2502fd"
+    },
+    {
+      "path": "/portfolio",
+      "status": 200,
+      "mainContentMatchesBuild": true,
+      "sha256": "99e4e70a9f484553d879a742161a74e3c2b0dc384ea4e546e1c0860a7eba21ee"
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "videoEntries": 39
+    }
+  ]
+}

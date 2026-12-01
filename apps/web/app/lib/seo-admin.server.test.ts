@@ -24,6 +24,7 @@ import {
   saveSeoRedirect,
   SeoSettingsValidationError,
   validateInternalRoutePath,
+  validatePublicPagePath,
   validateSeoPageOverride,
   validateSeoGlobalMetadata,
   validateSeoRedirect,
@@ -36,6 +37,11 @@ beforeEach(() => {
 });
 
 describe("SEO admin settings", () => {
+  it("accepts only known portfolio video pages as SEO override paths", () => {
+    expect(validatePublicPagePath("/portfolio/video/_GHgzUHB25Y")).toBe("/portfolio/video/_GHgzUHB25Y");
+    expect(() => validatePublicPagePath("/portfolio/video/constructor")).toThrow("published public page");
+  });
+
   it("normalizes and persists bounded metadata overrides", async () => {
     const saved = await saveSeoPageOverride(null, {
       path: "/contact/",

@@ -1,4 +1,7 @@
 import { safeAdminRedirect } from "../lib/safe-redirect";
+import { startSameTabGoogleSignIn } from "../lib/google-auth.client";
+import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useLoaderData, useSearchParams } from "react-router";
 import { getDbFromContext } from "../lib/db.server";
@@ -57,7 +60,33 @@ export default function AdminLoginRoute() {
   const [searchParams] = useSearchParams();
   const redirectTo = safeRedirectTo(searchParams.get("redirectTo"));
   const errorCode = searchParams.get("error") ?? "";
-  const errorMessage = adminLoginErrors[errorCode];
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const errorMessage = clientError || adminLoginErrors[errorCode];
+
+  useEffect(() => {
+    const resetGoogleState = () => setGoogleSubmitting(false);
+    window.addEventListener("pageshow", resetGoogleState);
+    window.addEventListener("focus", resetGoogleState);
+    return () => {
+      window.removeEventListener("pageshow", resetGoogleState);
+      window.removeEventListener("focus", resetGoogleState);
+    };
+  }, []);
+
+  async function handleGoogleSubmit(event: FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    event.preventDefault();
+    if (googleSubmitting) return;
+    setClientError(null);
+    setGoogleSubmitting(true);
+
+    const result = await startSameTabGoogleSignIn(form);
+    if (!result.ok) {
+      setClientError(result.error);
+      setGoogleSubmitting(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#F6F7F8] px-5 py-8 text-foreground sm:px-6">
@@ -104,15 +133,16 @@ export default function AdminLoginRoute() {
             </div>
           ) : null}
 
-          <form method="post" action={ADMIN_GOOGLE_LOGIN_PATH} className="mt-6">
+          <form method="post" action={ADMIN_GOOGLE_LOGIN_PATH} target="_self" onSubmit={handleGoogleSubmit} className="mt-6" aria-busy={googleSubmitting}>
             <input type="hidden" name="csrfToken" value={csrfToken} />
             <input type="hidden" name="returnTo" value={redirectTo} />
             <button
               type="submit"
-              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white px-5 text-sm font-bold text-foreground shadow-sm transition hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+              disabled={googleSubmitting}
+              className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white px-5 text-sm font-bold text-foreground shadow-sm transition hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-60"
             >
               <img src="/icons/google-g.png" alt="" width="20" height="20" aria-hidden="true" />
-              Continue with Google
+              {googleSubmitting ? "Opening Google…" : "Continue with Google"}
             </button>
           </form>
           <p className="mt-4 text-center text-sm leading-6 text-muted-foreground">

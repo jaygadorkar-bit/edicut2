@@ -1,6 +1,8 @@
 import type { MetaFunction } from "react-router";
+import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { PageShell, TrustStrip } from "../components/site/Marketing.js";
+import type { materialSymbolNames } from "../lib/material-symbols";
 import { createRouteMeta } from "../lib/seo";
 
 export const meta: MetaFunction = (args) => createRouteMeta(args,
@@ -35,7 +37,7 @@ const sections = [
     copy: <>When an administrator connects a YouTube channel, EdiCut requests permission to upload videos and read channel/video details. We store the channel identifier/name, video identifiers, and an encrypted refresh token to operate this connection. We never request or store your Google password. Review exports are uploaded as unlisted videos; anyone with the link may watch them. YouTube embeds may collect playback/device information under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google Privacy Policy</a>. Administrators can disconnect storage in Video storage and revoke access in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="underline">Google account permissions</a>. Disconnecting removes EdiCut’s stored credential; channel owners manage or delete the actual videos in YouTube Studio. Contact privacy@edicut.com to request deletion of stored project or connection information.</>,
   },
   {
-    icon: "analytics",
+    icon: "monitoring",
     title: "6. Optional Analytics",
     copy: "Cloudflare provides sampled, aggregate traffic, country, page-view, and bot estimates for the admin dashboard. Separately, if you accept optional analytics in the cookie notice, EdiCut counts hover, click, and dwell totals for named page areas, grouped by day and page path. The on-site interaction tracker does not collect cursor coordinates, query strings, names, or typed content. Choosing essential cookies keeps this optional interaction tracking off.",
   },
@@ -44,7 +46,7 @@ const sections = [
     title: "7. Contact & Privacy Inquiries",
     copy: "For questions about privacy, data rights, or custom security requirements, contact privacy@edicut.com.",
   },
-];
+] satisfies { icon: (typeof materialSymbolNames)[number]; title: string; copy: ReactNode }[];
 
 export default function PrivacyPage() {
   return (
@@ -75,7 +77,7 @@ export default function PrivacyPage() {
             {sections.map((section) => (
               <article key={section.title} className="neo-card rounded-2xl p-6">
                 <div className="flex items-center gap-3">
-                  <span className="neo-icon-badge flex h-9 w-9 items-center justify-center rounded-xl">
+                  <span className="neo-icon-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
                     <span className="material-symbols-outlined text-[20px]">{section.icon}</span>
                   </span>
                   <h2 className="site-section-title neo-ink">{section.title}</h2>

@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, useNavigation, useSearchParams } from "react-router";
-import { ArrowUpRight, Check, ChevronDown, Download } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Download, ExternalLink, Link2, Mail, RotateCcw, Trash2 } from "lucide-react";
 import { adminPath } from "../../lib/admin-paths";
 import { clientMoney } from "../../lib/admin-clients";
 import { countryName } from "../../lib/checkout-contact";
 import { savedPackageAddOns } from "../../lib/package-addons";
 import type { loadAdminOrders } from "../../lib/admin-orders.server";
 
-export type AdminOrdersData = Awaited<ReturnType<typeof loadAdminOrders>>;
+export type AdminOrdersData = Omit<Awaited<ReturnType<typeof loadAdminOrders>>, "summary"> & {
+  summary: { total: number; paid: number; unpaid: number; trashed?: number };
+};
 type OrderRow = AdminOrdersData["records"][number];
-type Intent = "mark-paid" | "mark-unpaid" | "delete-purchase";
+type Intent =
+  | "mark-paid"
+  | "mark-unpaid"
+  | "delete-purchase"
+  | "restore-purchase"
+  | "permanently-delete-purchase";
 const clientsPath = adminPath("/clients");
 function date(value: Date | string | null) {
   return value
@@ -73,10 +80,14 @@ function Order({
   const record = row.subscription;
   const [open, setOpen] = useState(selected);
   const [confirm, setConfirm] = useState<Intent | null>(null);
+  const [paymentLinkDraft, setPaymentLinkDraft] = useState(
+    record.manualPaymentUrl ?? "",
+  );
   const confirmButton = useRef<HTMLButtonElement>(null),
     returnButton = useRef<HTMLButtonElement | null>(null);
   const returnIntent = useRef<Intent | null>(null);
   const busy = useNavigation().state !== "idle";
+  const trashed = Boolean(record.deletedAt);
   const unpaid = record.status === "unpaid",
     amount = clientMoney(record.amountCents, record.currency);
   const cryptomusOrder = record.paymentProvider === "cryptomus";
@@ -85,10 +96,21 @@ function Order({
     : new Date(record.cryptomusInvoiceExpiresAt).valueOf() <= Date.now();
   const person = row.name || row.email || "Customer",
     extras = savedPackageAddOns(record.addOns);
+  const effectiveCountry = record.country || row.accountCountry || null;
+  const effectivePhone = record.phone || row.accountPhone || null;
+  const recipientEmail = (row.billingEmail || row.email || "").trim();
+  const trimmedDraft = paymentLinkDraft.trim();
+  const hasAnyLink = Boolean(trimmedDraft || record.manualPaymentUrl);
   const id = `order-${record.id}`;
   useEffect(() => {
     if (selected) setOpen(true);
   }, [selected]);
+  useEffect(() => {
+    setPaymentLinkDraft(record.manualPaymentUrl ?? "");
+  }, [record.manualPaymentUrl]);
+  useEffect(() => {
+    setConfirm(null);
+  }, [record.status, record.deletedAt]);
   useEffect(() => {
     if (confirm) confirmButton.current?.focus();
     else returnButton.current?.focus();
@@ -133,9 +155,9 @@ function Order({
         </span>
         <strong className="client-order-amount">{amount}</strong>
         <span
-          className={`clients-badge ${unpaid ? "clients-badge--amber" : "clients-badge--green"}`}
+          className={`clients-badge ${trashed ? "clients-badge--red" : unpaid ? "clients-badge--amber" : "clients-badge--green"}`}
         >
-          {unpaid ? "Unpaid" : "Paid"}
+          {trashed ? "In trash" : unpaid ? "Unpaid" : "Paid"}
         </span>
         <ChevronDown
           size={16}
@@ -153,27 +175,56 @@ function Order({
             </div>
             <div>
               <dt>Contact</dt>
-              <dd>{countryName(record.country)}</dd>
+              <dd>{effectiveCountry ? countryName(effectiveCountry) : "Not provided"}</dd>
               <dd className="client-order-secondary">
-                {record.phone || "No phone number"}
+                {effectivePhone || "No phone number"}
               </dd>
             </div>
             <div>
-              <dt>Payment recorded</dt>
+              <dt>{trashed ? "Deleted to trash" : "Payment recorded"}</dt>
               <dd>
-                {record.paidAt ? date(record.paidAt) : "Awaiting confirmation"}
+                {trashed
+                  ? orderDateTime(record.deletedAt)
+                  : record.paidAt
+                    ? date(record.paidAt)
+                    : "Awaiting confirmation"}
               </dd>
-              {record.paidAt ? (
-                <dd className="client-order-secondary">{cryptomusOrder ? "Cryptomus" : "Manual confirmation"}</dd>
+              {trashed ? (
+                <dd className="client-order-secondary">
+                  Hidden from the client&apos;s portal. Restore or delete permanently below.
+                </dd>
               ) : null}
-              {unpaid && cryptomusOrder ? (
+              {!trashed && record.paidAt ? (
+                <dd className="client-order-secondary">{cryptomusOrder && !record.paidBy ? "Cryptomus" : "Manual confirmation"}</dd>
+              ) : null}
+              {!trashed && unpaid && cryptomusOrder ? (
                 <dd className="client-order-secondary">
                   {record.cryptomusInvoiceExpiresAt
                     ? `Cryptomus invoice expires ${date(record.cryptomusInvoiceExpiresAt)}`
                     : "Cryptomus payment setup pending"}
                 </dd>
               ) : null}
+              {!trashed && unpaid && !cryptomusOrder ? (
+                <dd className="client-order-secondary">
+                  {record.manualPaymentUrl
+                    ? record.manualPaymentEmailSentAt
+                      ? `Invoice emailed ${orderDateTime(record.manualPaymentEmailSentAt)}`
+                      : "Payment link saved · Email not sent yet"
+                    : "Manual card link not generated yet"}
+                </dd>
+              ) : null}
             </div>
+            {row.billingEmail || row.address || row.zipCode ? (
+              <div>
+                <dt>Billing details</dt>
+                {row.billingEmail ? <dd>{row.billingEmail}</dd> : null}
+                {row.address || row.zipCode ? (
+                  <dd className="client-order-secondary">
+                    {[row.address, row.zipCode].filter(Boolean).join(" · ")}
+                  </dd>
+                ) : null}
+              </div>
+            ) : null}
             {record.couponCode ? (
               <div>
                 <dt>Coupon</dt>
@@ -200,6 +251,100 @@ function Order({
                 : "Monthly package amount. Renewals are confirmed separately."}
             </p>
           ) : null}
+          {!trashed && unpaid && !cryptomusOrder ? (
+            <Form
+              method="post"
+              className="client-order-payment-link"
+              aria-label={`Manual payment link and invoice email for ${person}`}
+            >
+              <input type="hidden" name="subscriptionId" value={record.id} />
+              <input
+                type="hidden"
+                name="expectedUpdatedAt"
+                value={new Date(record.updatedAt).toISOString()}
+              />
+              <div className="client-order-payment-link__head">
+                <label htmlFor={`payment-link-${record.id}`}>
+                  <Link2 size={14} aria-hidden="true" />
+                  Manual payment link
+                </label>
+                {record.manualPaymentUrl ? (
+                  <a
+                    href={record.manualPaymentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="client-order-payment-link__open"
+                  >
+                    Open saved link <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+              <div className="client-order-payment-link__controls">
+                <input
+                  id={`payment-link-${record.id}`}
+                  name="paymentUrl"
+                  type="url"
+                  maxLength={2048}
+                  value={paymentLinkDraft}
+                  onChange={(event) =>
+                    setPaymentLinkDraft(event.currentTarget.value)
+                  }
+                  placeholder="https://checkout.stripe.com/..."
+                  disabled={busy}
+                />
+                <button
+                  type="submit"
+                  name="intent"
+                  value="save-payment-link"
+                  className="clients-button"
+                  disabled={busy || !trimmedDraft}
+                >
+                  {busy ? "Saving…" : record.manualPaymentUrl ? "Update link" : "Save link"}
+                </button>
+                {record.manualPaymentUrl ? (
+                  <button
+                    type="submit"
+                    name="intent"
+                    value="clear-payment-link"
+                    className="clients-button clients-button--quiet-danger"
+                    disabled={busy}
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+              {hasAnyLink ? (
+                <div className="client-order-payment-link__email">
+                  <p>
+                    Send an email notification with the EdiCut invoice &amp; payment link to{" "}
+                    <strong>{recipientEmail || "customer email"}</strong>
+                    {record.manualPaymentEmailSentAt
+                      ? ` (last sent ${orderDateTime(record.manualPaymentEmailSentAt)})`
+                      : ""}
+                    .
+                  </p>
+                  <button
+                    type="submit"
+                    name="intent"
+                    value="send-payment-link-email"
+                    className="clients-button clients-button--primary"
+                    disabled={busy || !recipientEmail}
+                  >
+                    <Mail size={14} aria-hidden="true" />
+                    {busy
+                      ? "Sending…"
+                      : record.manualPaymentEmailSentAt
+                        ? "Resend invoice & link email"
+                        : "Send invoice & link email"}
+                  </button>
+                </div>
+              ) : (
+                <p className="clients-help">
+                  Paste your payment gateway link above to save it on this order and unlock email invoice delivery.
+                </p>
+              )}
+            </Form>
+          ) : null}
           {confirm ? (
             <Form
               method="post"
@@ -218,14 +363,18 @@ function Order({
                   ? `Confirm that ${amount} has been received. This records payment; it does not charge a card.`
                   : confirm === "mark-unpaid"
                     ? "Set this order to unpaid? Paid access will be removed and coupon use released. This is blocked after project work starts."
-                    : "Remove this order from the ledger and customer account? Paid access and coupon use will be removed. This is blocked after project work starts."}
+                    : confirm === "restore-purchase"
+                      ? "Restore this order from trash? It will return to active orders and reappear in the client's portal as unpaid."
+                      : confirm === "permanently-delete-purchase"
+                        ? "Permanently delete this order from the database? This cannot be undone."
+                        : "Delete this order from the client's portal and move it to Trash? Paid access and coupon use will be removed. You can restore or permanently delete it from Trash later. Blocked after project work starts."}
               </p>
               <div>
                 <button
                   ref={confirmButton}
                   disabled={busy}
                   type="submit"
-                  className={`clients-button ${confirm === "delete-purchase" ? "clients-button--danger" : "clients-button--primary"}`}
+                  className={`clients-button ${confirm === "delete-purchase" || confirm === "permanently-delete-purchase" ? "clients-button--danger" : "clients-button--primary"}`}
                 >
                   {busy
                     ? "Saving…"
@@ -233,7 +382,11 @@ function Order({
                       ? "Confirm payment received"
                       : confirm === "mark-unpaid"
                         ? "Confirm unpaid"
-                        : "Remove order"}
+                        : confirm === "restore-purchase"
+                          ? "Restore order"
+                          : confirm === "permanently-delete-purchase"
+                            ? "Delete permanently"
+                            : "Move to trash"}
                 </button>
                 <button
                   type="button"
@@ -259,7 +412,7 @@ function Order({
               <Link
                 to={
                   showClient && row.isClient
-                    ? `${clientsPath}?client=${record.ownerId}&section=orders&event=${record.id}#client-detail`
+                    ? `${clientsPath}?client=${record.ownerId}&section=orders${trashed ? "&status=trash" : ""}&event=${record.id}#client-detail`
                     : adminPath(`/users/${record.ownerId}`)
                 }
               >
@@ -267,41 +420,82 @@ function Order({
                 {showClient && row.isClient ? "Open client" : "Open account"}
               </Link>
               <div>
-                {!cryptomusOrder ? <>
+                {trashed ? <>
                 <button
                   type="button"
                   className="clients-button"
                   disabled={busy}
-                  data-order-action={unpaid ? "mark-paid" : "mark-unpaid"}
+                  data-order-action="restore-purchase"
                   onClick={(event) =>
-                    ask(
-                      unpaid ? "mark-paid" : "mark-unpaid",
-                      event.currentTarget,
-                    )
+                    ask("restore-purchase", event.currentTarget)
                   }
                 >
-                  {unpaid ? "Record payment" : "Set unpaid"}
+                  <RotateCcw size={14} aria-hidden="true" />
+                  Restore
                 </button>
                 <button
                   type="button"
                   className="clients-button clients-button--quiet-danger"
                   disabled={busy}
-                  data-order-action="delete-purchase"
+                  data-order-action="permanently-delete-purchase"
                   onClick={(event) =>
-                    ask("delete-purchase", event.currentTarget)
+                    ask("permanently-delete-purchase", event.currentTarget)
                   }
                 >
-                  Remove
+                  <Trash2 size={14} aria-hidden="true" />
+                  Delete permanently
                 </button>
-                </> : unpaid && cryptomusInvoiceExpired ? <button
-                  type="button"
-                  className="clients-button clients-button--quiet-danger"
-                  disabled={busy}
-                  data-order-action="delete-purchase"
-                  onClick={(event) => ask("delete-purchase", event.currentTarget)}
-                >Remove expired invoice</button> : <span className="client-order-secondary">
-                  {unpaid ? "Waiting for Cryptomus payment" : "Cryptomus payment recorded"}
-                </span>}
+                </> : <>
+                {unpaid || !cryptomusOrder || record.paidBy ? (
+                  <button
+                    type="button"
+                    className="clients-button"
+                    disabled={busy}
+                    data-order-action={unpaid ? "mark-paid" : "mark-unpaid"}
+                    onClick={(event) =>
+                      ask(
+                        unpaid ? "mark-paid" : "mark-unpaid",
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    {unpaid ? "Record payment" : "Set unpaid"}
+                  </button>
+                ) : null}
+                {!cryptomusOrder ? (
+                  <button
+                    type="button"
+                    className="clients-button clients-button--quiet-danger"
+                    disabled={busy}
+                    data-order-action="delete-purchase"
+                    onClick={(event) =>
+                      ask("delete-purchase", event.currentTarget)
+                    }
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Delete
+                  </button>
+                ) : unpaid && cryptomusInvoiceExpired ? (
+                  <button
+                    type="button"
+                    className="clients-button clients-button--quiet-danger"
+                    disabled={busy}
+                    data-order-action="delete-purchase"
+                    onClick={(event) => ask("delete-purchase", event.currentTarget)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Move expired invoice to trash
+                  </button>
+                ) : unpaid ? (
+                  <span className="client-order-secondary">
+                    Waiting for Cryptomus payment
+                  </span>
+                ) : !record.paidBy ? (
+                  <span className="client-order-secondary">
+                    Cryptomus payment recorded
+                  </span>
+                ) : null}
+                </>}
               </div>
             </div>
           )}
@@ -333,7 +527,9 @@ export function AdminOrdersWorkspace({
       ? data.summary.paid
       : data.status === "unpaid"
         ? data.summary.unpaid
-        : data.summary.total;
+        : data.status === "trash"
+          ? (data.summary.trashed ?? 0)
+          : data.summary.total;
   const pages = Math.max(1, Math.ceil(count / 25));
   return (
     <section
@@ -349,6 +545,7 @@ export function AdminOrdersWorkspace({
               { id: "all", label: "All orders", count: data.summary.total },
               { id: "unpaid", label: "Unpaid", count: data.summary.unpaid },
               { id: "paid", label: "Paid", count: data.summary.paid },
+              { id: "trash", label: "Trash", count: data.summary.trashed ?? 0 },
             ] as const
           ).map((tab) => (
             <Link
@@ -418,14 +615,18 @@ export function AdminOrdersWorkspace({
               ? "Order unavailable"
               : data.status === "unpaid"
                 ? "No unpaid orders"
-                : "No orders here yet"}
+                : data.status === "trash"
+                  ? "Trash is empty"
+                  : "No orders here yet"}
           </h3>
           <p>
             {data.eventId
-              ? "This order may have been removed, or belongs to another client."
+              ? "This order may have been moved to trash, permanently deleted, or belongs to another client."
               : data.status === "unpaid"
                 ? "There are no orders waiting for payment confirmation."
-                : "Saved package selections will appear here."}
+                : data.status === "trash"
+                  ? "Deleted orders stay here so you can restore or permanently delete them."
+                  : "Saved package selections will appear here."}
           </p>
         </div>
       ) : null}

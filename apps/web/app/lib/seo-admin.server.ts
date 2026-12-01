@@ -2,6 +2,7 @@ import type { DatabaseClient } from "@edicut/db/client";
 import type { SupabaseRuntimeContext } from "../integrations/supabase/client.server";
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
 import { DEFAULT_SEO_DESCRIPTION } from "./seo";
+import { isPortfolioVideoSeoPath } from "./portfolio-video-seo";
 import { getSiteSettings, saveSiteSetting } from "./site-settings.server";
 
 const SEO_GLOBAL_METADATA_KEY = "seo_global_metadata_v1";
@@ -229,7 +230,7 @@ export function validateSeoRedirect(input: SeoRedirect): SeoRedirect {
 
 export function validatePublicPagePath(value: string, label = "Page path") {
   const path = validateInternalRoutePath(value, label);
-  if (publicPagePaths.has(path) || /^\/pricing\/[a-z0-9-]{1,100}$/.test(path)) return path;
+  if (publicPagePaths.has(path) || isPortfolioVideoSeoPath(path) || /^\/pricing\/[a-z0-9-]{1,100}$/.test(path)) return path;
   throw new SeoSettingsValidationError(`${label} must match a published public page.`);
 }
 

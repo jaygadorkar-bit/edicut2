@@ -51,12 +51,13 @@ export default {
       return withSecurityHeaders(withStaticCacheHeaders(assetResponse, url.pathname), request, true);
     }
 
-    if (shouldServeStaticPublicPage(request.method, pathname) && env.ASSETS) {
+    if (shouldServeStaticPublicPage(request.method, url.pathname, request.headers) && env.ASSETS) {
       const pageResponse = await env.ASSETS.fetch(request.url, request);
       if (pageResponse.ok) {
         const response = withStaticCacheHeaders(pageResponse, url.pathname);
         const headers = new Headers(response.headers);
         headers.set("Cache-Control", "public, max-age=0, s-maxage=300, stale-while-revalidate=60");
+        headers.append("Vary", "Cookie, Authorization");
         return withSecurityHeaders(new Response(response.body, {
           status: response.status,
           statusText: response.statusText,

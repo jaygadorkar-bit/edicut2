@@ -25,6 +25,9 @@ export const users = pgTable("users", {
   name: text("name"),
   phone: varchar("phone", { length: 32 }),
   country: varchar("country", { length: 120 }),
+  billingEmail: varchar("billing_email", { length: 254 }),
+  address: varchar("address", { length: 300 }),
+  zipCode: varchar("zip_code", { length: 32 }),
   profileImageUrl: text("profile_image_url"),
   passwordHash: text("password_hash"),
   role: text("role").notNull().default("user"),
@@ -294,8 +297,8 @@ export const customerSubscriptions = pgTable("customer_subscriptions", {
   packageSlug: varchar("package_slug", { length: 120 }).notNull(),
   planName: varchar("plan_name", { length: 120 }).notNull(),
   addOns: jsonb("add_ons").$type<{ id: "thumbnail" | "short-form"; label: string; amountCents: number }[]>().notNull().default(sql`'[]'::jsonb`),
-  country: varchar("country", { length: 2 }).notNull(),
-  phone: varchar("phone", { length: 16 }).notNull(),
+  country: varchar("country", { length: 2 }),
+  phone: varchar("phone", { length: 16 }),
   subtotalCents: integer("subtotal_cents").notNull(),
   discountCents: integer("discount_cents").notNull().default(0),
   amountCents: integer("amount_cents").notNull(),
@@ -308,6 +311,9 @@ export const customerSubscriptions = pgTable("customer_subscriptions", {
   paidAt: timestamp("paid_at", { withTimezone: true }),
   paidBy: uuid("paid_by").references(() => adminUsers.id),
   paymentProvider: varchar("payment_provider", { length: 16 }),
+  manualPaymentUrl: varchar("manual_payment_url", { length: 2048 }),
+  manualPaymentLinkUpdatedAt: timestamp("manual_payment_link_updated_at", { withTimezone: true }),
+  manualPaymentEmailSentAt: timestamp("manual_payment_email_sent_at", { withTimezone: true }),
   cryptomusInvoiceUuid: varchar("cryptomus_invoice_uuid", { length: 64 }),
   cryptomusPaymentUrl: varchar("cryptomus_payment_url", { length: 512 }),
   cryptomusInvoiceExpiresAt: timestamp("cryptomus_invoice_expires_at", { withTimezone: true }),
@@ -326,6 +332,7 @@ export const customerSubscriptions = pgTable("customer_subscriptions", {
   check("customer_subscriptions_purchase_type_check", sql`${table.purchaseType} IN ('single', 'monthly')`),
   check("customer_subscriptions_add_ons_check", sql`jsonb_typeof(${table.addOns}) = 'array' AND jsonb_array_length(${table.addOns}) <= 2`),
   check("customer_subscriptions_payment_provider_check", sql`${table.paymentProvider} IS NULL OR ${table.paymentProvider} = 'cryptomus'`),
+  check("customer_subscriptions_manual_payment_url_check", sql`${table.manualPaymentUrl} IS NULL OR (${table.paymentProvider} IS NULL AND ${table.manualPaymentUrl} ~* '^https://')`),
   check("customer_subscriptions_cryptomus_invoice_check", sql`(${table.paymentProvider} IS NULL AND ${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.paymentProvider} = 'cryptomus' AND ((${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.cryptomusInvoiceUuid} IS NOT NULL AND ${table.cryptomusPaymentUrl} IS NOT NULL AND ${table.cryptomusInvoiceExpiresAt} IS NOT NULL)))`),
   check("customer_subscriptions_status_check", sql`(${table.status} = 'unpaid' AND ${table.paidAt} IS NULL AND ${table.paidBy} IS NULL) OR (${table.status} = 'paid' AND ${table.paidAt} IS NOT NULL AND ${table.deletedAt} IS NULL AND (${table.paidBy} IS NOT NULL OR (${table.paymentProvider} = 'cryptomus' AND ${table.cryptomusInvoiceUuid} IS NOT NULL)))`),
   uniqueIndex("customer_subscriptions_cryptomus_invoice_idx").on(table.cryptomusInvoiceUuid)
@@ -355,6 +362,27 @@ export const contactMessages = pgTable("contact_messages", {
 }, table => [
   index("contact_messages_status_created_idx").on(table.status, table.createdAt.desc()),
 ]);
+
+export const contactEmailBlacklist = pgTable("contact_email_blacklist", {
+  email: varchar("email", { length: 254 }).primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("contact_email_blacklist_email_normalized_check", sql`${table.email} = lower(btrim(${table.email}))`),
+]).enableRLS();
+
+export const marketingTextMaterials = pgTable("marketing_text_materials", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  title: varchar("title", { length: 120 }).notNull(),
+  category: varchar("category", { length: 24 }).notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("marketing_text_materials_title_check", sql`length(btrim(${table.title})) BETWEEN 1 AND 120`),
+  check("marketing_text_materials_content_check", sql`length(btrim(${table.content})) BETWEEN 1 AND 20000`),
+  check("marketing_text_materials_category_check", sql`${table.category} IN ('client-outreach', 'social-caption', 'email', 'ad-copy', 'other')`),
+  index("marketing_text_materials_updated_idx").on(table.updatedAt.desc()),
+]).enableRLS();
 
 // Quote requests have their own lifecycle and are accessible only through the
 // authenticated server routes, separate from contact enquiries and purchases.

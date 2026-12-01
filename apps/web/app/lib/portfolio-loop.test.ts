@@ -18,6 +18,22 @@ describe("portfolio loop boundaries", () => {
 });
 
 describe("portfolio category content", () => {
+  it("uses all 39 clips from the five Vibe Motion portfolio categories", () => {
+    const videos = defaultPortfolioSections.flatMap((section) => section.videos);
+
+    expect(defaultPortfolioSections.map((section) => section.slug)).toEqual([
+      "talking-head",
+      "reels-shorts",
+      "real-estate",
+      "podcast",
+      "daily-vlog",
+    ]);
+    expect(videos).toHaveLength(39);
+    expect(new Set(videos.map((video) => video.youtubeId)).size).toBe(39);
+    expect(videos.every((video) => video.creatorName === "Vibe Motion Studio")).toBe(true);
+    expect(videos.every((video) => video.videoProvider === "cloudinary" && video.videoUrl.startsWith("https://res.cloudinary.com/"))).toBe(true);
+  });
+
   it.each(defaultPortfolioSections)("has at least six distinct videos in $name", (section) => {
     expect(section.videos.length).toBeGreaterThanOrEqual(6);
     expect(new Set(section.videos.map((video) => video.youtubeId)).size).toBe(section.videos.length);

@@ -87,12 +87,12 @@
 .pack-output { display: grid; gap: .65rem; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; font-size: .8125rem; }
 .pack-output p { display: flex; align-items: center; gap: .6rem; }
 .pack-output p.pack-monthly-capacity { align-items: center; }
-.pack-output p.pack-monthly-estimate { font-size: .75rem; white-space: nowrap; }
+.pack-output p.pack-monthly-estimate { font-size: .75rem; }
 .pack-output svg { color: var(--pack-copy); }
 .pack-thumbnail-benefit { gap: .45rem !important; }
 .pack-thumbnail-benefit > span:first-of-type { min-width: 0; }
 .pack-free-badge { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border: 1px solid #c91f32; border-radius: .3rem; background: #c91f32; color: #fff; padding: .12rem .35rem; font-size: .625rem; font-weight: 850; line-height: 1.2; letter-spacing: .04em; }
-.pack-output p.pack-output-raw-footage { font-size: .75rem; white-space: nowrap; }
+.pack-output p.pack-output-raw-footage { font-size: .75rem; }
 .pack-output-muted { color: var(--pack-copy); }
 .pack-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: .85rem; margin-top: .25rem; border-top: 1px solid var(--neo-line); }
 .pack-metrics--monthly { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -114,7 +114,7 @@
 .pack-comparison { padding-block: 4rem; scroll-margin-top: calc(7rem + var(--neo-admin-toolbar-height, 0px)); }
 .pack-section-heading { margin-bottom: 1.75rem; }
 .pack-table-hint { color: var(--pack-copy); font-size: .75rem; margin-bottom: .75rem; display: none; }
-.pack-table-scroll { overflow-x: auto; border-radius: 1.25rem; }
+.pack-table-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; border-radius: 1.25rem; }
 .pack-table-scroll table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: .8125rem; text-align: left; }
 .pack-table-scroll :is(th, td) { padding: 1rem 1.35rem; border-bottom: 1px solid var(--neo-line); line-height: 1.5; }
 .pack-table-scroll thead th { background: var(--neo-inset); box-shadow: inset 0 3px 5px rgb(132 148 163 / 8%); font-weight: 700; }
@@ -189,9 +189,16 @@
   .pack-pricing--home .pack-options { padding-block: 2.5rem; }
   .pack-options-intro { align-items: center; text-align: center; }
   .pack-options-intro > div { width: 100%; }
-  .pack-card-heading h3 { flex: 0 1 auto; font-size: clamp(1rem, 5.6vw, 1.35rem); white-space: nowrap; }
+  .pack-card-heading h3 { flex: 0 1 auto; font-size: clamp(1rem, 5.6vw, 1.35rem); }
   .pack-card-badge { flex: 0 1 auto; font-size: .625rem; }
   .pack-card--recommended .pack-card-badge { padding: .3rem .4rem; }
+}
+
+@media (768px <= width <= 900px) {
+  .pack-container { width: calc(100% - 3rem); }
+  .pack-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pack-grid--3, .pack-workflow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .pack-card, .pack-workflow-steps li { padding: 1rem; }
 }
 
 @media (max-width: 374px) {

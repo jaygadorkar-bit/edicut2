@@ -4,6 +4,14 @@ const mocks = vi.hoisted(() => ({
   paid: vi.fn(),
   unpaid: vi.fn(),
   remove: vi.fn(),
+  restore: vi.fn(),
+  permanentDelete: vi.fn(),
+  saveLink: vi.fn(),
+  clearLink: vi.fn(),
+  getForEmail: vi.fn(),
+  markEmailed: vi.fn(),
+  sendInvoiceEmail: vi.fn(),
+  consumeLimit: vi.fn(),
   notify: vi.fn(),
 }));
 vi.mock("./customer-subscriptions.server", async (original) => ({
@@ -12,6 +20,18 @@ vi.mock("./customer-subscriptions.server", async (original) => ({
   markSubscriptionPaid: mocks.paid,
   markSubscriptionUnpaid: mocks.unpaid,
   deleteAdminSubscription: mocks.remove,
+  restoreAdminSubscription: mocks.restore,
+  permanentlyDeleteAdminSubscription: mocks.permanentDelete,
+  saveAdminManualPaymentLink: mocks.saveLink,
+  clearAdminManualPaymentLink: mocks.clearLink,
+  getAdminSubscriptionOrderForInvoiceEmail: mocks.getForEmail,
+  markManualPaymentEmailSent: mocks.markEmailed,
+}));
+vi.mock("./order-invoice-email.server", () => ({
+  sendOrderInvoiceEmail: mocks.sendInvoiceEmail,
+}));
+vi.mock("./usage-protection.server", () => ({
+  consumeUsageLimit: mocks.consumeLimit,
 }));
 vi.mock("./chat-realtime.server", () => ({
   notifyChatAccessChange: mocks.notify,
@@ -20,7 +40,7 @@ import { loadAdminOrders, mutateAdminOrder } from "./admin-orders.server";
 import type { DatabaseClient } from "@edicut/db/client";
 const clientId = "11111111-1111-4111-8111-111111111111",
   orderId = "22222222-2222-4222-8222-222222222222";
-let summary: { total: number; paid: number; unpaid: number };
+let summary: { total: number; paid: number; unpaid: number; trashed: number };
 const where = vi.fn(async () => [summary]);
 const db = {
   select: () => ({ from: () => ({ where }) }),
@@ -29,11 +49,44 @@ const request = (query = "") =>
   new Request(`http://localhost:3002/site/node-logmin/clients${query}`);
 beforeEach(() => {
   vi.clearAllMocks();
-  summary = { total: 51, paid: 30, unpaid: 21 };
+  summary = { total: 51, paid: 30, unpaid: 21, trashed: 4 };
   mocks.list.mockResolvedValue([]);
   mocks.paid.mockResolvedValue(true);
   mocks.unpaid.mockResolvedValue(true);
   mocks.remove.mockResolvedValue(true);
+  mocks.restore.mockResolvedValue("restored");
+  mocks.permanentDelete.mockResolvedValue(true);
+  mocks.saveLink.mockResolvedValue(true);
+  mocks.clearLink.mockResolvedValue(true);
+  mocks.markEmailed.mockResolvedValue(true);
+  mocks.sendInvoiceEmail.mockResolvedValue({ success: true });
+  mocks.consumeLimit.mockResolvedValue("allowed");
+  mocks.getForEmail.mockResolvedValue({
+    subscription: {
+      id: orderId,
+      planName: "Creator Video",
+      purchaseType: "single",
+      addOns: [],
+      subtotalCents: 8000,
+      discountCents: 0,
+      amountCents: 8000,
+      currency: "USD",
+      couponCode: null,
+      status: "unpaid",
+      paymentProvider: null,
+      manualPaymentUrl: "https://pay.stripe.com/c/pay/saved_123",
+      country: "US",
+      phone: "+15551234567",
+      createdAt: new Date("2026-10-15T00:00:00.000Z"),
+    },
+    name: "Alex Morgan",
+    email: "alex@example.test",
+    billingEmail: "billing@example.test",
+    accountCountry: "United States",
+    accountPhone: "+15551234567",
+    address: "100 Main St",
+    zipCode: "10001",
+  });
   mocks.notify.mockResolvedValue(undefined);
 });
 describe("merged order reads", () => {
@@ -75,6 +128,18 @@ describe("merged order reads", () => {
       clientId,
     );
     expect(mocks.list).toHaveBeenCalledWith(db, 1, "all", orderId, clientId);
+  });
+  it("loads trashed orders when status=trash", async () => {
+    const result = await loadAdminOrders(db, request("?status=trash&page=1"));
+    expect(result.status).toBe("trash");
+    expect(result.summary.trashed).toBe(4);
+    expect(mocks.list).toHaveBeenCalledWith(
+      db,
+      1,
+      "trash",
+      undefined,
+      undefined,
+    );
   });
   it("rejects malformed IDs before querying", async () => {
     await expect(
@@ -133,5 +198,97 @@ describe("shared guarded order mutations", () => {
       success: expect.any(String),
       warning: expect.any(String),
     });
+  });
+  it("validates and saves a pasted HTTPS payment link", async () => {
+    const badForm = new FormData();
+    badForm.set("intent", "save-payment-link");
+    badForm.set("subscriptionId", orderId);
+    badForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+    badForm.set("paymentUrl", "http://insecure.example/pay");
+    expect(await mutateAdminOrder(db, {}, admin, badForm)).toHaveProperty(
+      "error",
+      expect.stringContaining("HTTPS"),
+    );
+    expect(mocks.saveLink).not.toHaveBeenCalled();
+
+    const goodForm = new FormData();
+    goodForm.set("intent", "save-payment-link");
+    goodForm.set("subscriptionId", orderId);
+    goodForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+    goodForm.set("paymentUrl", "https://pay.stripe.com/c/pay/live_abc");
+    expect(await mutateAdminOrder(db, {}, admin, goodForm)).toHaveProperty("success");
+    expect(mocks.saveLink).toHaveBeenCalledWith(
+      db,
+      orderId,
+      "https://pay.stripe.com/c/pay/live_abc",
+      "2026-10-16T00:00:00.000Z",
+    );
+  });
+  it("sends the invoice email with payment link and updates the emailed timestamp", async () => {
+    const emailForm = new FormData();
+    emailForm.set("intent", "send-payment-link-email");
+    emailForm.set("subscriptionId", orderId);
+    emailForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+    emailForm.set("paymentUrl", "https://pay.stripe.com/c/pay/new_999");
+
+    const result = await mutateAdminOrder(
+      db,
+      {},
+      admin,
+      emailForm,
+      request(),
+    );
+    expect(result).toHaveProperty("success", expect.stringContaining("billing@example.test"));
+    expect(mocks.saveLink).toHaveBeenCalledWith(
+      db,
+      orderId,
+      "https://pay.stripe.com/c/pay/new_999",
+      "2026-10-16T00:00:00.000Z",
+    );
+    expect(mocks.sendInvoiceEmail).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        orderId,
+        recipientEmail: "billing@example.test",
+        paymentUrl: "https://pay.stripe.com/c/pay/new_999",
+      }),
+    );
+    expect(mocks.markEmailed).toHaveBeenCalledWith(db, orderId);
+  });
+  it("restores trashed orders and explains duplicate package conflicts", async () => {
+    expect(await submit("restore-purchase")).toHaveProperty(
+      "success",
+      expect.stringContaining("restored"),
+    );
+    expect(mocks.restore).toHaveBeenCalledWith(
+      db,
+      orderId,
+      "2026-10-16T00:00:00.000Z",
+    );
+    expect(mocks.notify).toHaveBeenCalledTimes(1);
+
+    mocks.restore.mockResolvedValueOnce("conflict");
+    expect(await submit("restore-purchase")).toHaveProperty(
+      "error",
+      expect.stringContaining("active unpaid order"),
+    );
+    expect(mocks.notify).toHaveBeenCalledTimes(1);
+  });
+  it("permanently deletes trashed orders and reports guard failures", async () => {
+    expect(await submit("permanently-delete-purchase")).toHaveProperty(
+      "success",
+      expect.stringContaining("permanently deleted"),
+    );
+    expect(mocks.permanentDelete).toHaveBeenCalledWith(
+      db,
+      orderId,
+      "2026-10-16T00:00:00.000Z",
+    );
+
+    mocks.permanentDelete.mockResolvedValueOnce(false);
+    expect(await submit("permanently-delete-purchase")).toHaveProperty(
+      "error",
+      expect.stringContaining("cannot be permanently deleted"),
+    );
   });
 });

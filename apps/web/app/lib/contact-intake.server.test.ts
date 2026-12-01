@@ -4,11 +4,17 @@ const mocks = vi.hoisted(() => {
   const returning = vi.fn(async () => [{ id: "contact-42" }]);
   const values = vi.fn(() => ({ returning }));
   const insert = vi.fn(() => ({ values }));
-  const db = { insert };
+  const blacklistResult = vi.fn(async () => []);
+  const blacklistWhere = vi.fn(() => ({ limit: blacklistResult }));
+  const select = vi.fn(() => ({ from: () => ({ where: blacklistWhere }) }));
+  const db = { insert, select };
 
   return {
     db,
     insert,
+    select,
+    blacklistResult,
+    blacklistWhere,
     values,
     returning,
     getDbFromContext: vi.fn(() => db),
@@ -52,6 +58,7 @@ function getRedirectLocation(response: Response) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.returning.mockResolvedValue([{ id: "contact-42" }]);
+  mocks.blacklistResult.mockResolvedValue([]);
   mocks.consumeUsageLimit.mockResolvedValue("allowed");
   mocks.requestBodyExceedsLimit.mockReturnValue(false);
   mocks.verifyRecaptchaToken.mockResolvedValue({ success: true });
@@ -97,6 +104,16 @@ describe("contact inquiry delivery", () => {
     });
     expect(mocks.returning).toHaveBeenCalledOnce();
     expect(mocks.queueTelegramContactInquiryNotice).toHaveBeenCalledWith(context, { messageId: "contact-42" });
+  });
+
+  it("rejects an enquiry from a blocked email without saving or notifying", async () => {
+    mocks.blacklistResult.mockResolvedValueOnce([{ email: "alex@example.com" }]);
+
+    const response = await submitContactInquiry({ request: contactRequest(), context: {}, returnTo: "/contact" });
+
+    expect(getRedirectLocation(response)).toBe("/contact?error=blocked#contact");
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.queueTelegramContactInquiryNotice).not.toHaveBeenCalled();
   });
 
   it("supports the homepage form's confirmation URL", async () => {

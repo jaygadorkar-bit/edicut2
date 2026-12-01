@@ -83,8 +83,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
   });
 }
 
-async function loadDashboard({ request, context }: LoaderFunctionArgs) {
-  const user = await atDashboardStage("session-profile", () => requireUserProfile(request, context));
+async function loadDashboard({ request, url, context }: LoaderFunctionArgs) {
+  const user = await atDashboardStage("session-profile", () => requireUserProfile(request, context, url));
   const userId = user.id;
   const db = getDbFromContext(context);
   const roleFeatureAccess = await atDashboardStage("role-feature-access", () => getRoleFeatureAccessSettings(db, context));

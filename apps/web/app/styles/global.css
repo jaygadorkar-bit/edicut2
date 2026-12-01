@@ -509,7 +509,7 @@ html *::-webkit-scrollbar-button {
   right: max(1rem, env(safe-area-inset-right, 0px));
   bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   width: 20rem;
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100% - 2rem);
   max-height: calc(100dvh - 6rem);
   margin: 0;
   overflow-y: auto;

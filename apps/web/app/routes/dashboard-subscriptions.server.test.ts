@@ -19,7 +19,10 @@ vi.mock("../lib/customer-subscriptions.server", async (importOriginal) => ({
 
 import { loader } from "./dashboard-subscriptions";
 
-const args = () => ({ request: new Request("http://localhost:3002/dashboard/subscriptions?page=2"), params: {}, context: {} }) as Parameters<typeof loader>[0];
+const args = () => {
+  const url = new URL("http://localhost:3002/dashboard/subscriptions?page=2");
+  return { request: new Request(url), url, params: {}, context: {} } as Parameters<typeof loader>[0];
+};
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
 import { findInternalLinkSuggestions, runSeoTechnicalAudit } from "./seo-audit.server";
 
-const sitemap = `<?xml version="1.0"?><urlset>${PUBLIC_PAGE_PATHS
+const VIDEO_PATH = "/portfolio/video/_GHgzUHB25Y";
+const sitemap = `<?xml version="1.0"?><urlset>${[...PUBLIC_PAGE_PATHS, VIDEO_PATH]
   .map((path) => `<url><loc>https://edicut.com${path}</loc></url>`)
   .join("")}</urlset>`;
 
@@ -52,9 +53,18 @@ describe("SEO technical audit", () => {
     expect(result.pages[0]).not.toHaveProperty("html");
     expect(result.pages[0].issues).toEqual([]);
     expect(result.robots).toMatchObject({ status: 200, hasSitemapReference: true, disallowsAll: false });
-    expect(result.sitemap).toMatchObject({ status: 200, urlCount: PUBLIC_PAGE_PATHS.length, missingPublicPaths: [] });
-    expect(result.limits).toMatchObject({ requestedPageCount: PUBLIC_PAGE_PATHS.length, auditedPageCount: 1, truncatedHtmlPages: 0 });
+    expect(result.sitemap).toMatchObject({ status: 200, urlCount: PUBLIC_PAGE_PATHS.length + 1, missingPublicPaths: [] });
+    expect(result.limits).toMatchObject({ requestedPageCount: PUBLIC_PAGE_PATHS.length + 1, auditedPageCount: 1, truncatedHtmlPages: 0 });
     expect(requests.every((url) => url.hostname === "edicut.com" && url.protocol === "https:")).toBe(true);
+  });
+
+  it("accepts and audits known video detail URLs from the sitemap", async () => {
+    const html = `<!doctype html><html><head><title>Talking Head sample</title></head><body><h1>Talking Head sample</h1></body></html>`;
+    const { fetchImpl, requests } = makeFetch(() => new Response(html, { status: 200, headers: { "Content-Type": "text/html" } }));
+    const result = await runSeoTechnicalAudit({ fetchImpl, maxPages: PUBLIC_PAGE_PATHS.length + 1 });
+
+    expect(result.pages.some((page) => page.path === VIDEO_PATH && page.status === 200)).toBe(true);
+    expect(requests.some((url) => url.pathname === VIDEO_PATH)).toBe(true);
   });
 
   it("does not follow a redirect outside the owned EdiCut origin", async () => {

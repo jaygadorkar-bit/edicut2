@@ -175,12 +175,23 @@ export async function action({
     return {
       error: "Please wait a minute before changing another assignment.",
     };
-  const form = await readMutationForm(request, 4096);
-  if (!form) return { error: "Submit a valid assignment form under 4 KB." };
+  const form = await readMutationForm(request, 8192);
+  if (!form) return { error: "Submit a valid assignment form under 8 KB." };
   const clientId = String(form.get("clientId") || ""),
     intent = String(form.get("intent") || "");
-  if (["mark-paid", "mark-unpaid", "delete-purchase"].includes(intent))
-    return mutateAdminOrder(db, context, admin, form);
+  if (
+    [
+      "mark-paid",
+      "mark-unpaid",
+      "delete-purchase",
+      "restore-purchase",
+      "permanently-delete-purchase",
+      "save-payment-link",
+      "clear-payment-link",
+      "send-payment-link-email",
+    ].includes(intent)
+  )
+    return mutateAdminOrder(db, context, admin, form, request);
   if (!isWorkspaceRecordId(clientId))
     return { error: "Choose a client from the directory." };
   const client = reviewRows<{ active: boolean; paid: boolean }>(

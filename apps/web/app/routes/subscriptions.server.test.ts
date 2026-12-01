@@ -126,7 +126,7 @@ describe("admin subscription route", () => {
   });
   it("deletes purchases through the guarded admin helper", async () => {
     const result = await adminAction(args({ intent: "delete-purchase", subscriptionId: "sub-id", expectedUpdatedAt: "2026-10-03T00:00:00.000Z" }));
-    expect(result).toHaveProperty("success", "Order removed from the ledger.");
+    expect(result).toHaveProperty("success", "Order moved to trash and removed from the client's portal.");
     expect(mocks.deleteAdminSubscription).toHaveBeenCalledWith(expect.anything(), "sub-id", "2026-10-03T00:00:00.000Z");
   });
   it("explains when a purchase cannot be changed after project work", async () => {

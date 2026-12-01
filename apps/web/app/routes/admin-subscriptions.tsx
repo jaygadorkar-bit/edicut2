@@ -41,7 +41,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 export async function action({ request, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request))
     return { error: "Please submit changes from this site." };
-  if (requestBodyExceedsLimit(request, 4096))
+  if (requestBodyExceedsLimit(request, 8192))
     return { error: "This request is too large." };
   const { db, admin } = await adminAccess(request, context);
   const limit = await consumeUsageLimit({
@@ -54,7 +54,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
   });
   if (limit !== "allowed")
     return { error: "Please wait a minute and try again." };
-  const form = await readSubscriptionForm(request, 4096);
-  if (!form) return { error: "Submit a valid order record form under 4 KB." };
-  return mutateAdminOrder(db, context, admin, form);
+  const form = await readSubscriptionForm(request, 8192);
+  if (!form) return { error: "Submit a valid order record form under 8 KB." };
+  return mutateAdminOrder(db, context, admin, form, request);
 }

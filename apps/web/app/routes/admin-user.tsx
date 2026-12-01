@@ -137,6 +137,9 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const phone = readOptionalText(formData, "phone");
     const country = readOptionalText(formData, "country");
+    const billingEmail = readOptionalText(formData, "billingEmail")?.toLowerCase() ?? null;
+    const address = readOptionalText(formData, "address");
+    const zipCode = readOptionalText(formData, "zipCode");
     let profileImageUrl = readOptionalText(formData, "profileImageUrl");
     const profileImageFile = formData.get("profileImageFile");
     const role = String(formData.get("role") ?? "");
@@ -148,6 +151,9 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
     if (name && name.length > 120) return { error: "Names are limited to 120 characters." };
     if (phone && phone.length > 32) return { error: "Phone numbers are limited to 32 characters." };
     if (country && country.length > 120) return { error: "Country names are limited to 120 characters." };
+    if (billingEmail && (billingEmail.length > 254 || !isEmail(billingEmail))) return { error: "Enter a valid billing email address." };
+    if (address && address.length > 300) return { error: "Addresses are limited to 300 characters." };
+    if (zipCode && zipCode.length > 32) return { error: "ZIP / postal codes are limited to 32 characters." };
     const maxProfileImageLength = profileImageUrl?.startsWith("data:image/") ? 1_400_000 : 2_048;
     if (profileImageUrl && profileImageUrl.length > maxProfileImageLength) {
       return { error: "Profile image data is too large. Upload an image no larger than 1 MB." };
@@ -191,6 +197,9 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
           email,
           phone,
           country,
+          billingEmail,
+          address,
+          zipCode,
           profileImageUrl,
           role,
           active,

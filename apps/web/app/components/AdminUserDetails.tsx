@@ -10,6 +10,9 @@ export type AdminUserDetailsProps = {
     email: string;
     phone: string | null;
     country: string | null;
+    billingEmail?: string | null;
+    address?: string | null;
+    zipCode?: string | null;
     profileImageUrl: string | null;
     role: string;
     active: boolean;
@@ -86,6 +89,9 @@ export function AdminUserDetails({ user, canEdit, returnTo, busy = false, pendin
               <Field label="Email address" name="email" type="email" required defaultValue={user.email} maxLength={254} />
               <Field label="Phone number" name="phone" type="tel" defaultValue={user.phone || ""} maxLength={32} />
               {!adminAccount ? <Field label="Country" name="country" defaultValue={user.country || ""} maxLength={120} /> : null}
+              {!adminAccount ? <Field label="Billing email" name="billingEmail" type="email" defaultValue={user.billingEmail || ""} maxLength={254} /> : null}
+              {!adminAccount ? <Field label="Address" name="address" defaultValue={user.address || ""} maxLength={300} /> : null}
+              {!adminAccount ? <Field label="ZIP / Postal code" name="zipCode" defaultValue={user.zipCode || ""} maxLength={32} /> : null}
             </div>
           </fieldset>
           {!adminAccount ? <fieldset disabled={disabled} className="admin-user__group">

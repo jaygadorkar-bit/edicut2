@@ -143,6 +143,8 @@ export default function VideoEditorPartnerPage() {
   const errorCode = searchParams.get("error");
   const formError = clientError || (errorCode === "security"
     ? "The security check could not be verified. Please try again."
+    : errorCode === "blocked"
+      ? "We couldn’t accept an application from this email address. Contact EdiCut if you think this is a mistake."
     : errorCode === "delivery"
       ? "We couldn’t save your application. Please try again or contact us for help."
       : errorCode === "invalid"

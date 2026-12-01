@@ -9,7 +9,9 @@ const subscription: CustomerSubscription = {
   packageSlug: "creator-plus", planName: "Growth", purchaseType: "monthly", country: "BD", phone: "+8801712345678",
   addOns: [],
   subtotalCents: 104900, discountCents: 0, amountCents: 104900, currency: "USD", couponCode: null, affiliateId: null, affiliateCode: null, affiliateCommissionBps: 0,
-  status: "unpaid", paidAt: null, paidBy: null, paymentProvider: null, cryptomusInvoiceUuid: null,
+  status: "unpaid", paidAt: null, paidBy: null, paymentProvider: null,
+  manualPaymentUrl: null, manualPaymentLinkUpdatedAt: null, manualPaymentEmailSentAt: null,
+  cryptomusInvoiceUuid: null,
   cryptomusPaymentUrl: null, cryptomusInvoiceExpiresAt: null, deletedAt: null, createdAt: new Date("2026-10-03"), updatedAt: new Date("2026-10-03"),
 };
 function render(record = subscription, admin = false, summary?: SubscriptionSummary, status: SubscriptionPaymentFilter = "unpaid") {
@@ -27,11 +29,23 @@ describe("subscription views", () => {
       expect(html).toContain("Custom thumbnail"); expect(html).toContain("$20.00 one time");
     }
   });
-  it("shows saved contact, price, unpaid state, resume and deletion for customers", () => {
+  it("shows saved contact, price, unpaid state, resume, manual link notice and deletion for customers", () => {
     const html = render();
     expect(html).toContain("$1,049.00"); expect(html).toContain("Monthly package"); expect(html).toContain("Bangladesh"); expect(html).toContain(subscription.phone);
     expect(html).toContain("Unpaid"); expect(html).toContain("Delete unpaid"); expect(html).toContain("Review purchase");
+    expect(html).toContain("A payment link will be manually generated and sent to you by an admin (you will be emailed).");
     expect(html).not.toContain("Mark as paid");
+  });
+  it("renders a Pay with payment link button when admin has saved a manual payment link", () => {
+    const html = render({
+      ...subscription,
+      manualPaymentUrl: "https://pay.stripe.com/c/pay/cs_live_123",
+      manualPaymentEmailSentAt: new Date("2026-10-04"),
+    });
+    expect(html).toContain("Payment link ready");
+    expect(html).toContain("Pay with payment link");
+    expect(html).toContain('href="https://pay.stripe.com/c/pay/cs_live_123"');
+    expect(html).not.toContain("A payment link will be manually generated");
   });
   it("labels one-time video purchases without monthly billing language", () => {
     const html = render({ ...subscription, packageSlug: "single-creator", planName: "Creator Video", purchaseType: "single", amountCents: 10900 });

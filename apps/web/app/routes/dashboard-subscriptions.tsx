@@ -5,7 +5,7 @@ import { WorkspaceShell } from "../components/WorkspaceShell";
 import { ConfirmSignOutButton } from "../components/ConfirmSignOutButton";
 import { SubscriptionList, SubscriptionPagination } from "../components/SubscriptionList";
 import { getDbFromContext } from "../lib/db.server";
-import { requireUserId } from "../lib/session.server";
+import { destroySession, getSession, requireUserId } from "../lib/session.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
 import { getAllowedDashboardFeatures, getDashboardLandingPath, type DashboardFeature } from "../lib/role-feature-access";
 import { deleteUnpaidSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listCustomerSubscriptions, readSubscriptionForm, subscriptionPage } from "../lib/customer-subscriptions.server";
@@ -15,21 +15,26 @@ import { isWorkspaceRecordId } from "../lib/workspace";
 export const meta: MetaFunction = () => [{ title: "Subscriptions | EdiCut" }, { name: "robots", content: "noindex,nofollow" }];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }; }
 
-async function customerAccess(request: Request, context: LoaderFunctionArgs["context"]) {
-  const id = await requireUserId(request, context);
+async function customerAccess({ request, url, context }: LoaderFunctionArgs) {
+  const id = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
   const user = await findUserById(db, id);
-  if (!user?.active || user.deletedAt) throw redirect("/signin?redirectTo=/dashboard/subscriptions");
+  if (!user?.active || user.deletedAt) {
+    const session = await getSession(request.headers.get("Cookie"), context);
+    throw redirect("/signin?redirectTo=/dashboard/subscriptions", {
+      headers: { "Set-Cookie": await destroySession(session, context) },
+    });
+  }
   const features = getAllowedDashboardFeatures(user.role, await getRoleFeatureAccessSettings(db, context));
   if (!features.includes("billing")) throw redirect(getDashboardLandingPath(features));
   return { db, user, features };
 }
 
-export async function loader({ request, context }: LoaderFunctionArgs) {
-  const { db, user, features } = await customerAccess(request, context);
-  const eventId = new URL(request.url).searchParams.get("event") || undefined;
+export async function loader(args: LoaderFunctionArgs) {
+  const { db, user, features } = await customerAccess(args);
+  const eventId = args.url.searchParams.get("event") || undefined;
   if (eventId && !isWorkspaceRecordId(eventId)) throw new Response("Purchase not found.", { status: 404 });
-  const page = eventId ? 1 : subscriptionPage(request);
+  const page = eventId ? 1 : subscriptionPage(args.request);
   let records: Awaited<ReturnType<typeof listCustomerSubscriptions>> = [];
   let purchaseHistoryAvailable = true;
   try {
@@ -41,10 +46,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   return { user: { name: user.name, email: user.email, role: user.role, profileImageUrl: user.profileImageUrl }, features, records: records.slice(0, 25), page, hasNext: records.length > 25, purchaseHistoryAvailable, eventId };
 }
 
-export async function action({ request, context }: ActionFunctionArgs) {
+export async function action(args: ActionFunctionArgs) {
+  const { request, context } = args;
   if (!isSameSiteMutation(request)) return { error: "Please submit changes from this site." };
   if (requestBodyExceedsLimit(request, 4096)) return { error: "This request is too large." };
-  const { db, user } = await customerAccess(request, context);
+  const { db, user } = await customerAccess(args);
   const limit = await consumeUsageLimit({ request, context, bindingName: "USER_ACTION_LIMITER", key: `user:${user.id}`, localLimit: 60, localPeriodSeconds: 60 });
   if (limit !== "allowed") return { error: "Please wait a minute and try again." };
   const form = await readSubscriptionForm(request, 4096);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_EDITING_PACKAGES, formatPackagePrice, getFinishedLengthLimitSeconds, getPackageIndex, getCheckoutUrl, getProjectFulfillmentPackage, parsePackagePrice, REQUIRED_PACKAGE_STAFFING, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES } from "./subscriptions";
+import { ALL_EDITING_PACKAGES, formatPackagePrice, getCatalogPackage, getFinishedLengthLimitSeconds, getHiddenCheckoutPackage, getPackageIndex, getCheckoutUrl, getProjectFulfillmentPackage, parsePackagePrice, PAYMENT_TEST_PACKAGE, PAYMENT_TEST_PACKAGE_SLUG, REQUIRED_PACKAGE_STAFFING, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES } from "./subscriptions";
 
 describe("editing package catalog", () => {
   it("contains three one-time video edits and three monthly packages", () => {
@@ -79,5 +79,20 @@ describe("getCheckoutUrl affiliate attribution", () => {
 
   it("ignores invalid affiliate codes", () => {
     expect(getCheckoutUrl(SUBSCRIPTION_PACKAGES[0], { affiliateCode: "bad code" })).toBe("/checkout/creator");
+  });
+});
+
+describe("hidden payment gateway test package", () => {
+  it("provides a $1 checkout-only package excluded from the public catalog and project fulfillment", () => {
+    expect(PAYMENT_TEST_PACKAGE).toMatchObject({
+      packageType: "single",
+      slug: PAYMENT_TEST_PACKAGE_SLUG,
+      basePrice: 1,
+    });
+    expect(ALL_EDITING_PACKAGES.some((item) => item.slug === PAYMENT_TEST_PACKAGE_SLUG)).toBe(false);
+    expect(getCatalogPackage(PAYMENT_TEST_PACKAGE_SLUG)).toBeUndefined();
+    expect(getProjectFulfillmentPackage(PAYMENT_TEST_PACKAGE_SLUG)).toBeUndefined();
+    expect(getHiddenCheckoutPackage(PAYMENT_TEST_PACKAGE_SLUG)).toEqual(PAYMENT_TEST_PACKAGE);
+    expect(getHiddenCheckoutPackage("creator")).toBeUndefined();
   });
 });

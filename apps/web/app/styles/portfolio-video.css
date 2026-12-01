@@ -1,0 +1,199 @@
+.portfolio-watch-page {
+  background:
+    radial-gradient(circle at 8% 10%, rgb(71 118 160 / 10%), transparent 25rem),
+    var(--neo-canvas, #edf3f7);
+}
+
+.portfolio-watch-container {
+  width: min(100% - 2.5rem, 76rem);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 5vw, 4.5rem);
+}
+
+.portfolio-watch-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  color: #657689;
+  font-size: 0.8125rem;
+}
+
+.portfolio-watch-breadcrumbs a {
+  color: #40566e;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.portfolio-watch-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  margin-top: clamp(1.75rem, 4vw, 3rem);
+}
+
+.portfolio-watch-main {
+  min-width: 0;
+}
+
+.portfolio-watch-kicker,
+.portfolio-watch-details-kicker {
+  margin: 0;
+  color: #526c84;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.portfolio-watch-main h1 {
+  margin: 0.75rem 0 0;
+  color: #172431;
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.portfolio-watch-intro {
+  max-width: 48rem;
+  margin: 1rem 0 1.5rem;
+  color: #596b7d;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.portfolio-watch-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 1.5rem;
+  background: #10151b;
+  box-shadow: 0 1.5rem 4rem rgb(27 44 60 / 18%);
+}
+
+.portfolio-watch-frame--vertical {
+  width: min(100%, 32rem);
+  margin-inline: auto;
+}
+
+.portfolio-watch-video {
+  display: block;
+  width: 100%;
+  max-height: min(78vh, 56rem);
+  object-fit: contain;
+  background: #080a0c;
+}
+
+.portfolio-watch-frame--vertical .portfolio-watch-video {
+  width: auto;
+  max-width: 100%;
+  height: min(78vh, 56rem);
+}
+
+.portfolio-watch-details {
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  border: 1px solid rgb(255 255 255 / 78%);
+  border-radius: 1.5rem;
+  background: rgb(255 255 255 / 70%);
+  box-shadow: 0 1rem 2.5rem rgb(27 44 60 / 9%);
+  backdrop-filter: blur(16px);
+}
+
+.portfolio-watch-details h2 {
+  margin: 0.6rem 0 1.25rem;
+  color: #182633;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.portfolio-watch-details dl {
+  display: grid;
+  gap: 0.95rem;
+  margin: 0;
+}
+
+.portfolio-watch-details dl > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.portfolio-watch-details dt {
+  color: #6a7a8b;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.portfolio-watch-details dd {
+  margin: 0;
+  color: #1c2b39;
+  font-size: 0.925rem;
+  font-weight: 700;
+}
+
+.portfolio-watch-credit {
+  margin: 1.25rem 0;
+  color: #607184;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.portfolio-watch-source,
+.portfolio-watch-back {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+
+.portfolio-watch-source {
+  border: 1px solid #cbd5df;
+  color: #23384c;
+}
+
+.portfolio-watch-back {
+  margin-top: 0.65rem;
+  background: #162532;
+  color: #fff;
+}
+
+.portfolio-watch-source:focus-visible,
+.portfolio-watch-back:focus-visible,
+.portfolio-watch-breadcrumbs a:focus-visible {
+  outline: 3px solid #2579df;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .portfolio-watch-container {
+    width: min(100% - 1.5rem, 45rem);
+  }
+
+  .portfolio-watch-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portfolio-watch-details {
+    order: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-watch-page *,
+  .portfolio-watch-page *::before,
+  .portfolio-watch-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

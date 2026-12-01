@@ -72,9 +72,21 @@ describe("authentication session security", () => {
     const userCookie = cookie(await createUserSession({ request: request(), context, userId: user.id, remember: false,
       redirectTo: "/dashboard", accessToken: "expired-form-access", refreshToken: "form-refresh" }));
     mocks.refreshProvider.mockResolvedValue({ user: { id: user.id }, session: { access_token: "new-form-access", refresh_token: "new-form-refresh" } });
-    const response = await requireUserId(new Request("https://edicut.com/dashboard/profile", { method: "POST", headers: { Cookie: userCookie } }), context).catch(error => error as Response);
+    const page = new URL("https://edicut.com/dashboard/profile?tab=details");
+    const actionRequest = new Request("https://edicut.com/dashboard/profile.data?tab=details", { method: "POST", headers: { Cookie: userCookie } });
+    const response = await requireUserId(actionRequest, context, page).catch(error => error as Response);
     expect(response.status).toBe(307);
     expect(response.headers.get("Set-Cookie")).toContain("_session=");
+    expect(response.headers.get("Location")).toBe(page.href);
+  });
+  it("preserves the dashboard page and filters when sign-in is required for a data request", async () => {
+    const page = new URL("https://edicut.com/dashboard/projects?status=editing");
+    const dataRequest = new Request("https://edicut.com/dashboard/projects.data?status=editing&_routes=routes%2Fdashboard-projects");
+    const response = await requireUserId(dataRequest, context, page).catch(error => error as Response);
+    expect(response.status).toBe(302);
+    const signin = new URL(response.headers.get("Location")!, page);
+    expect(signin.pathname).toBe("/signin");
+    expect(signin.searchParams.get("redirectTo")).toBe("/dashboard/projects?status=editing");
   });
   it("revokes copied local/Google session cookies on logout and rejects replayed revocations", async () => {
     const copiedCookie = cookie(await startUser());

@@ -195,6 +195,7 @@ export default function HomePage() {
     : error === "security" ? "security-error"
       : error === "invalid" ? "invalid-error"
         : error === "delivery" ? "delivery-error"
+          : error === "blocked" ? "blocked-error"
           : undefined;
 
   useEffect(() => {

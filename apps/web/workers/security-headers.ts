@@ -1,4 +1,4 @@
-import { hasLivePricingContent, isImmutableAssetPath } from "./static-assets";
+import { hasLivePricingContent, hasSessionCredentials, isImmutableAssetPath } from "./static-assets";
 import { normalizePathname } from "../app/lib/usage-protection.server";
 
 const CONTENT_SECURITY_POLICY = [
@@ -87,9 +87,8 @@ export function withSecurityHeaders(response: Response, request: Request, static
   const pathname = normalizePathname(url.pathname);
   const privatePath = ["/site/node-logmin", "/dashboard", "/checkout", "/signin", "/signout", "/forgot-password", "/update-password", "/auth", "/api"]
     .some(path => pathname === path || pathname.startsWith(`${path}/`));
-  const authenticated = /(?:^|;\s*)(?:_session|_edicut_admin)=/.test(request.headers.get("Cookie") ?? "") || request.headers.has("Authorization");
-  const livePricingContent = hasLivePricingContent(pathname);
-  if (!staticAsset && (livePricingContent || privatePath || authenticated || headers.has("Set-Cookie"))) {
+  const isRouteData = url.pathname.endsWith(".data");
+  if (!staticAsset && (isRouteData || hasLivePricingContent(pathname) || privatePath || hasSessionCredentials(request.headers) || headers.has("Set-Cookie"))) {
     headers.set("Cache-Control", "no-store");
     for (const name of ["CDN-Cache-Control", "Cloudflare-CDN-Cache-Control"]) {
       if (headers.has(name)) headers.set(name, "no-store");

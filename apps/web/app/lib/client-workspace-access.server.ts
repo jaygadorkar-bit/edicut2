@@ -8,8 +8,8 @@ import { getRoleFeatureAccessSettings } from "./site-settings.server";
 import { canAccessDashboardFeature, getAllowedDashboardFeatures, getDashboardLandingPath } from "./role-feature-access";
 import { toPublicUser } from "./admin-public";
 
-export async function requireClientWorkspace({ request, context }: Pick<LoaderFunctionArgs, "request" | "context">) {
-  const userId = await requireUserId(request, context, new URL(request.url).pathname);
+export async function requireClientWorkspace({ request, url, context }: Pick<LoaderFunctionArgs, "request" | "context"> & { url?: URL }) {
+  const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
   const [user, access] = await retryDatabaseRead(() => Promise.all([
     findUserById(db, userId),

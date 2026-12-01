@@ -40,6 +40,34 @@ describe("Google OAuth initiation", () => {
     expect(transaction.returnTo).toBe("/dashboard");
   });
 
+  it("returns the Google authorization URL as JSON for same-tab fetch requests", async () => {
+    const body = new URLSearchParams({ mode: "admin", returnTo: "/dashboard/projects" });
+    const response = await action({
+      request: new Request("http://localhost:3002/auth/google", {
+        method: "POST",
+        headers: {
+          Origin: "http://localhost:3002",
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      }),
+      context,
+      params: {},
+    } as never);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const payload = await response.json() as { authorizationUrl: string };
+    const location = new URL(payload.authorizationUrl);
+    expect(location.origin).toBe("https://accounts.google.com");
+    expect(location.pathname).toBe("/o/oauth2/v2/auth");
+    expect(location.searchParams.get("prompt")).toBe("select_account");
+    expect(location.searchParams.get("code_challenge_method")).toBe("S256");
+    const transaction = await (await import("../lib/session.server")).getGoogleOAuthCookie(context).parse(response.headers.get("Set-Cookie"));
+    expect(transaction.mode).toBe("user");
+    expect(transaction.returnTo).toBe("/dashboard/projects");
+  });
+
   it("does not start an OAuth transaction on direct GET", async () => {
     const response = loader({ request: new Request("http://localhost:3002/auth/google"), context, params: {} } as never);
     expect(response.status).toBe(303);

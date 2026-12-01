@@ -1,0 +1,141 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+import { defaultPricingPackages } from "../lib/pricing.server";
+import CheckoutRoute from "./checkout";
+
+const singleCreator = defaultPricingPackages.find(item => item.slug === "single-creator")!;
+
+function renderCheckout(loaderData: Record<string, unknown>, path = "/checkout/single-creator?step=payment&subscription=sub-1") {
+  const router = createMemoryRouter(
+    [{ id: "checkout", path: "/checkout/:slug", Component: CheckoutRoute }],
+    { initialEntries: [path], hydrationData: { loaderData: { checkout: loaderData } } },
+  );
+  return renderToStaticMarkup(createElement(RouterProvider, { router }));
+}
+
+const baseLoader = {
+  editingPackage: singleCreator,
+  total: 80,
+  addOns: [],
+  coupon: {},
+  couponCode: "",
+  customerContact: null,
+  paymentStep: true,
+  cardStep: false,
+  cardRequested: false,
+  initialPaymentOption: "crypto",
+  billingProfile: null,
+  savedSubscription: {
+    id: "sub-1",
+    planName: "Creator Video",
+    status: "unpaid",
+    country: "DZ",
+    phone: "+2134356456",
+    subtotalCents: 8000,
+    discountCents: 0,
+    amountCents: 8000,
+    currency: "USD",
+    couponCode: null,
+    cryptomusInvoiceUuid: null,
+    cryptomusPaymentUrl: null,
+    cryptomusInvoiceExpiresAt: null,
+  },
+  demoMode: false,
+  gatewayError: false,
+  affiliateCode: "",
+};
+
+describe("checkout payment & card billing UI", () => {
+  it("renders order summary on the left and both payment options on the right without artwork", async () => {
+    const html = await renderCheckout(baseLoader);
+    expect(html).toContain("Order summary");
+    expect(html).not.toContain("checkout-artwork");
+    expect(html).toContain("Pay with Crypto");
+    expect(html).toContain("Pay with Credit / Debit Card");
+    expect(html).toContain("Pay $80.00 on Cryptomus");
+    expect(html.indexOf("Order summary")).toBeLessThan(html.indexOf("Payment method"));
+
+    const cardSelected = await renderCheckout({ ...baseLoader, initialPaymentOption: "card" });
+    expect(cardSelected).toContain("Continue to card details");
+    expect(cardSelected).toContain("step=card");
+    expect(cardSelected).not.toContain("checkout-artwork");
+
+    const review = await renderCheckout({ ...baseLoader, paymentStep: false }, "/checkout/single-creator");
+    expect(review).not.toContain("checkout-artwork");
+    expect(review).not.toContain("Contact details");
+    expect(review).not.toContain('name="country"');
+    expect(review).not.toContain('name="phone"');
+  });
+
+  it("renders all six card billing fields (including country and phone) prefilled from the customer profile without artwork", async () => {
+    const html = await renderCheckout({
+      ...baseLoader,
+      cardStep: true,
+      billingProfile: {
+        fullName: "Alex Morgan",
+        email: "alex@example.com",
+        country: "US",
+        phone: "+1 555 234 5678",
+        address: "123 Studio Way, Los Angeles, CA",
+        zipCode: "90001",
+      },
+    }, "/checkout/single-creator?step=card&subscription=sub-1");
+
+    for (const field of ['name="fullName"', 'name="email"', 'name="country"', 'name="phone"', 'name="address"', 'name="zipCode"']) {
+      expect(html).toContain(field);
+    }
+    expect(html).not.toContain("checkout-artwork");
+    expect(html).toContain("Auto card gateway under construction.");
+    expect(html).toContain("Alex Morgan");
+    expect(html).toContain("United States");
+    expect(html).toContain("90001");
+    expect(html).toContain("Save details &amp; request link");
+  });
+
+  it("renders the saved billing details confirmation view after submission", async () => {
+    const html = await renderCheckout({
+      ...baseLoader,
+      cardStep: true,
+      cardRequested: true,
+      billingProfile: {
+        fullName: "Alex Morgan",
+        email: "alex@example.com",
+        country: "US",
+        phone: "+1 555 234 5678",
+        address: "123 Studio Way, Los Angeles, CA",
+        zipCode: "90001",
+      },
+    }, "/checkout/single-creator?step=card&subscription=sub-1&requested=1");
+
+    expect(html).not.toContain("checkout-artwork");
+    expect(html).toContain("Billing details saved");
+    expect(html).toContain("alex@example.com");
+    expect(html).toContain("United States");
+    expect(html).toContain("123 Studio Way, Los Angeles, CA");
+    expect(html).toContain("View purchase in dashboard");
+
+    const readyHtml = await renderCheckout({
+      ...baseLoader,
+      cardStep: true,
+      cardRequested: true,
+      savedSubscription: {
+        ...baseLoader.savedSubscription,
+        manualPaymentUrl: "https://pay.stripe.com/c/pay/ready_123",
+      },
+      billingProfile: {
+        fullName: "Alex Morgan",
+        email: "alex@example.com",
+        country: "US",
+        phone: "+1 555 234 5678",
+        address: "123 Studio Way, Los Angeles, CA",
+        zipCode: "90001",
+      },
+    }, "/checkout/single-creator?step=card&subscription=sub-1&requested=1");
+
+    expect(readyHtml).toContain("Payment link ready");
+    expect(readyHtml).toContain("Open card payment link");
+    expect(readyHtml).toContain('href="https://pay.stripe.com/c/pay/ready_123"');
+  });
+});

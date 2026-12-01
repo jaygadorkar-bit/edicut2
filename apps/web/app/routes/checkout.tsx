@@ -1,9 +1,9 @@
 import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Form, Link, redirect, useActionData, useFetcher, useLoaderData, useLocation, useNavigation } from "react-router";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Wallet } from "lucide-react";
-import { eq } from "drizzle-orm";
-import { users as usersTable } from "@edicut/db/schema";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, ShieldCheck, Wallet } from "lucide-react";
+import { and, eq } from "drizzle-orm";
+import { customerSubscriptions as subscriptionsTable, users as usersTable } from "@edicut/db/schema";
 import { CountrySelect } from "../components/CountrySelect";
 import { getDbFromContext } from "../lib/db.server";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
@@ -12,24 +12,56 @@ import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protect
 import { findAffiliateByCode, findCouponForQuote, isMissingMarketingSchema, normalizeMarketingCode } from "../lib/marketing.server";
 import { readAffiliateReferral, isReferralWithinWindow } from "../lib/affiliate-referral.server";
 import { loadAffiliateProgram, attributeAffiliateSubscription, isMissingAffiliateSchema } from "../lib/affiliate-program.server";
-import { getCheckoutTotal, getIncludedEditorCount, getIncludedPackageStaffing, type EditingPackage } from "../lib/subscriptions";
+import { getCheckoutTotal, getHiddenCheckoutPackage, getIncludedEditorCount, getIncludedPackageStaffing, type EditingPackage } from "../lib/subscriptions";
 import { configuredEditingPackage, getPricingPackages } from "../lib/pricing.server";
-import { countryCallingCode, countryName, updatePhoneForCountryChange, validateCheckoutContact } from "../lib/checkout-contact";
+import {
+  countryCallingCode,
+  countryName,
+  updatePhoneForCountryChange,
+  validateCardBillingDetails,
+  type CardBillingDetails,
+  type CardBillingFieldErrors,
+} from "../lib/checkout-contact";
 import { isCheckoutDemoMode } from "../lib/checkout-demo.server";
-import { claimCryptomusInvoice, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionForPackage, isSameSiteMutation, readSubscriptionForm, saveCryptomusInvoice, saveUnpaidSubscription } from "../lib/customer-subscriptions.server";
+import {
+  claimCryptomusInvoice,
+  getLatestCustomerContact,
+  getOwnedSubscription,
+  getUnpaidSubscriptionForPackage,
+  getUserBillingProfile,
+  isSameSiteMutation,
+  readSubscriptionForm,
+  saveCryptomusInvoice,
+  saveUnpaidSubscription,
+  type UserBillingProfile,
+} from "../lib/customer-subscriptions.server";
 import { createCryptomusInvoice, getCryptomusConfig } from "../lib/cryptomus.server";
 import { isActiveCryptomusInvoice } from "../lib/cryptomus";
 import { queueTelegramOrderNotice } from "../lib/telegram-notifications.server";
 import { PackageAddOns } from "../components/site/PackageAddOns";
 import { packageAddOnQuery, packageAddOnTotal, parsePackageAddOns, savedPackageAddOns, selectedPackageAddOns } from "../lib/package-addons";
 import addOnStyles from "../styles/package-addons.css?url";
+import checkoutStyles from "../styles/checkout.css?url";
 
-export const links: LinksFunction = () => [{ rel: "stylesheet", href: addOnStyles }];
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: addOnStyles },
+  { rel: "stylesheet", href: checkoutStyles },
+];
 
 type CouponPreview = { code: string; subtotalCents: number; discountCents: number; discountedTotalCents: number };
-type CheckoutActionData = { error?: string; couponCode?: string; couponError?: string; couponPreview?: CouponPreview; demoResult?: "success" };
+type CheckoutActionData = {
+  error?: string;
+  couponCode?: string;
+  couponError?: string;
+  couponPreview?: CouponPreview;
+  demoResult?: "success";
+  cardDemoResult?: "saved";
+  cardFieldErrors?: CardBillingFieldErrors;
+  cardValues?: CardBillingDetails;
+};
 type CouponAffiliate = { id: string; userId: string; code: string; commissionRateBps: number };
 type ResolvedCouponActionData = CheckoutActionData & { affiliate: CouponAffiliate | null };
+type PaymentOption = "crypto" | "card";
 const COUPON_UNAVAILABLE_NOTICE = "Coupons are temporarily unavailable. Remove the code to continue, or try again later.";
 const PAYMENT_UNAVAILABLE_NOTICE = "Cryptocurrency payment is temporarily unavailable. Please try again shortly.";
 
@@ -39,6 +71,8 @@ function publicCouponActionData({ error, couponCode, couponError, couponPreview 
 
 async function getCheckoutPackage(slug: string | undefined, context: LoaderFunctionArgs["context"]): Promise<EditingPackage | null> {
   if (!slug) return null;
+  const hiddenPackage = getHiddenCheckoutPackage(slug);
+  if (hiddenPackage) return hiddenPackage;
   const db = getSupabaseClient(context) ? null : getDbFromContext(context);
   const packages = await getPricingPackages(db, context);
   return configuredEditingPackage(slug, packages);
@@ -48,18 +82,12 @@ function purchaseLabel(packageType: EditingPackage["packageType"]) {
   return packageType === "monthly" ? "Monthly editing package" : "Single video edit";
 }
 
-function cryptomusCardPaymentNotice(countryCode: string, amountCents: number) {
-  if (countryCode.trim().toUpperCase() === "BD") {
-    return "Cryptomus does not currently support card payments for customers in Bangladesh. Cryptocurrency payment is still available.";
-  }
-  if (amountCents < 2500) {
-    return "Cryptomus card payments require a $25 minimum, so this invoice must be paid with cryptocurrency.";
-  }
-  return "If available in your country, choose Pay by Card on the Cryptomus page. First-time card payments require provider authorization and KYC.";
-}
-
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
-  { title: loaderData?.editingPackage ? `${loaderData.editingPackage.name} ${loaderData.paymentStep ? "checkout" : "package review"} | EdiCut` : "Checkout | EdiCut" },
+  {
+    title: loaderData?.editingPackage
+      ? `${loaderData.editingPackage.name} ${loaderData.cardStep ? "card billing details" : loaderData.paymentStep ? "checkout" : "package review"} | EdiCut`
+      : "Checkout | EdiCut",
+  },
   { name: "description", content: "Review your EdiCut video-editing package and payment details." },
   { name: "robots", content: "noindex, nofollow, noarchive" },
 ];
@@ -81,31 +109,46 @@ async function quoteCoupon(context: LoaderFunctionArgs["context"], code: string,
   }
 }
 
-export async function loader({ request, params, context }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const demoMode = isCheckoutDemoMode(context, request.url);
+export async function loader({ request, url, params, context }: LoaderFunctionArgs) {
+  const demoMode = isCheckoutDemoMode(context, url.href);
   const editingPackage = await getCheckoutPackage(params.slug, context);
   if (!editingPackage) throw new Response("Package not found", { status: 404 });
   const userId = await requireUserId(request, context, `${url.pathname}${url.search}`);
-  const paymentStep = url.searchParams.get("step") === "payment";
+  const stepParam = url.searchParams.get("step");
+  const cardStep = stepParam === "card";
+  const paymentStep = stepParam === "payment" || cardStep;
+  const cardRequested = cardStep && url.searchParams.get("requested") === "1";
+  const initialPaymentOption: PaymentOption = url.searchParams.get("method") === "card" ? "card" : "crypto";
   const savedSubscription = !demoMode && (paymentStep || url.searchParams.has("subscription"))
     ? await getOwnedSubscription(getDbFromContext(context), userId, url.searchParams.get("subscription") || "", editingPackage.slug)
     : null;
-  let customerContact: { country: string; phone: string } | null = null;
-  if (!demoMode && !paymentStep && !savedSubscription) {
-    try {
-      customerContact = await getLatestCustomerContact(getDbFromContext(context), userId);
-    } catch {
-      // Contact prefill is optional; customers can still enter details manually.
-      console.error("Unable to load saved checkout contact");
-    }
-  }
   if (paymentStep && !savedSubscription && !demoMode) {
     const review = new URLSearchParams(url.searchParams);
-    review.delete("step"); review.delete("subscription"); review.delete("demo"); review.delete("demo_result");
+    review.delete("step"); review.delete("subscription"); review.delete("demo"); review.delete("demo_result"); review.delete("requested"); review.delete("method");
     throw redirect(`/checkout/${editingPackage.slug}${review.size ? `?${review}` : ""}`);
   }
   if (savedSubscription?.status === "paid") throw redirect("/dashboard/projects");
+
+  let billingProfile: UserBillingProfile | null = null;
+  if (cardStep && !demoMode) {
+    try {
+      const db = getDbFromContext(context);
+      billingProfile = await getUserBillingProfile(db, userId);
+      if (billingProfile && (!billingProfile.country || !billingProfile.phone)) {
+        const latest = await getLatestCustomerContact(db, userId);
+        if (latest) {
+          billingProfile = {
+            ...billingProfile,
+            country: billingProfile.country || latest.country || "",
+            phone: billingProfile.phone || latest.phone || "",
+          };
+        }
+      }
+    } catch {
+      console.error("Unable to load saved billing profile");
+    }
+  }
+
   // Old links may still contain the retired thumbnail add-on; thumbnails now come with every package.
   const reviewAddOnIds = url.searchParams.has("addon") ? url.searchParams.getAll("addon").filter(id => id !== "thumbnail")
     : selectedPackageAddOns(savedPackageAddOns(savedSubscription?.addOns).map(item => item.id), editingPackage.packageType, editingPackage.slug).map(item => item.id);
@@ -127,18 +170,19 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const referralSettings = referral ? await loadAffiliateProgram(getDbFromContext(context)) : null;
   const rememberedCode = referral && referralSettings && isReferralWithinWindow(referral, referralSettings.settings.attributionDays) ? referral.code : "";
   return {
-    editingPackage, total, addOns, coupon, couponCode, customerContact,
-    paymentStep, savedSubscription, demoMode,
+    editingPackage, total, addOns, coupon, couponCode,
+    paymentStep, cardStep, cardRequested, initialPaymentOption, billingProfile,
+    savedSubscription, demoMode,
     gatewayError: url.searchParams.get("gateway") === "unavailable",
     affiliateCode: normalizeMarketingCode(url.searchParams.get("ref") || savedSubscription?.affiliateCode || rememberedCode) || "",
   };
 }
 
-export async function action({ request, params, context }: ActionFunctionArgs): Promise<CheckoutActionData | Response> {
-  const userId = await requireUserId(request, context);
+export async function action({ request, url, params, context }: ActionFunctionArgs): Promise<CheckoutActionData | Response> {
+  const userId = await requireUserId(request, context, `${url.pathname}${url.search}`);
   if (!isSameSiteMutation(request)) return Response.json({ error: "Please submit checkout from this site." }, { status: 403 });
   if (requestBodyExceedsLimit(request, 64 * 1024)) return { error: "Checkout request is too large." };
-  const demoMode = isCheckoutDemoMode(context, request.url);
+  const demoMode = isCheckoutDemoMode(context, url.href);
   const actionLimit = await consumeUsageLimit({ context, request, bindingName: "USER_ACTION_LIMITER", key: `${demoMode ? "demo" : "user"}:${userId}`, localLimit: 60, localPeriodSeconds: 60 });
   if (actionLimit !== "allowed") return { error: actionLimit === "limited"
     ? "You have made several requests. Wait a minute and try again."
@@ -155,6 +199,63 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
       return { error: "Choose a valid package before simulating payment." };
     }
     return { demoResult: "success" };
+  }
+  if (intent === "save-card-billing") {
+    const editingPackage = await getCheckoutPackage(params.slug, context);
+    if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug) {
+      return { error: "Choose a valid package before saving billing details." };
+    }
+    const validation = validateCardBillingDetails({
+      fullName: String(formData.get("fullName") || ""),
+      email: String(formData.get("email") || ""),
+      country: String(formData.get("country") || ""),
+      phone: String(formData.get("phone") || ""),
+      address: String(formData.get("address") || ""),
+      zipCode: String(formData.get("zipCode") || ""),
+    });
+    if ("error" in validation) {
+      return { error: validation.error, cardFieldErrors: validation.fieldErrors, cardValues: validation.values };
+    }
+    if (demoMode) {
+      return { cardDemoResult: "saved", cardValues: validation.value };
+    }
+    const subscriptionId = String(formData.get("subscriptionId") || "");
+    if (!subscriptionId) {
+      return { error: "Select a saved package before submitting billing details.", cardValues: validation.value };
+    }
+    const db = getDbFromContext(context);
+    const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
+    if (!saved || saved.status !== "unpaid") {
+      return { error: "This order could not be found or is already paid.", cardValues: validation.value };
+    }
+    try {
+      const now = new Date();
+      await db.update(usersTable).set({
+        name: validation.value.fullName,
+        billingEmail: validation.value.email,
+        country: countryName(validation.value.country),
+        phone: validation.value.phone,
+        address: validation.value.address,
+        zipCode: validation.value.zipCode,
+        updatedAt: now,
+      }).where(eq(usersTable.id, userId));
+      await db.update(subscriptionsTable).set({
+        country: validation.value.country,
+        phone: validation.value.phone,
+        updatedAt: now,
+      }).where(and(eq(subscriptionsTable.id, saved.id), eq(subscriptionsTable.ownerId, userId)));
+      queueTelegramOrderNotice(context, {
+        orderId: saved.id,
+        kind: editingPackage.packageType === "monthly" ? "subscription" : "single",
+        summary: `Card payment link requested — ${purchaseLabel(editingPackage.packageType)}: ${saved.planName}`,
+        amountCents: saved.amountCents,
+        currency: saved.currency,
+      });
+      return redirect(`/checkout/${editingPackage.slug}?step=card&subscription=${saved.id}&requested=1`);
+    } catch {
+      console.error("Unable to save card billing profile details");
+      return { error: "Your billing details could not be saved. Please try again shortly.", cardValues: validation.value };
+    }
   }
   if (intent === "create-cryptomus-invoice" && demoMode) {
     return Response.json({ error: "Live Cryptomus payments are disabled in demo mode." }, { status: 403 });
@@ -219,8 +320,6 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
   if (!addOns) return { error: "Choose valid package add-ons." };
   const subtotalCents = Math.round(getCheckoutTotal(editingPackage) * 100) + packageAddOnTotal(addOns);
   if (intent === "start-checkout") {
-    const contact = validateCheckoutContact(String(formData.get("country") || ""), String(formData.get("phone") || ""));
-    if ("error" in contact) return { error: contact.error };
     const coupon: ResolvedCouponActionData = code ? await quoteCoupon(context, code, subtotalCents, userId) : { affiliate: null };
     if (code && !coupon.couponPreview) return { ...publicCouponActionData(coupon), error: coupon.couponError };
     if (demoMode) {
@@ -249,7 +348,8 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
       const affiliateCandidate = coupon.affiliate ?? referralAffiliate;
       const affiliate = affiliateCandidate?.userId === userId ? null : affiliateCandidate;
       const saved = await saveUnpaidSubscription(db, {
-        ownerId: userId, packageSlug: editingPackage.slug, planName: editingPackage.name, purchaseType: editingPackage.packageType, addOns, ...contact,
+        ownerId: userId, packageSlug: editingPackage.slug, planName: editingPackage.name, purchaseType: editingPackage.packageType, addOns,
+        country: null, phone: null,
         subtotalCents, discountCents: coupon.couponPreview?.discountCents ?? 0,
         amountCents: coupon.couponPreview?.discountedTotalCents ?? subtotalCents,
         couponCode: coupon.couponPreview?.code ?? null,
@@ -277,11 +377,6 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
         amountCents: saved.amountCents,
         currency: saved.currency,
       });
-      await db.update(usersTable).set({
-        phone: contact.phone,
-        country: countryName(contact.country),
-        updatedAt: new Date(),
-      }).where(eq(usersTable.id, userId));
       return redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${saved.id}`);
     } catch {
       try {
@@ -300,25 +395,46 @@ export async function action({ request, params, context }: ActionFunctionArgs): 
 }
 
 export default function CheckoutRoute() {
-  const { editingPackage, paymentStep, couponCode, addOns } = useLoaderData<typeof loader>();
-  return <CheckoutContent key={`${editingPackage.slug}:${paymentStep}:${couponCode}:${addOns.map(item => item.id).join(",")}`} />;
+  const { editingPackage, paymentStep, cardStep, cardRequested, couponCode, addOns, savedSubscription } = useLoaderData<typeof loader>();
+  return <CheckoutContent key={`${editingPackage.slug}:${savedSubscription?.id ?? ""}:${savedSubscription?.manualPaymentUrl ?? ""}:${paymentStep}:${cardStep}:${cardRequested}:${couponCode}:${addOns.map(item => item.id).join(",")}`} />;
 }
 
 function CheckoutContent() {
-  const { editingPackage, addOns: initialAddOns, coupon: initialCoupon, couponCode, customerContact, paymentStep, affiliateCode, savedSubscription, gatewayError, demoMode } = useLoaderData<typeof loader>();
+  const {
+    editingPackage,
+    addOns: initialAddOns,
+    coupon: initialCoupon,
+    couponCode,
+    paymentStep,
+    cardStep,
+    cardRequested,
+    initialPaymentOption,
+    billingProfile,
+    affiliateCode,
+    savedSubscription,
+    gatewayError,
+    demoMode,
+  } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const location = useLocation();
-  const demoActionUrl = `${location.pathname}${paymentStep ? "?step=payment&demo=1" : "?demo=1"}`;
+  const demoActionUrl = `${location.pathname}${cardStep ? "?step=card&demo=1" : paymentStep ? "?step=payment&demo=1" : "?demo=1"}`;
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
   const couponFetcher = useFetcher<typeof action>();
   const [couponInput, setCouponInput] = useState(couponCode);
   const [couponRequestCode, setCouponRequestCode] = useState("");
   const [selectedAddOnIds, setSelectedAddOnIds] = useState(initialAddOns.map(item => item.id));
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>(initialPaymentOption);
   const addOns = paymentStep ? initialAddOns : selectedPackageAddOns(selectedAddOnIds, editingPackage.packageType, editingPackage.slug);
   const addOnCents = packageAddOnTotal(addOns);
   const subtotalCents = paymentStep && savedSubscription ? savedSubscription.subtotalCents : Math.round(editingPackage.basePrice * 100) + addOnCents;
-  const [phone, setPhone] = useState(() => savedSubscription?.phone ?? customerContact?.phone ?? (savedSubscription?.country ? `${countryCallingCode(savedSubscription.country)} ` : ""));
+  const initialCardCountry = actionData?.cardValues?.country ?? billingProfile?.country ?? savedSubscription?.country ?? "";
+  const [cardPhone, setCardPhone] = useState(() =>
+    actionData?.cardValues?.phone ??
+    billingProfile?.phone ??
+    savedSubscription?.phone ??
+    (initialCardCountry ? `${countryCallingCode(initialCardCountry)} ` : ""),
+  );
   const normalizedCode = couponInput.trim().toUpperCase();
   const couponResult = couponFetcher.data ?? initialCoupon;
   const appliedCoupon = couponResult.couponPreview?.code === normalizedCode && couponResult.couponPreview.subtotalCents === subtotalCents ? couponResult.couponPreview : undefined;
@@ -338,7 +454,41 @@ function CheckoutContent() {
   const planQuery = packageAddOnQuery(selectedAddOnIds, editingPackage.packageType, new URLSearchParams(), editingPackage.slug);
   if (affiliateCode) planQuery.set("ref", affiliateCode);
   const planHref = `/pricing/${editingPackage.slug}${planQuery.size ? `?${planQuery}` : ""}`;
+
+  const paymentStepQuery = new URLSearchParams(query);
+  paymentStepQuery.set("step", "payment");
+  if (demoMode) paymentStepQuery.set("demo", "1");
+  const paymentHref = `/checkout/${editingPackage.slug}?${paymentStepQuery}`;
+
+  const cardStepQuery = new URLSearchParams(query);
+  cardStepQuery.set("step", "card");
+  if (demoMode) cardStepQuery.set("demo", "1");
+  const cardHref = `/checkout/${editingPackage.slug}?${cardStepQuery}`;
+
   const includedTeam = getIncludedPackageStaffing(editingPackage);
+  const hasActiveCryptomus = Boolean(
+    savedSubscription?.cryptomusInvoiceUuid &&
+    isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt),
+  );
+
+  const cardValues: CardBillingDetails = {
+    fullName: actionData?.cardValues?.fullName ?? billingProfile?.fullName ?? "",
+    email: actionData?.cardValues?.email ?? billingProfile?.email ?? "",
+    country: initialCardCountry,
+    phone: cardPhone,
+    address: actionData?.cardValues?.address ?? billingProfile?.address ?? "",
+    zipCode: actionData?.cardValues?.zipCode ?? billingProfile?.zipCode ?? "",
+  };
+  const cardConfirmed = cardRequested || actionData?.cardDemoResult === "saved";
+  const readyManualPaymentUrl = !demoMode && savedSubscription?.status === "unpaid" && savedSubscription.paymentProvider !== "cryptomus"
+    ? savedSubscription.manualPaymentUrl ?? null
+    : null;
+
+  const formIntent = cardStep
+    ? "save-card-billing"
+    : paymentStep
+      ? demoMode ? "simulate-demo-payment" : "create-cryptomus-invoice"
+      : "start-checkout";
 
   function applyCoupon() {
     setCouponRequestCode(normalizedCode);
@@ -349,156 +499,512 @@ function CheckoutContent() {
   }
 
   function handleCountryChange(nextCountryCode: string, previousCountryCode: string) {
-    setPhone(current => updatePhoneForCountryChange(current, previousCountryCode, nextCountryCode));
+    setCardPhone(current => updatePhoneForCountryChange(current, previousCountryCode, nextCountryCode));
   }
+
+  const backLink = cardStep
+    ? { to: paymentHref, label: "Back to payment options" }
+    : paymentStep
+      ? { to: reviewHref, label: "Back to review" }
+      : { to: planHref, label: "Back to plan" };
 
   return (
     <main className="neo-home min-h-screen text-foreground">
-      <header className="border-b neo-line px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-4">
+      <header className="border-b neo-line px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-3">
           <Link to="/" aria-label="EdiCut home" className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-            <img src="/icons/edicut-logo.svg" alt="EdiCut" className="h-9 w-auto sm:h-10" />
+            <img src="/icons/edicut-logo.svg" alt="EdiCut" className="h-8 w-auto sm:h-9" />
           </Link>
-          <Link to={paymentStep ? reviewHref : planHref} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold neo-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
-            <ArrowLeft size={16} aria-hidden="true" /> {paymentStep ? "Back to review" : "Back to plan"}
+          <Link to={backLink.to} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-bold neo-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary sm:text-sm">
+            <ArrowLeft size={15} aria-hidden="true" /> {backLink.label}
           </Link>
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1040px] px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
-        <nav aria-label="Checkout progress" className="mb-5 flex items-center gap-3 text-xs font-bold">
+      <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-4 sm:px-6 sm:pb-10 sm:pt-6">
+        <nav aria-label="Checkout progress" className="mb-2.5 flex flex-wrap items-center gap-2 text-xs font-bold">
           <span aria-current={!paymentStep ? "step" : undefined} className={!paymentStep ? "neo-ink" : "neo-muted"}>Plan review</span>
-          <ArrowRight size={14} className="neo-muted" aria-hidden="true" />
-          <span aria-current={paymentStep ? "step" : undefined} className={paymentStep ? "neo-ink" : "neo-muted"}>Payment</span>
+          <ArrowRight size={13} className="neo-muted" aria-hidden="true" />
+          <span aria-current={paymentStep && !cardStep ? "step" : undefined} className={paymentStep && !cardStep ? "neo-ink" : "neo-muted"}>Payment</span>
+          {cardStep ? <>
+            <ArrowRight size={13} className="neo-muted" aria-hidden="true" />
+            <span aria-current="step" className="neo-ink">Card details</span>
+          </> : null}
         </nav>
-        {demoMode ? <p role="status" aria-live="polite" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950"><strong>Demo checkout is on.</strong> No Cryptomus request, charge, purchase record, or account access will be created. Contact details entered here are not saved.</p> : null}
-        <h1 className={paymentStep ? "text-3xl font-black tracking-tight neo-ink sm:text-4xl" : "sr-only"}>{paymentStep ? "Checkout" : "Plan review"}</h1>
-        {paymentStep ? <p className="mt-3 max-w-xl text-sm leading-6 neo-muted">{demoMode ? "Preview the payment step and simulate its success state without submitting a real payment." : "Pay for your plan, then share your project details when you start an order."}</p> : null}
 
-        {actionData?.error ? <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{actionData.error}</p> : null}
-        <Form method="post" action={demoMode ? demoActionUrl : undefined} id="checkout-form" className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-8">
-          <input type="hidden" name="intent" value={paymentStep ? demoMode ? "simulate-demo-payment" : "create-cryptomus-invoice" : "start-checkout"} />
+        {demoMode ? <p role="status" aria-live="polite" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-950"><strong>Demo mode:</strong> No real payment or profile changes are saved.</p> : null}
+
+        <h1 className={paymentStep ? "text-2xl font-black tracking-tight neo-ink sm:text-3xl" : "sr-only"}>
+          {cardStep ? (cardConfirmed ? (readyManualPaymentUrl ? "Payment link ready" : "Payment link requested") : "Card billing details") : paymentStep ? "Checkout" : "Plan review"}
+        </h1>
+        {paymentStep ? (
+          <p className="mt-1.5 max-w-xl text-xs leading-5 neo-muted sm:text-sm">
+            {cardStep
+              ? cardConfirmed
+                ? readyManualPaymentUrl
+                  ? "Your card payment link is ready. Open it below to finish your order."
+                  : "Your details are saved. We’ll send your card payment link soon."
+                : "Enter your billing info so we can create your secure payment link."
+              : "Pick a payment option to finish your order."}
+          </p>
+        ) : null}
+
+        {actionData?.error ? <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{actionData.error}</p> : null}
+
+        <Form
+          method="post"
+          action={demoMode ? demoActionUrl : undefined}
+          id="checkout-form"
+          className={paymentStep ? "checkout-split--payment mt-5 grid gap-4 sm:gap-5 lg:gap-6" : "mt-5 grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-6"}
+        >
+          <input type="hidden" name="intent" value={formIntent} />
           <input type="hidden" name="packageSlug" value={editingPackage.slug} />
-          {paymentStep && savedSubscription ? <input type="hidden" name="subscriptionId" value={savedSubscription.id} /> : null}
-          {!paymentStep && savedSubscription ? <input type="hidden" name="subscriptionId" value={savedSubscription.id} /> : null}
+          {savedSubscription ? <input type="hidden" name="subscriptionId" value={savedSubscription.id} /> : null}
           <input type="hidden" name="couponCode" value={appliedCoupon?.code ?? ""} />
           <input type="hidden" name="affiliateCode" value={affiliateCode} />
-          {paymentStep ? (
-            <section className="neo-surface min-w-0 rounded-3xl p-5 sm:p-7" aria-labelledby="payment-title">
-              <h2 id="payment-title" className="text-xl font-black neo-ink">{demoMode ? "Demo payment" : "Payment method"}</h2>
-              {demoMode ? <div className="mt-4 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-                <p className="text-sm leading-6 text-amber-950">This preview does not contact Cryptomus or save checkout data. Simulating success only tests the page state; it does not mark a purchase paid or grant access.</p>
-                {actionData?.demoResult === "success" ? <p role="status" aria-live="polite" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-900">Demo payment succeeded. No real payment or purchase was recorded.</p> : null}
-              </div> : <>
-                <p role="status" className="mt-3 text-sm neo-muted">Your {purchaseLabel(editingPackage.packageType).toLowerCase()} is saved as <strong className="neo-ink">{savedSubscription?.status === "paid" ? "paid" : "awaiting payment"}</strong>. <Link className="font-bold underline" to="/dashboard/subscriptions">View purchase</Link></p>
-                <p className="mt-2 text-xs neo-muted">{countryName(savedSubscription!.country)} · {savedSubscription!.phone}</p>
-                <div id="gateway-notice" className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex items-center gap-3">
-                    <Wallet size={23} className="shrink-0 neo-ink" aria-hidden="true" />
-                    <div><h3 className="text-base font-black neo-ink">Payment with Cryptomus</h3><p className="mt-1 text-sm leading-6 neo-muted">Choose a supported coin and network, or pay by card through Cryptomus when the option is available. The payment page is valid for one hour.</p></div>
-                  </div>
-                  <p className="mt-4 text-xs leading-5 neo-muted">{cryptomusCardPaymentNotice(savedSubscription!.country, amountCents)}</p>
-                  {gatewayError ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Cryptomus setup is still being completed. Try again later.</p> : null}
-                  {savedSubscription?.cryptomusInvoiceUuid && isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt) ? (
-                    <a href={savedSubscription.cryptomusPaymentUrl!} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#19232d] px-4 py-3 text-sm font-bold text-white hover:bg-[#303e4b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">Open payment options <ArrowRight size={17} aria-hidden="true" /></a>
-                  ) : null}
-                </div>
-              </>}
-            </section>
-          ) : (
-            <div className="grid min-w-0 gap-6">
-              <section className="neo-surface relative z-10 order-2 min-w-0 rounded-3xl p-5 sm:p-7" aria-labelledby="contact-title">
-                <h2 id="contact-title" className="text-lg font-black neo-ink">Contact details</h2>
-                <fieldset className="mt-4 grid gap-4 sm:grid-cols-2" aria-describedby={customerContact ? "checkout-contact-prefill" : undefined}>
-                  <legend className="sr-only">Customer contact details</legend>
-                  <div className="grid min-w-0 content-start gap-2 text-sm font-bold neo-ink">
-                    <label htmlFor="checkout-country">Country</label>
-                    <CountrySelect defaultValue={savedSubscription?.country ?? customerContact?.country ?? ""} onCountryChange={handleCountryChange} />
-                  </div>
-                  <div className="grid min-w-0 content-start gap-2 text-sm font-bold neo-ink">
-                    <label htmlFor="checkout-phone">Phone number</label>
-                    <input id="checkout-phone" name="phone" type="tel" required autoComplete="tel" value={phone} onChange={event => setPhone(event.currentTarget.value)} maxLength={64} placeholder="Enter phone number" className="neo-inset h-12 min-w-0 rounded-xl px-3 text-base font-medium focus:outline-2 focus:outline-primary" />
-                  </div>
-                  {customerContact ? <p id="checkout-contact-prefill" className="text-xs font-medium neo-muted sm:col-span-2">Filled from your most recent purchase. You can update these details before continuing.</p> : null}
-                </fieldset>
-              </section>
-            <section className="neo-surface order-1 min-w-0 rounded-3xl p-5 sm:p-7" aria-labelledby="plan-title">
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="plan-title" className="text-2xl font-black neo-ink">{editingPackage.name}</h2>
-                <Link to={planHref} className="inline-flex min-h-11 items-center rounded-md px-1 text-xs font-bold neo-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Plan details</Link>
-              </div>
-              <p className="mt-2 text-sm leading-6 neo-muted">{editingPackage.description}</p>
-              <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-6 border-t neo-line pt-6">
-                {editingPackage.packageType === "monthly" ? <>
-                  <ScopeItem label="Editing hours per month" value={`${editingPackage.editingHoursPerMonth} hours`} />
-                  <ScopeItem label="Estimated videos per month" value={`${editingPackage.estimatedVideosPerMonth.minimum}–${editingPackage.estimatedVideosPerMonth.maximum} videos`} />
-                  <ScopeItem label="Editing hours per workday" value={`${editingPackage.editingHoursPerWorkday} ${editingPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"}`} />
-                  <ScopeItem label="Monthly planning basis" value={`${editingPackage.workingDaysPerMonth} working days`} />
-                  <ScopeItem label="Included editors" value={`${getIncludedEditorCount(editingPackage)} dedicated ${getIncludedEditorCount(editingPackage) === 1 ? "editor" : "editors"}`} />
-                  <ScopeItem label="Unused hours" value="Do not roll over" />
-                </> : <>
-                  <ScopeItem label="Deliverable" value={editingPackage.videoFormat} />
-                  <ScopeItem label="Finished length" value={editingPackage.finishedLength} />
-                  <ScopeItem label="Raw footage limit" value={editingPackage.rawFootageLimit} />
-                  <ScopeItem label="Revision rounds" value={String(editingPackage.revisionRounds)} />
-                </>}
-              </dl>
-              <PackageAddOns editingPackage={editingPackage} selected={selectedAddOnIds} onChange={setSelectedAddOnIds} disabled={saving} />
-            </section>
-            </div>
-          )}
 
-          <aside className="neo-surface min-w-0 rounded-3xl p-5 sm:p-6" aria-labelledby="summary-title">
-            <h2 id="summary-title" className="text-lg font-black neo-ink">Order summary</h2>
-            <div className="mt-4 flex items-start justify-between gap-3 border-b neo-line pb-5">
-              <div><p className="text-sm font-bold neo-ink">{paymentStep ? savedSubscription?.planName ?? editingPackage.name : editingPackage.name}</p><p className="mt-1 text-xs neo-muted">{purchaseLabel(editingPackage.packageType)}</p>{!paymentStep && editingPackage.regularPrice !== undefined && editingPackage.saleDiscountPercent !== undefined ? <p className="mt-1 text-xs font-semibold neo-muted"><del>{formatUsd(editingPackage.regularPrice * 100)}</del> · {editingPackage.saleDiscountPercent}% sale</p> : null}</div>
-              <span className="text-sm font-bold neo-ink">{formatUsd(subtotalCents - addOnCents)}</span>
-            </div>
-            {addOns.length ? <ul aria-label="Selected add-ons" className="mt-4 grid gap-3 text-xs neo-muted">{addOns.map(item => <li key={item.id} className="flex justify-between gap-3"><span>{item.label} <span className="text-[10px]">· one time</span></span><strong className="neo-ink">{formatUsd(item.amountCents)}</strong></li>)}</ul> : null}
-            <ul aria-label="Included team" className="mt-4 grid gap-2 text-xs font-bold neo-ink">
-              {includedTeam.map((member) => <li key={member} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{member}</li>)}
-            </ul>
-            {!paymentStep ? <div className="mt-5">
-              <label htmlFor="coupon-code" className="text-sm font-bold neo-ink">Coupon code</label>
-              <div className="mt-2 flex min-w-0 gap-2">
-                <input id="coupon-code" value={couponInput} onChange={event => setCouponInput(event.currentTarget.value)}
-                  onKeyDown={event => { if (event.key === "Enter" && normalizedCode && !couponBusy) { event.preventDefault(); applyCoupon(); } }}
-                  autoComplete="off" maxLength={32} placeholder="Enter code" aria-describedby="coupon-result" aria-invalid={Boolean(couponError)}
-                  className="neo-inset h-11 min-w-0 flex-1 rounded-xl px-3 text-base font-semibold uppercase outline-none neo-ink placeholder:normal-case placeholder:font-medium placeholder:text-slate-500 focus:ring-2 focus:ring-primary/40 sm:text-sm" />
-                <button type="button" onClick={applyCoupon} disabled={!normalizedCode || couponBusy}
-                  className="min-h-11 shrink-0 rounded-xl border border-slate-300 px-3 text-sm font-bold neo-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
-                {couponBusy ? "Checking…" : appliedCoupon ? "Applied" : "Apply"}
-                </button>
-              </div>
-              <p id="coupon-result" aria-live="polite" className={`mt-2 text-xs leading-5 ${couponError ? "text-red-700" : "text-emerald-700"}`}>
-                {couponError || (appliedCoupon ? `${appliedCoupon.code} saves ${formatUsd(appliedCoupon.discountCents)}.` : normalizedCode && couponResult.couponPreview ? "Apply your coupon again after changing add-ons." : "")}
-              </p>
-            </div> : null}
-            <div className="mt-5 grid gap-3 border-t neo-line pt-5">
-              {((paymentStep ? savedSubscription?.discountCents : undefined) ?? appliedCoupon?.discountCents ?? 0) > 0 ? <div className="flex justify-between gap-3 text-xs neo-muted"><span>Coupon discount</span><span>−{formatUsd((paymentStep ? savedSubscription?.discountCents : undefined) ?? appliedCoupon!.discountCents)}</span></div> : null}
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-sm font-bold neo-ink">{editingPackage.packageType === "monthly" ? addOns.length ? "First month total" : "Monthly total" : "One-time total"}</span>
-                <p aria-live="polite" aria-atomic="true" className="text-2xl font-black tracking-tight neo-ink">{formatUsd(amountCents)}<span className="ml-1 text-xs font-medium neo-muted">{editingPackage.packageType === "monthly" && !addOns.length ? "/month" : "one time"}</span></p>
-              </div>
-            </div>
-            {paymentStep ? (
-              demoMode ? <button type="submit" disabled={saving}
-                className={`mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#19232d] px-4 py-3 text-sm font-bold text-white hover:bg-[#303e4b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${saving ? "cursor-not-allowed opacity-50" : ""}`}>
-                <Check size={17} aria-hidden="true" /> {saving ? "Simulating…" : actionData?.demoResult === "success" ? "Simulate again" : "Simulate successful payment"}
-              </button> : <>
-                {savedSubscription?.cryptomusInvoiceUuid && isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt) ? null : <button type="submit" disabled={saving || savedSubscription?.status !== "unpaid"}
-                  className={`mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#19232d] px-4 py-3 text-sm font-bold text-white hover:bg-[#303e4b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${saving || savedSubscription?.status !== "unpaid" ? "cursor-not-allowed opacity-50" : ""}`}>
-                  <Wallet size={17} aria-hidden="true" /> {saving ? "Preparing payment…" : savedSubscription?.cryptomusInvoiceUuid ? `Renew ${formatUsd(amountCents)} on Cryptomus` : `Pay ${formatUsd(amountCents)} on Cryptomus`} <ArrowRight size={17} aria-hidden="true" />
-                </button>}
-                <p className="mt-3 text-center text-xs leading-5 neo-muted">Cryptomus hosts the secure payment page. EdiCut never receives your wallet credentials.</p>
-              </>
-            ) : (
-              <button type="submit" disabled={!canProceed}
-                className={`mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#19232d] px-4 py-3 text-sm font-bold text-white hover:bg-[#303e4b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${!canProceed ? "cursor-not-allowed opacity-50" : ""}`}>
-                {saving ? "Saving…" : demoMode ? "Proceed to demo checkout" : "Proceed to checkout"} <ArrowRight size={17} aria-hidden="true" />
-              </button>
-            )}
-          </aside>
+          {paymentStep ? (
+            <>
+              <aside className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="summary-title">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="summary-title" className="text-lg font-black neo-ink sm:text-xl">Order summary</h2>
+                  {demoMode ? (
+                    <span className="neo-section-label">Demo</span>
+                  ) : (
+                    <span className="neo-section-label">{savedSubscription?.status === "paid" ? "Paid" : "Awaiting payment"}</span>
+                  )}
+                </div>
+
+                {!demoMode && savedSubscription ? (
+                  <p role="status" className="mt-2 text-xs leading-5 neo-muted">
+                    {savedSubscription.country || savedSubscription.phone
+                      ? `${[savedSubscription.country ? countryName(savedSubscription.country) : "", savedSubscription.phone].filter(Boolean).join(" · ")} · `
+                      : null}
+                    <Link className="font-bold neo-ink underline underline-offset-2 hover:text-primary" to="/dashboard/subscriptions">View purchase</Link>
+                  </p>
+                ) : null}
+
+                <div className="mt-4 flex items-start justify-between gap-3 border-b neo-line pb-4">
+                  <div>
+                    <p className="text-sm font-black neo-ink sm:text-base">{savedSubscription?.planName ?? editingPackage.name}</p>
+                    <p className="mt-0.5 text-xs neo-muted">{purchaseLabel(editingPackage.packageType)}</p>
+                  </div>
+                  <span className="text-sm font-black neo-ink sm:text-base">{formatUsd(subtotalCents - addOnCents)}</span>
+                </div>
+
+                {addOns.length ? (
+                  <ul aria-label="Selected add-ons" className="mt-3 grid gap-2 text-xs neo-muted">
+                    {addOns.map(item => (
+                      <li key={item.id} className="flex justify-between gap-3">
+                        <span>{item.label} <span className="text-[10px]">· one time</span></span>
+                        <strong className="neo-ink">{formatUsd(item.amountCents)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {includedTeam.length ? (
+                  <ul aria-label="Included team" className="mt-3.5 grid gap-1.5 text-xs font-bold neo-ink">
+                    {includedTeam.map((member) => (
+                      <li key={member} className="flex items-start gap-2">
+                        <Check size={14} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                        {member}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <div className="mt-auto grid gap-2 border-t neo-line pt-4">
+                  {(savedSubscription?.discountCents ?? appliedCoupon?.discountCents ?? 0) > 0 ? (
+                    <div className="flex justify-between gap-3 text-xs neo-muted">
+                      <span>Coupon discount</span>
+                      <span>−{formatUsd(savedSubscription?.discountCents ?? appliedCoupon!.discountCents)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
+                    <span className="text-sm font-bold neo-ink">{editingPackage.packageType === "monthly" ? addOns.length ? "First month total" : "Monthly total" : "One-time total"}</span>
+                    <p aria-live="polite" aria-atomic="true" className="text-2xl font-black tracking-tight neo-ink">
+                      {formatUsd(amountCents)}
+                      <span className="ml-1 text-xs font-medium neo-muted">{editingPackage.packageType === "monthly" && !addOns.length ? "/month" : "one time"}</span>
+                    </p>
+                  </div>
+                </div>
+              </aside>
+
+              {cardStep ? (
+                <section className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="card-billing-title">
+                  {cardConfirmed ? (
+                    <>
+                      <div className="flex items-start gap-3.5">
+                        <span className="checkout-confirm-badge" aria-hidden="true">
+                          <CheckCircle2 size={22} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h2 id="card-billing-title" className="text-lg font-black tracking-tight neo-ink sm:text-xl">{readyManualPaymentUrl ? "Payment link ready" : "Billing details saved"}</h2>
+                          <p className="mt-1 text-xs leading-5 neo-muted sm:text-sm">
+                            {readyManualPaymentUrl
+                              ? <>Open your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link below to finish your order.</>
+                              : <>We’ll generate your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link and send it to <strong className="neo-ink">{cardValues.email || "your email"}</strong>.</>}
+                          </p>
+                        </div>
+                      </div>
+
+                      <dl className="checkout-confirm-summary neo-inset">
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">Full name</dt>
+                          <dd className="mt-0.5 break-words text-sm font-bold neo-ink">{cardValues.fullName || "—"}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">Email</dt>
+                          <dd className="mt-0.5 break-all text-sm font-bold neo-ink">{cardValues.email || "—"}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">Country</dt>
+                          <dd className="mt-0.5 break-words text-sm font-bold neo-ink">{cardValues.country ? countryName(cardValues.country) : "—"}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">Phone</dt>
+                          <dd className="mt-0.5 break-words text-sm font-bold neo-ink">{cardValues.phone || "—"}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">Address</dt>
+                          <dd className="mt-0.5 break-words text-sm font-bold neo-ink">{cardValues.address || "—"}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold uppercase tracking-wider neo-muted">ZIP code</dt>
+                          <dd className="mt-0.5 break-words text-sm font-bold neo-ink">{cardValues.zipCode || "—"}</dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-auto pt-4">
+                        {readyManualPaymentUrl ? (
+                          <a href={readyManualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
+                            <CreditCard size={16} aria-hidden="true" /> Open card payment link <ArrowRight size={16} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <Link to="/dashboard/subscriptions" className="checkout-cta-primary">
+                            View purchase in dashboard <ArrowRight size={16} aria-hidden="true" />
+                          </Link>
+                        )}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                          {readyManualPaymentUrl ? (
+                            <Link to="/dashboard/subscriptions" className="checkout-cta-secondary neo-pill">View purchase</Link>
+                          ) : null}
+                          <Link to={cardHref} className="checkout-cta-secondary neo-pill">Edit details</Link>
+                          <Link to={`${paymentHref}&method=crypto`} className="checkout-cta-secondary neo-pill">
+                            <Wallet size={14} aria-hidden="true" /> Pay with Crypto
+                          </Link>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="card-billing-title" className="text-lg font-black neo-ink sm:text-xl">Card billing details</h2>
+                        <span className="neo-section-label">Saved to profile</span>
+                      </div>
+
+                      <div className="checkout-card-banner" role="note">
+                        <span className="checkout-card-banner__icon" aria-hidden="true">
+                          <ShieldCheck size={18} />
+                        </span>
+                        <p className="min-w-0 text-xs leading-5 neo-muted">
+                          <strong className="neo-ink">Auto card gateway under construction.</strong> Save your info below to receive a secure payment link.
+                        </p>
+                      </div>
+
+                      <div className="checkout-card-grid">
+                        <div className="checkout-field">
+                          <label htmlFor="card-full-name" className="checkout-field__label">Full name</label>
+                          <input
+                            id="card-full-name"
+                            name="fullName"
+                            type="text"
+                            required
+                            autoComplete="name"
+                            maxLength={120}
+                            defaultValue={cardValues.fullName}
+                            placeholder="Alex Morgan"
+                            aria-invalid={Boolean(actionData?.cardFieldErrors?.fullName)}
+                            aria-describedby={actionData?.cardFieldErrors?.fullName ? "card-full-name-error" : undefined}
+                            className="neo-inset checkout-field__input"
+                          />
+                          {actionData?.cardFieldErrors?.fullName ? <p id="card-full-name-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.fullName}</p> : null}
+                        </div>
+
+                        <div className="checkout-field">
+                          <label htmlFor="card-email" className="checkout-field__label">Email address</label>
+                          <input
+                            id="card-email"
+                            name="email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            maxLength={254}
+                            defaultValue={cardValues.email}
+                            placeholder="you@example.com"
+                            aria-invalid={Boolean(actionData?.cardFieldErrors?.email)}
+                            aria-describedby={actionData?.cardFieldErrors?.email ? "card-email-error" : undefined}
+                            className="neo-inset checkout-field__input"
+                          />
+                          {actionData?.cardFieldErrors?.email ? <p id="card-email-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.email}</p> : null}
+                        </div>
+
+                        <div className="checkout-field">
+                          <label htmlFor="checkout-country" className="checkout-field__label">Country</label>
+                          <CountrySelect defaultValue={cardValues.country} onCountryChange={handleCountryChange} />
+                          {actionData?.cardFieldErrors?.country ? <p id="card-country-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.country}</p> : null}
+                        </div>
+
+                        <div className="checkout-field">
+                          <label htmlFor="card-phone" className="checkout-field__label">Phone number</label>
+                          <input
+                            id="card-phone"
+                            name="phone"
+                            type="tel"
+                            required
+                            autoComplete="tel"
+                            value={cardPhone}
+                            onChange={event => setCardPhone(event.currentTarget.value)}
+                            maxLength={32}
+                            placeholder="+1 555 234 5678"
+                            aria-invalid={Boolean(actionData?.cardFieldErrors?.phone)}
+                            aria-describedby={actionData?.cardFieldErrors?.phone ? "card-phone-error" : undefined}
+                            className="neo-inset checkout-field__input"
+                          />
+                          {actionData?.cardFieldErrors?.phone ? <p id="card-phone-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.phone}</p> : null}
+                        </div>
+
+                        <div className="checkout-field checkout-field--wide">
+                          <label htmlFor="card-address" className="checkout-field__label">Address</label>
+                          <input
+                            id="card-address"
+                            name="address"
+                            type="text"
+                            required
+                            autoComplete="street-address"
+                            maxLength={300}
+                            defaultValue={cardValues.address}
+                            placeholder="Street address, apartment, city, state"
+                            aria-invalid={Boolean(actionData?.cardFieldErrors?.address)}
+                            aria-describedby={actionData?.cardFieldErrors?.address ? "card-address-error" : undefined}
+                            className="neo-inset checkout-field__input"
+                          />
+                          {actionData?.cardFieldErrors?.address ? <p id="card-address-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.address}</p> : null}
+                        </div>
+
+                        <div className="checkout-field checkout-field--narrow">
+                          <label htmlFor="card-zip" className="checkout-field__label">ZIP / Postal code</label>
+                          <input
+                            id="card-zip"
+                            name="zipCode"
+                            type="text"
+                            required
+                            autoComplete="postal-code"
+                            maxLength={32}
+                            defaultValue={cardValues.zipCode}
+                            placeholder="10001"
+                            aria-invalid={Boolean(actionData?.cardFieldErrors?.zipCode)}
+                            aria-describedby={actionData?.cardFieldErrors?.zipCode ? "card-zip-error" : undefined}
+                            className="neo-inset checkout-field__input"
+                          />
+                          {actionData?.cardFieldErrors?.zipCode ? <p id="card-zip-error" className="checkout-field__error" role="alert">{actionData.cardFieldErrors.zipCode}</p> : null}
+                        </div>
+                      </div>
+
+                      <div className="mt-auto pt-4">
+                        <button type="submit" disabled={saving || (!demoMode && savedSubscription?.status !== "unpaid")} className="checkout-cta-primary">
+                          <CreditCard size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save details & request link"} <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </section>
+              ) : (
+                <section className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="payment-title">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="payment-title" className="text-lg font-black neo-ink sm:text-xl">{demoMode ? "Demo payment" : "Payment method"}</h2>
+                    <span className="neo-section-label">2 options</span>
+                  </div>
+
+                  {demoMode && actionData?.demoResult === "success" ? (
+                    <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
+                      Demo payment succeeded. No real payment was recorded.
+                    </p>
+                  ) : null}
+
+                  <fieldset className="checkout-methods" aria-label="Choose payment method">
+                    <legend className="sr-only">Choose a payment option</legend>
+
+                    <label className="checkout-method" data-selected={paymentOption === "crypto"}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="crypto"
+                        checked={paymentOption === "crypto"}
+                        onChange={() => setPaymentOption("crypto")}
+                        className="checkout-method__radio"
+                      />
+                      <div className="checkout-method__header">
+                        <span className="checkout-method__icon" aria-hidden="true">
+                          <Wallet size={19} />
+                        </span>
+                        <div className="checkout-method__copy">
+                          <div className="checkout-method__title-row">
+                            <h3 className="checkout-method__title">Pay with Crypto</h3>
+                            <span className="checkout-method__badge">Cryptomus</span>
+                          </div>
+                          <p className="checkout-method__description">
+                            Instant crypto checkout on Cryptomus. Page stays valid for 1 hour.
+                          </p>
+                        </div>
+                        <span className="checkout-method__check" aria-hidden="true">
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      </div>
+                      {paymentOption === "crypto" && gatewayError ? (
+                        <p id="gateway-notice" role="status" className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">Cryptomus setup is still being completed. Try again later.</p>
+                      ) : null}
+                    </label>
+
+                    <label className="checkout-method" data-selected={paymentOption === "card"}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="card"
+                        checked={paymentOption === "card"}
+                        onChange={() => setPaymentOption("card")}
+                        className="checkout-method__radio"
+                      />
+                      <div className="checkout-method__header">
+                        <span className="checkout-method__icon" aria-hidden="true">
+                          <CreditCard size={19} />
+                        </span>
+                        <div className="checkout-method__copy">
+                          <div className="checkout-method__title-row">
+                            <h3 className="checkout-method__title">Pay with Credit / Debit Card</h3>
+                            <span className="checkout-method__badge checkout-method__badge--accent">Payment link</span>
+                          </div>
+                          <p className="checkout-method__description">
+                            Save your billing info to receive a secure card payment link.
+                          </p>
+                        </div>
+                        <span className="checkout-method__check" aria-hidden="true">
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      </div>
+                    </label>
+                  </fieldset>
+
+                  <div className="mt-auto pt-4">
+                    {paymentOption === "card" ? (
+                      <>
+                        {savedSubscription?.manualPaymentUrl && savedSubscription.status === "unpaid" ? (
+                          <a href={savedSubscription.manualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
+                            <CreditCard size={16} aria-hidden="true" /> Open card payment link <ArrowRight size={16} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <Link to={cardHref} className="checkout-cta-primary">
+                            <CreditCard size={16} aria-hidden="true" /> Continue to card details <ArrowRight size={16} aria-hidden="true" />
+                          </Link>
+                        )}
+                        <p className="mt-2.5 text-center text-xs neo-muted">
+                          {savedSubscription?.manualPaymentUrl && savedSubscription.status === "unpaid"
+                            ? "Or edit your saved billing details on the card step."
+                            : "Automatic card gateway is under construction."}
+                        </p>
+                      </>
+                    ) : demoMode ? (
+                      <button type="submit" disabled={saving} className="checkout-cta-primary">
+                        <Check size={16} aria-hidden="true" /> {saving ? "Simulating…" : actionData?.demoResult === "success" ? "Simulate again" : "Simulate successful payment"}
+                      </button>
+                    ) : (
+                      <>
+                        {hasActiveCryptomus ? (
+                          <a href={savedSubscription!.cryptomusPaymentUrl!} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
+                            <Wallet size={16} aria-hidden="true" /> Open Cryptomus payment <ArrowRight size={16} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <button type="submit" disabled={saving || savedSubscription?.status !== "unpaid"} className="checkout-cta-primary">
+                            <Wallet size={16} aria-hidden="true" /> {saving ? "Preparing…" : savedSubscription?.cryptomusInvoiceUuid ? `Renew ${formatUsd(amountCents)} on Cryptomus` : `Pay ${formatUsd(amountCents)} on Cryptomus`} <ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                        <p className="mt-2.5 text-center text-xs neo-muted">Hosted securely by Cryptomus.</p>
+                      </>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          ) : (
+            <>
+              <section className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="plan-title">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id="plan-title" className="text-xl font-black neo-ink sm:text-2xl">{editingPackage.name}</h2>
+                  <Link to={planHref} className="inline-flex min-h-10 items-center rounded-md px-1 text-xs font-bold neo-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Plan details</Link>
+                </div>
+                <p className="mt-1.5 text-sm leading-5 neo-muted">{editingPackage.description}</p>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t neo-line pt-4">
+                  {editingPackage.packageType === "monthly" ? <>
+                    <ScopeItem label="Editing hours / month" value={`${editingPackage.editingHoursPerMonth} hours`} />
+                    <ScopeItem label="Est. videos / month" value={`${editingPackage.estimatedVideosPerMonth.minimum}–${editingPackage.estimatedVideosPerMonth.maximum} videos`} />
+                    <ScopeItem label="Hours / workday" value={`${editingPackage.editingHoursPerWorkday} ${editingPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"}`} />
+                    <ScopeItem label="Planning basis" value={`${editingPackage.workingDaysPerMonth} workdays`} />
+                    <ScopeItem label="Included editors" value={`${getIncludedEditorCount(editingPackage)} dedicated ${getIncludedEditorCount(editingPackage) === 1 ? "editor" : "editors"}`} />
+                    <ScopeItem label="Unused hours" value="Do not roll over" />
+                  </> : <>
+                    <ScopeItem label="Deliverable" value={editingPackage.videoFormat} />
+                    <ScopeItem label="Finished length" value={editingPackage.finishedLength} />
+                    <ScopeItem label="Raw footage limit" value={editingPackage.rawFootageLimit} />
+                    <ScopeItem label="Revision rounds" value={String(editingPackage.revisionRounds)} />
+                  </>}
+                </dl>
+                <PackageAddOns editingPackage={editingPackage} selected={selectedAddOnIds} onChange={setSelectedAddOnIds} disabled={saving} />
+              </section>
+
+              <aside className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="summary-title">
+                <h2 id="summary-title" className="text-lg font-black neo-ink">Order summary</h2>
+                <div className="mt-3.5 flex items-start justify-between gap-3 border-b neo-line pb-4">
+                  <div>
+                    <p className="text-sm font-bold neo-ink">{editingPackage.name}</p>
+                    <p className="mt-0.5 text-xs neo-muted">{purchaseLabel(editingPackage.packageType)}</p>
+                    {editingPackage.regularPrice !== undefined && editingPackage.saleDiscountPercent !== undefined ? <p className="mt-0.5 text-xs font-semibold neo-muted"><del>{formatUsd(editingPackage.regularPrice * 100)}</del> · {editingPackage.saleDiscountPercent}% sale</p> : null}
+                  </div>
+                  <span className="text-sm font-bold neo-ink">{formatUsd(subtotalCents - addOnCents)}</span>
+                </div>
+                {addOns.length ? <ul aria-label="Selected add-ons" className="mt-3 grid gap-2 text-xs neo-muted">{addOns.map(item => <li key={item.id} className="flex justify-between gap-3"><span>{item.label} <span className="text-[10px]">· one time</span></span><strong className="neo-ink">{formatUsd(item.amountCents)}</strong></li>)}</ul> : null}
+                {includedTeam.length ? <ul aria-label="Included team" className="mt-3.5 grid gap-1.5 text-xs font-bold neo-ink">
+                  {includedTeam.map((member) => <li key={member} className="flex items-start gap-2"><Check size={14} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{member}</li>)}
+                </ul> : null}
+                <div className="mt-4">
+                  <label htmlFor="coupon-code" className="text-sm font-bold neo-ink">Coupon code</label>
+                  <div className="mt-1.5 flex min-w-0 gap-2">
+                    <input id="coupon-code" value={couponInput} onChange={event => setCouponInput(event.currentTarget.value)}
+                      onKeyDown={event => { if (event.key === "Enter" && normalizedCode && !couponBusy) { event.preventDefault(); applyCoupon(); } }}
+                      autoComplete="off" maxLength={32} placeholder="Enter code" aria-describedby="coupon-result" aria-invalid={Boolean(couponError)}
+                      className="neo-inset h-10 min-w-0 flex-1 rounded-xl px-3 text-base font-semibold uppercase outline-none neo-ink placeholder:normal-case placeholder:font-medium placeholder:text-slate-500 focus:ring-2 focus:ring-primary/40 sm:text-sm" />
+                    <button type="button" onClick={applyCoupon} disabled={!normalizedCode || couponBusy}
+                      className="min-h-10 shrink-0 rounded-xl border border-slate-300 px-3 text-sm font-bold neo-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+                      {couponBusy ? "Checking…" : appliedCoupon ? "Applied" : "Apply"}
+                    </button>
+                  </div>
+                  <p id="coupon-result" aria-live="polite" className={`mt-1.5 text-xs leading-5 ${couponError ? "text-red-700" : "text-emerald-700"}`}>
+                    {couponError || (appliedCoupon ? `${appliedCoupon.code} saves ${formatUsd(appliedCoupon.discountCents)}.` : normalizedCode && couponResult.couponPreview ? "Apply your coupon again after changing add-ons." : "")}
+                  </p>
+                </div>
+                <div className="mt-auto grid gap-2 border-t neo-line pt-4">
+                  {(appliedCoupon?.discountCents ?? 0) > 0 ? <div className="flex justify-between gap-3 text-xs neo-muted"><span>Coupon discount</span><span>−{formatUsd(appliedCoupon!.discountCents)}</span></div> : null}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-bold neo-ink">{editingPackage.packageType === "monthly" ? addOns.length ? "First month total" : "Monthly total" : "One-time total"}</span>
+                    <p aria-live="polite" aria-atomic="true" className="text-2xl font-black tracking-tight neo-ink">{formatUsd(amountCents)}<span className="ml-1 text-xs font-medium neo-muted">{editingPackage.packageType === "monthly" && !addOns.length ? "/month" : "one time"}</span></p>
+                  </div>
+                  <button type="submit" disabled={!canProceed} className="checkout-cta-primary mt-3">
+                    {saving ? "Saving…" : demoMode ? "Proceed to demo checkout" : "Proceed to checkout"} <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </aside>
+            </>
+          )}
         </Form>
       </div>
     </main>
@@ -506,7 +1012,7 @@ function CheckoutContent() {
 }
 
 function ScopeItem({ label, value }: { label: string; value: string }) {
-  return <div className="flex min-w-0 flex-col"><dt className="mt-1 text-xs leading-5 neo-muted">{label}</dt><dd className="order-first text-2xl font-black neo-ink">{value}</dd></div>;
+  return <div className="flex min-w-0 flex-col"><dt className="mt-0.5 text-xs leading-4 neo-muted">{label}</dt><dd className="order-first text-lg font-black neo-ink sm:text-xl">{value}</dd></div>;
 }
 
 function formatUsd(cents: number) {

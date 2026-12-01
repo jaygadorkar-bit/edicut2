@@ -25,9 +25,14 @@ export function hasLivePricingContent(pathname: string) {
     || normalizedPath === "/portfolio";
 }
 
+export function hasSessionCredentials(headers: Headers) {
+  return /(?:^|;\s*)(?:_session|_edicut_admin)=/.test(headers.get("Cookie") ?? "") || headers.has("Authorization");
+}
+
 /** Public HTML must pass through the Worker so host redirects run before assets. */
-export function shouldServeStaticPublicPage(method: string, pathname: string) {
+export function shouldServeStaticPublicPage(method: string, pathname: string, headers?: Headers) {
   if (method !== "GET" && method !== "HEAD") return false;
+  if (headers && hasSessionCredentials(headers)) return false;
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   return !hasLivePricingContent(normalizedPath) && STATIC_PUBLIC_PAGE_PATHS.has(normalizedPath);
 }

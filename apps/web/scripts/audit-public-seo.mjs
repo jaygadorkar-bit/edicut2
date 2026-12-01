@@ -140,9 +140,10 @@ function pageSchemaRequirements(pathname, baseline) {
   if (pathname === "/why-hire-us") return [...requirements, "AboutPage"];
   if (pathname === "/services") return [...requirements, "CollectionPage"];
   if (pathname.startsWith("/services/")) return [...requirements, "WebPage", "Service", "BreadcrumbList"];
-  if (pathname === "/pricing") return [...requirements, "CollectionPage"];
+  if (pathname === "/pricing" || pathname === "/pricing/monthly-packages") return [...requirements, "CollectionPage"];
   if (pathname.startsWith("/pricing/")) return [...requirements, "WebPage", "Service", "Offer", "BreadcrumbList", "VideoObject"];
   if (pathname === "/portfolio" || pathname === "/blog") return [...requirements, "CollectionPage"];
+  if (pathname.startsWith("/portfolio/video/")) return [...requirements, "WebPage", "VideoObject", "BreadcrumbList"];
   if (pathname === "/contact") return [...requirements, "ContactPage"];
   if (pathname.startsWith("/blog/")) return [...requirements, "BlogPosting"];
   return [...requirements, "WebPage"];

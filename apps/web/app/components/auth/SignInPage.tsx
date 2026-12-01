@@ -17,7 +17,7 @@ export function SignInPage({ error }: { error?: string | null }) {
             <p>Sign in to pick up where your next great video begins.</p>
           </div>
 
-          <form method="post" action="/auth/google" className="auth-google-form">
+          <form method="post" action="/auth/google" target="_self" className="auth-google-form">
             <input type="hidden" name="returnTo" value="/dashboard" />
             <button type="submit" className="auth-button auth-button--primary">
               <img src="/icons/google-g.png" alt="" className="auth-google-icon" />

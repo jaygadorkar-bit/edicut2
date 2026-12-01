@@ -4,6 +4,7 @@ import { z } from "zod";
 import { contactIntakeSchema } from "@edicut/shared/contracts/operations";
 import { contactMessages } from "@edicut/db/schema";
 import { getDbFromContext } from "./db.server";
+import { isContactEmailBlacklisted } from "./contact-email-blacklist.server";
 import { verifyRecaptchaToken } from "./recaptcha.server";
 import { queueTelegramContactInquiryNotice } from "./telegram-notifications.server";
 import { consumeUsageLimit, hashUsageLimitKey, requestBodyExceedsLimit } from "./usage-protection.server";
@@ -68,6 +69,9 @@ export async function submitContactInquiry({
   let messageId: string;
   try {
     const db = getDbFromContext(context);
+    if (await isContactEmailBlacklisted(db, parsed.data.email)) {
+      return redirect(`${returnTo}?error=blocked#contact`);
+    }
     const [savedMessage] = await db.insert(contactMessages).values({
       name: parsed.data.name,
       email: parsed.data.email,

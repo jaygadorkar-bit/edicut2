@@ -13,6 +13,7 @@ type CloudinaryAccount = "image" | "video";
 
 const MAX_CLOUDINARY_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_CLOUDINARY_VIDEO_BYTES = 50 * 1024 * 1024;
+export const MAX_MARKETING_VIDEO_BYTES = 40 * 1024 * 1024;
 const MAX_CLOUDINARY_DELETE_IDS = 100;
 
 async function readLocalEnvFile() {
@@ -79,6 +80,11 @@ export type CloudinaryVideoResource = {
   duration?: number;
   format?: string;
   created_at?: string;
+  original_filename?: string;
+  context?: {
+    custom?: Record<string, string>;
+    [key: string]: unknown;
+  };
 };
 
 export type CloudinaryUsage = {
@@ -310,6 +316,96 @@ export async function updateCloudinaryMarketingImage(
     `/resources/image/upload/${path}`,
     context,
     { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params },
+  );
+}
+
+export async function uploadMarketingVideoToCloudinary(file: File, category: MarketingAssetCategory, context?: CloudinaryEnv) {
+  if (!MARKETING_ASSET_CATEGORIES.includes(category)) {
+    throw new Error("Choose a valid marketing asset type.");
+  }
+  if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+    throw new Error("Use an MP4, WebM, or MOV video.");
+  }
+  if (file.size > MAX_MARKETING_VIDEO_BYTES) {
+    throw new Error("Marketing videos must be 40 MB or smaller.");
+  }
+
+  const env = await requireCloudinaryEnv(context, "video");
+  const folder = `edicut/marketing/${category}`;
+  const title = marketingTitleFromFilename(file.name);
+  const assetContext = marketingContext(title, category);
+  const timestamp = Math.round(Date.now() / 1000);
+  const uploadParams = { context: assetContext, folder, timestamp };
+  const signature = await signUpload(uploadParams, env.apiSecret);
+  const formData = new FormData();
+  formData.set("file", file);
+  formData.set("api_key", env.apiKey);
+  formData.set("context", assetContext);
+  formData.set("folder", folder);
+  formData.set("timestamp", String(timestamp));
+  formData.set("signature", signature);
+
+  const response = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${env.cloudName}/video/upload`, {
+    method: "POST",
+    body: formData,
+  }, UPLOAD_FETCH_TIMEOUT_MS);
+  const result = await response.json() as Partial<CloudinaryVideoResource> & { error?: { message?: string } };
+  if (!response.ok || !result.secure_url || !result.public_id) {
+    throw new Error(result.error?.message || "Marketing video upload failed.");
+  }
+
+  return {
+    public_id: result.public_id,
+    secure_url: result.secure_url,
+    bytes: result.bytes || file.size,
+    width: result.width,
+    height: result.height,
+    duration: result.duration,
+    format: result.format || file.type.split("/")[1],
+    created_at: result.created_at,
+    original_filename: result.original_filename || file.name.replace(/\.[^.]+$/, ""),
+    context: { custom: { marketing_title: title, marketing_category: category } },
+  } satisfies CloudinaryVideoResource;
+}
+
+export async function listCloudinaryMarketingVideos(context?: CloudinaryEnv) {
+  const result = await cloudinaryAdminRequest<{ resources?: CloudinaryVideoResource[] }>(
+    "/resources/video/upload?prefix=edicut/marketing/&max_results=100&context=true", context, {}, "video",
+  );
+  return result.resources || [];
+}
+
+export async function updateCloudinaryMarketingVideo(
+  publicId: string,
+  title: string,
+  category: MarketingAssetCategory,
+  context?: CloudinaryEnv,
+) {
+  const publicIdParts = publicId.split("/");
+  if (
+    publicIdParts.length < 3
+    || publicIdParts[0] !== "edicut"
+    || publicIdParts[1] !== "marketing"
+    || publicIdParts.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
+  ) {
+    throw new Error("Only marketing library videos can be updated.");
+  }
+  if (!MARKETING_ASSET_CATEGORIES.includes(category)) {
+    throw new Error("Choose a valid marketing asset type.");
+  }
+
+  const cleanTitle = title.trim();
+  if (!cleanTitle || cleanTitle.length > 120 || /[\u0000-\u001F\u007F]/.test(cleanTitle)) {
+    throw new Error("Enter a title between 1 and 120 characters.");
+  }
+
+  const path = publicId.split("/").map(encodeURIComponent).join("/");
+  const params = new URLSearchParams({ context: marketingContext(cleanTitle, category) });
+  await cloudinaryAdminRequest(
+    `/resources/video/upload/${path}`,
+    context,
+    { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params },
+    "video",
   );
 }
 

@@ -50,8 +50,8 @@ function readText(formData: FormData, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export async function loader({ request, context }: LoaderFunctionArgs) {
-  const userId = await requireUserId(request, context);
+export async function loader({ request, url, context }: LoaderFunctionArgs) {
+  const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
   const user = await findUserById(db, userId);
 
@@ -84,7 +84,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   return { user: toPublicUser(user), allowedFeatures, channelProfile, channelSchemaReady, hasConfirmedPurchase };
 }
 
-export async function action({ request, context }: ActionFunctionArgs): Promise<ProfileActionData | Response> {
+export async function action({ request, url, context }: ActionFunctionArgs): Promise<ProfileActionData | Response> {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
   if (requestBodyExceedsLimit(request, 64 * 1024)) {
     return { error: "This profile request is too large." };
@@ -103,7 +103,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 
   if (intent !== "save-profile" && intent !== "save-channel") return { error: "Choose a profile action." };
 
-  const userId = await requireUserId(request, context);
+  const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
   const user = await findUserById(db, userId);
   if (!user?.active || user.deletedAt) {
@@ -151,17 +151,41 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
 
   const name = readText(formData, "name");
   const phone = readText(formData, "phone");
+  const hasBillingFields = formData.has("billingEmail") || formData.has("address") || formData.has("zipCode");
+  const billingEmail = readText(formData, "billingEmail").toLowerCase();
+  const address = readText(formData, "address");
+  const zipCode = readText(formData, "zipCode");
 
-  if (!name || name.length > 100) {
-    return { error: "Enter a name between 1 and 100 characters." };
+  if (!name || name.length > 120) {
+    return { error: "Enter a name between 1 and 120 characters." };
   }
   if (phone.length > 32) {
     return { error: "Phone numbers can be up to 32 characters." };
   }
+  if (billingEmail && (billingEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billingEmail))) {
+    return { error: "Enter a valid billing email address." };
+  }
+  if (address.length > 300) {
+    return { error: "Address can be up to 300 characters." };
+  }
+  if (zipCode.length > 32) {
+    return { error: "ZIP / postal code can be up to 32 characters." };
+  }
+
+  const profilePatch: Record<string, unknown> = {
+    name,
+    phone: phone || null,
+    updatedAt: new Date(),
+  };
+  if (hasBillingFields) {
+    profilePatch.billingEmail = billingEmail || null;
+    profilePatch.address = address || null;
+    profilePatch.zipCode = zipCode || null;
+  }
 
   const [updatedUser] = await db
     .update(users)
-    .set({ name, phone: phone || null, updatedAt: new Date() })
+    .set(profilePatch)
     .where(eq(users.id, userId))
     .returning();
 
@@ -237,7 +261,7 @@ export default function DashboardProfileRoute() {
                 type="text"
                 name="name"
                 autoComplete="name"
-                maxLength={100}
+                maxLength={120}
                 required
                 defaultValue={user.name || ""}
                 disabled={isSubmitting}
@@ -255,7 +279,7 @@ export default function DashboardProfileRoute() {
               />
               <span id="profile-email-note" className="text-[10px] font-medium">Contact support to change your sign-in email.</span>
             </label>
-            <label className="grid gap-2 text-xs font-black text-[#536779] sm:col-span-2">
+            <label className="grid gap-2 text-xs font-black text-[#536779]">
               Phone number <span className="font-medium">(optional)</span>
               <input
                 className="neo-workspace__profile-input h-12 w-full rounded-xl px-4 text-sm font-bold outline-none disabled:opacity-60"
@@ -264,6 +288,45 @@ export default function DashboardProfileRoute() {
                 autoComplete="tel"
                 maxLength={32}
                 defaultValue={user.phone || ""}
+                disabled={isSubmitting}
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-black text-[#536779]">
+              Billing email <span className="font-medium">(optional)</span>
+              <input
+                className="neo-workspace__profile-input h-12 w-full rounded-xl px-4 text-sm font-bold outline-none disabled:opacity-60"
+                type="email"
+                name="billingEmail"
+                autoComplete="email"
+                maxLength={254}
+                placeholder={user.email}
+                defaultValue={user.billingEmail || ""}
+                disabled={isSubmitting}
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-black text-[#536779]">
+              Street address <span className="font-medium">(optional)</span>
+              <input
+                className="neo-workspace__profile-input h-12 w-full rounded-xl px-4 text-sm font-bold outline-none disabled:opacity-60"
+                type="text"
+                name="address"
+                autoComplete="street-address"
+                maxLength={300}
+                placeholder="Street, apartment, city, state"
+                defaultValue={user.address || ""}
+                disabled={isSubmitting}
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-black text-[#536779]">
+              ZIP / Postal code <span className="font-medium">(optional)</span>
+              <input
+                className="neo-workspace__profile-input h-12 w-full rounded-xl px-4 text-sm font-bold outline-none disabled:opacity-60"
+                type="text"
+                name="zipCode"
+                autoComplete="postal-code"
+                maxLength={32}
+                placeholder="10001"
+                defaultValue={user.zipCode || ""}
                 disabled={isSubmitting}
               />
             </label>

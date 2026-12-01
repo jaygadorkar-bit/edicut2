@@ -1,4 +1,5 @@
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
+import { isPortfolioVideoSeoPath, PORTFOLIO_VIDEO_SEO_IDS } from "./portfolio-video-seo";
 import { DEFAULT_PUBLIC_SITE_ORIGIN } from "./seo";
 
 const SITE_ORIGIN = new URL(DEFAULT_PUBLIC_SITE_ORIGIN);
@@ -107,7 +108,7 @@ export async function runSeoTechnicalAudit(
   options: RunSeoTechnicalAuditOptions = {},
 ): Promise<SeoTechnicalAudit> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const maxPages = clampInteger(options.maxPages, PUBLIC_PAGE_PATHS.length + 20, 1, MAX_AUDIT_PAGES);
+  const maxPages = clampInteger(options.maxPages, PUBLIC_PAGE_PATHS.length + PORTFOLIO_VIDEO_SEO_IDS.length + 20, 1, MAX_AUDIT_PAGES);
   const concurrency = clampInteger(options.concurrency, 4, 1, 8);
   const timeoutMs = clampInteger(options.timeoutMs, 5_000, 500, 10_000);
   const auditedAt = new Date().toISOString();
@@ -421,6 +422,7 @@ function isAbsoluteExternalUrl(value: string) {
 
 function isKnownPublicPath(path: string) {
   return PUBLIC_PAGE_PATHS.includes(path)
+    || isPortfolioVideoSeoPath(path)
     || /^\/pricing\/[a-z0-9-]{1,100}$/.test(path);
 }
 

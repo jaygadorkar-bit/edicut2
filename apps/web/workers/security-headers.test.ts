@@ -58,7 +58,7 @@ describe("deployed response security", () => {
     const response=withSecurityHeaders(new Response("asset",{headers:{"Content-Type":"text/html"}}),new Request("https://edicut.com/asset.html"),true);
     expect(response.headers.get("Permissions-Policy")).toContain("microphone=()");
   });
-  it.each(["/dashboard", "/dashboard.data", "/dashboard/projects", "/checkout/creator", "/api/chat", "/auth/google", "/signout", "/site/node-logmin"]) ("prevents private responses and redirects from being cached: %s", path => {
+  it.each(["/_.data", "/faq.data", "/dashboard", "/dashboard.data", "/dashboard/projects", "/checkout/creator", "/api/chat", "/auth/google", "/signout", "/site/node-logmin"]) ("prevents private responses and redirects from being cached: %s", path => {
     const response = withSecurityHeaders(new Response(null, { status: 302, headers: { Location: "/signin", "Cache-Control": "public, max-age=3600" } }), new Request(`https://edicut.com${path}`));
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });

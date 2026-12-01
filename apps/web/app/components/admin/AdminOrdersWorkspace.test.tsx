@@ -30,6 +30,9 @@ const record: CustomerSubscription = {
   paidAt: null,
   paidBy: null,
   paymentProvider: null,
+  manualPaymentUrl: null,
+  manualPaymentLinkUpdatedAt: null,
+  manualPaymentEmailSentAt: null,
   cryptomusInvoiceUuid: null,
   cryptomusPaymentUrl: null,
   cryptomusInvoiceExpiresAt: null,
@@ -62,6 +65,11 @@ async function render(
         subscription: record,
         name: "Client",
         email: "client@example.test",
+        billingEmail: null,
+        accountCountry: null,
+        accountPhone: null,
+        address: null,
+        zipCode: null,
         isClient: true,
       },
     ],
@@ -109,7 +117,7 @@ describe("minimal order workflow", () => {
     );
     expect(host.textContent).toContain("Bangladesh");
     expect(host.textContent).toContain("Record payment");
-    expect(host.textContent).toContain("Remove");
+    expect(host.textContent).toContain("Delete");
     expect(submit).not.toHaveBeenCalled();
   });
   it("requires explicit payment confirmation and submits the displayed record revision", async () => {
@@ -125,14 +133,15 @@ describe("minimal order workflow", () => {
     expect(form.get("subscriptionId")).toBe(record.id);
     expect(form.get("expectedUpdatedAt")).toBe(record.updatedAt.toISOString());
   });
-  it("cancels removal without a mutation and returns focus", async () => {
+  it("cancels moving to trash without a mutation and returns focus", async () => {
     await render({ eventId: record.id });
-    const remove = button("Remove");
+    const remove = button("Delete");
     await click(remove);
-    expect(host.textContent).toContain("blocked after project work starts");
+    expect(host.textContent).toContain("move it to Trash");
+    expect(host.textContent).toContain("Blocked after project work starts");
     await click(button("Cancel"));
     expect(submit).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(button("Remove"));
+    expect(document.activeElement).toBe(button("Delete"));
   });
   it("uses client order pagination without changing directory pagination", async () => {
     await render(
@@ -162,5 +171,175 @@ describe("minimal order workflow", () => {
       el.textContent?.startsWith("Paid"),
     )!;
     expect(paid.getAttribute("href")).toBe(`${base}?status=paid`);
+  });
+  it("shows billing details and unlocks invoice email sending once a payment link is pasted or saved", async () => {
+    await render({
+      eventId: record.id,
+      records: [
+        {
+          subscription: record,
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: "billing@example.test",
+          accountCountry: "BD",
+          accountPhone: "+8801712345678",
+          address: "221B Baker St",
+          zipCode: "1207",
+          isClient: true,
+        },
+      ],
+    });
+    expect(host.textContent).toContain("billing@example.test");
+    expect(host.textContent).toContain("221B Baker St · 1207");
+    expect(host.textContent).not.toContain("Send invoice & link email");
+
+    const input = host.querySelector<HTMLInputElement>(
+      `#payment-link-${record.id}`,
+    )!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      setter.call(input, "https://pay.stripe.com/c/pay/test_123");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("Send invoice & link email");
+    expect(host.textContent).toContain("billing@example.test");
+
+    await render({
+      eventId: record.id,
+      records: [
+        {
+          subscription: {
+            ...record,
+            manualPaymentUrl: "https://pay.stripe.com/c/pay/test_123",
+          },
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: "billing@example.test",
+          accountCountry: "BD",
+          accountPhone: "+8801712345678",
+          address: "221B Baker St",
+          zipCode: "1207",
+          isClient: true,
+        },
+      ],
+    });
+    expect(host.textContent).toContain("Send invoice & link email");
+    expect(host.textContent).toContain("Open saved link");
+  });
+  it("renders Trash tab with restore and permanent delete confirmations", async () => {
+    const trashedRecord = {
+      ...record,
+      deletedAt: new Date("2026-10-05T00:00:00.000Z"),
+    };
+    await render(
+      {
+        status: "trash",
+        summary: { total: 1, paid: 0, unpaid: 1, trashed: 1 },
+        records: [
+          {
+            subscription: trashedRecord,
+            name: "Client",
+            email: "client@example.test",
+            billingEmail: null,
+            accountCountry: null,
+            accountPhone: null,
+            address: null,
+            zipCode: null,
+            isClient: true,
+          },
+        ],
+        eventId: trashedRecord.id,
+      },
+      `?status=trash&event=${trashedRecord.id}`,
+    );
+    expect(host.textContent).toContain("Trash1");
+    expect(host.textContent).toContain("In trash");
+    expect(host.textContent).toContain("Hidden from the client's portal");
+    expect(host.textContent).not.toContain("Manual payment link");
+    expect(button("Restore")).toBeTruthy();
+    expect(button("Delete permanently")).toBeTruthy();
+
+    await click(button("Restore"));
+    await click(button("Restore order"));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.calls[0][0] as FormData).get("intent")).toBe("restore-purchase");
+
+    await click(button("Cancel"));
+    await click(button("Delete permanently"));
+    await click(
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((el) =>
+        el.className.includes("clients-button--danger"),
+      )!,
+    );
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect((submit.mock.calls[1][0] as FormData).get("intent")).toBe(
+      "permanently-delete-purchase",
+    );
+  });
+  it("shows helpful empty state when Trash has no orders", async () => {
+    await render({
+      status: "trash",
+      summary: { total: 0, paid: 0, unpaid: 0, trashed: 0 },
+      records: [],
+    });
+    expect(host.textContent).toContain("Trash is empty");
+  });
+  it("allows admins to record payment on Cryptomus-initiated orders and revert admin-confirmed orders", async () => {
+    const cryptomusUnpaid: CustomerSubscription = {
+      ...record,
+      paymentProvider: "cryptomus",
+      cryptomusInvoiceUuid: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360",
+      cryptomusPaymentUrl: "https://pay.cryptomus.com/pay/test",
+      cryptomusInvoiceExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    };
+    await render({
+      eventId: cryptomusUnpaid.id,
+      records: [
+        {
+          subscription: cryptomusUnpaid,
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: null,
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+    expect(host.textContent).toContain("Waiting for Cryptomus payment");
+    await click(button("Record payment"));
+    await click(button("Confirm payment received"));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.calls[0][0] as FormData).get("intent")).toBe("mark-paid");
+    await click(button("Cancel"));
+
+    await render({
+      eventId: cryptomusUnpaid.id,
+      records: [
+        {
+          subscription: {
+            ...cryptomusUnpaid,
+            status: "paid",
+            paidAt: new Date("2026-10-21T12:00:00.000Z"),
+            paidBy: "admin-1",
+          },
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: null,
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+    expect(host.textContent).toContain("Manual confirmation");
+    expect(button("Set unpaid")).toBeTruthy();
   });
 });

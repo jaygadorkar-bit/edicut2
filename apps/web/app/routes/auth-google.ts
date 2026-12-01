@@ -1,5 +1,5 @@
 import { redirect, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { startGoogleOAuth } from "../lib/google-auth.server";
+import { startGoogleOAuth, wantsGoogleAuthJsonResponse } from "../lib/google-auth.server";
 import { isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import type { LoaderContext } from "../types";
 
@@ -35,6 +35,13 @@ export async function action({ request, context }: ActionFunctionArgs) {
       type: error instanceof Error ? error.name : "UnknownError",
       status: error instanceof Response ? error.status : 500,
     });
-    return redirect(new URL("/signin?error=google-unavailable", request.url).href, { status: 303, headers: privateHeaders });
+    const fallbackUrl = new URL("/signin?error=google-unavailable", request.url).href;
+    if (wantsGoogleAuthJsonResponse(request)) {
+      return Response.json(
+        { error: "Google sign-in could not be completed. Please start a new sign-in attempt.", redirectUrl: fallbackUrl },
+        { status: 503, headers: privateHeaders },
+      );
+    }
+    return redirect(fallbackUrl, { status: 303, headers: privateHeaders });
   }
 }

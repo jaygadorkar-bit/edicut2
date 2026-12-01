@@ -1,5 +1,5 @@
 import type { CustomQuoteInput } from "@edicut/shared/contracts/custom-quotes";
-import type { EditingPackage } from "./subscriptions";
+import { PAYMENT_TEST_PACKAGE_SLUG, type EditingPackage } from "./subscriptions";
 
 export const PACKAGE_ADD_ONS = [
   { id: "short-form", label: "Short-form video", description: "One vertical cut from your supplied footage.", amountCents: 2000 },
@@ -15,7 +15,7 @@ export type MonthlyPackageAddOnId = typeof MONTHLY_PACKAGE_ADD_ONS[number]["id"]
 export type MonthlyAddOnQuotePrefill = Pick<CustomQuoteInput, "title" | "brief" | "requestType" | "cadence" | "services">;
 
 export function packageAddOnsFor(packageType: EditingPackage["packageType"], packageSlug?: string) {
-  if (packageType !== "single") return [];
+  if (packageType !== "single" || packageSlug === PAYMENT_TEST_PACKAGE_SLUG) return [];
   return PACKAGE_ADD_ONS.filter(item => !(packageSlug === "short-form-video-editing" && item.id === "short-form"));
 }
 

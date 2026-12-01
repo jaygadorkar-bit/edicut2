@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { SQL } from "drizzle-orm";
-import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionUnpaid, readSubscriptionForm, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
-import { CHECKOUT_COUNTRIES, validateCheckoutContact } from "./checkout-contact";
+import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
+import { CHECKOUT_COUNTRIES, countryName, resolveCountryCode, validateCheckoutContact } from "./checkout-contact";
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const owner = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -15,7 +15,13 @@ function fakeDb(rows: unknown[] = [], selectRows: unknown[] = []) {
     from: vi.fn().mockReturnThis(), innerJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(),
     offset: vi.fn().mockResolvedValue(rows), limit: vi.fn().mockResolvedValue(selectRows), returning: vi.fn().mockResolvedValue(rows),
   };
-  const raw = { insert: vi.fn(() => chain), update: vi.fn(() => chain), select: vi.fn(() => chain), execute: vi.fn().mockResolvedValue(rows) };
+  const raw = {
+    insert: vi.fn(() => chain),
+    update: vi.fn(() => chain),
+    select: vi.fn(() => chain),
+    execute: vi.fn().mockResolvedValue(rows),
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(raw)),
+  };
   return { db: raw as unknown as DatabaseClient, chain, raw };
 }
 const query = (value: SQL) => new PgDialect().sqlToQuery(value);
@@ -25,6 +31,14 @@ describe("checkout contact", () => {
   it("normalizes international numbers", () => expect(validateCheckoutContact("us", "+1 (202) 555-0123")).toEqual({ country: "US", phone: "+12025550123" }));
   it.each(["12345", "++12025550123", "+01234567", "+1234567890123456", "+1202extension123", "", "<script>"])("rejects malformed phone %s", phone => expect(validateCheckoutContact("US", phone)).toHaveProperty("error"));
   it("rejects unknown country codes", () => expect(validateCheckoutContact("XX", "+12025550123")).toHaveProperty("error"));
+  it("handles null or empty country names safely and resolves country names back to codes", () => {
+    expect(countryName(null)).toBe("Not provided");
+    expect(countryName("")).toBe("Not provided");
+    expect(countryName("BD")).toBe("Bangladesh");
+    expect(resolveCountryCode("US")).toBe("US");
+    expect(resolveCountryCode("Bangladesh")).toBe("BD");
+    expect(resolveCountryCode("")).toBe("");
+  });
 });
 
 describe("subscription persistence protections", () => {
@@ -62,6 +76,8 @@ describe("subscription persistence protections", () => {
     expect(query(conflict.targetWhere).sql).toContain("'unpaid'");
     expect(query(conflict.targetWhere).sql).toContain('"deleted_at" IS NULL');
     expect(conflict.set).not.toHaveProperty("status");
+    expect(query(conflict.set.manualPaymentUrl).sql).toContain('"manual_payment_url"');
+    expect(query(conflict.set.manualPaymentEmailSentAt).sql).toContain('"manual_payment_email_sent_at"');
   });
   it("reads payment only with id, owner, plan, and nondeleted filters", async () => {
     const { db, chain } = fakeDb([], [{ id }]);
@@ -103,9 +119,12 @@ describe("subscription persistence protections", () => {
     const { db, chain } = fakeDb([{ id }], [{ id, couponCode: null }]);
     expect(await markSubscriptionPaid(db, id, admin, updatedAt)).toBe(true);
     expect(chain.set.mock.calls[0][0]).toMatchObject({ status: "paid", paidBy: admin, paidAt: expect.any(Date) });
+    const selectWhere = query(chain.where.mock.calls[0][0]);
+    expect(selectWhere.sql).not.toContain("payment_provider");
     const compiled = query(chain.where.mock.calls[1][0]);
     expect(compiled.params).toEqual([id, "unpaid", updatedAt]);
     expect(compiled.sql).toContain('"coupon_code" is null');
+    expect(compiled.sql).not.toContain("payment_provider");
   });
   it("rejects invalid timestamps and already paid/deleted/stale records", async () => {
     const { db, raw } = fakeDb();
@@ -137,6 +156,7 @@ describe("subscription persistence protections", () => {
     expect(compiled.sql).toContain("e.used_units > 0");
     expect(compiled.sql).toContain("project_intakes");
     expect(compiled.sql).toContain("redemption_count = c.redemption_count - 1");
+    expect(compiled.sql).toContain("s.payment_provider IS NULL OR s.paid_by IS NOT NULL");
     expect(compiled.sql).toContain("paid_at = NULL, paid_by = NULL");
     expect(raw.update).not.toHaveBeenCalled();
   });
@@ -150,6 +170,43 @@ describe("subscription persistence protections", () => {
     expect(compiled.sql).toContain("t.status = 'unpaid' OR t.coupon_code IS NULL");
     expect(compiled.sql).toContain("redemption_count = c.redemption_count - 1");
     expect(compiled.sql).toContain("FOR UPDATE OF e");
+    expect(compiled.sql).toContain("cryptomus_invoice_expires_at <= now()");
+    expect(compiled.sql).toContain("affiliate_payout_items");
+  });
+  it("lists only deleted rows in Trash and restores trashed orders unless a conflicting active order exists", async () => {
+    const trashQuery = fakeDb();
+    trashQuery.chain.limit.mockReturnValueOnce(trashQuery.chain as never);
+    await listAdminSubscriptions(trashQuery.db, 1, "trash");
+    const trashWhere = query(trashQuery.chain.where.mock.calls[0][0]);
+    expect(trashWhere.params).toEqual([]);
+    expect(trashWhere.sql).toContain('"deleted_at" is not null');
+
+    const okRestore = fakeDb([{ id }]);
+    expect(await restoreAdminSubscription(okRestore.db, id, updatedAt)).toBe("restored");
+    const restoreSql = query(okRestore.raw.execute.mock.calls[0][0]);
+    expect(restoreSql.params).toEqual([id, updatedAt]);
+    expect(restoreSql.sql).toContain("deleted_at = NULL");
+
+    const conflictRestore = fakeDb([], [{ id, deletedAt: new Date(), updatedAt: new Date(updatedAt) }]);
+    expect(await restoreAdminSubscription(conflictRestore.db, id, updatedAt)).toBe("conflict");
+
+    const uniqueError = fakeDb();
+    uniqueError.raw.execute.mockRejectedValueOnce({ code: "23505" });
+    expect(await restoreAdminSubscription(uniqueError.db, id, updatedAt)).toBe("conflict");
+  });
+  it("permanently deletes trashed orders only after cleaning unused entitlements and checking work/payout guards", async () => {
+    const { db, raw } = fakeDb([{ id }]);
+    expect(await permanentlyDeleteAdminSubscription(db, id, updatedAt)).toBe(true);
+    expect(raw.transaction).toHaveBeenCalledTimes(1);
+    expect(raw.execute).toHaveBeenCalledTimes(3);
+    const guardSql = query(raw.execute.mock.calls[0][0]);
+    expect(guardSql.params).toEqual([id, updatedAt]);
+    expect(guardSql.sql).toContain("s.deleted_at IS NOT NULL");
+    expect(guardSql.sql).toContain("e.used_units > 0");
+    expect(guardSql.sql).toContain("project_intakes");
+    expect(guardSql.sql).toContain("affiliate_payout_items");
+    expect(query(raw.execute.mock.calls[1][0]).sql).toContain("DELETE FROM purchase_entitlements");
+    expect(query(raw.execute.mock.calls[2][0]).sql).toContain("DELETE FROM customer_subscriptions");
   });
   it("bounds list queries and scopes customer pagination to the owner", async () => {
     const { db, chain } = fakeDb();

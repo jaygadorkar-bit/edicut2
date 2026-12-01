@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONTHLY_PACKAGE_ADD_ONS, monthlyAddOnQuoteHref, monthlyAddOnQuotePrefill, packageAddOnQuery, packageAddOnTotal, parsePackageAddOns, savedPackageAddOns, selectedPackageAddOns, withoutIncludedThumbnails } from "./package-addons";
-import { ALL_EDITING_PACKAGES, INCLUDED_PACKAGE_THUMBNAIL, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES, getCheckoutUrl } from "./subscriptions";
+import { ALL_EDITING_PACKAGES, INCLUDED_PACKAGE_THUMBNAIL, PAYMENT_TEST_PACKAGE_SLUG, SHORT_FORM_PACKAGE_SLUG, SINGLE_VIDEO_PACKAGES, SUBSCRIPTION_PACKAGES, getCheckoutUrl, PAYMENT_TEST_PACKAGE } from "./subscriptions";
 
 describe("optional package add-ons", () => {
   it.each(ALL_EDITING_PACKAGES)("includes a custom thumbnail with $name", pack => {
@@ -65,5 +65,12 @@ describe("optional package add-ons", () => {
 
   it("removes legacy thumbnail text while preserving other benefits", () => {
     expect(withoutIncludedThumbnails(["1 custom thumbnail", "One custom thumbnail and light template-based branded motion", "Custom sound design", "Color grading and one custom thumbnail", "One custom thumbnail and sound design"])).toEqual(["Light template-based branded motion", "Custom sound design", "Color grading", "Sound design"]);
+  });
+
+  it("excludes add-ons from the hidden $1 payment test package", () => {
+    expect(parsePackageAddOns(["short-form"], "single", PAYMENT_TEST_PACKAGE_SLUG)).toBeNull();
+    expect(parsePackageAddOns(["thumbnail"], "single", PAYMENT_TEST_PACKAGE_SLUG)).toBeNull();
+    expect(selectedPackageAddOns(["short-form", "thumbnail"], "single", PAYMENT_TEST_PACKAGE_SLUG)).toEqual([]);
+    expect(getCheckoutUrl(PAYMENT_TEST_PACKAGE, { addOns: ["short-form", "thumbnail"] })).toBe(`/checkout/${PAYMENT_TEST_PACKAGE_SLUG}`);
   });
 });

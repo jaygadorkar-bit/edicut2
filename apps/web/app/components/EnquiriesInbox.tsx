@@ -24,6 +24,7 @@ type EnquiriesInboxData = {
   user: { name: string | null; email: string; role: string; profileImageUrl?: string | null };
   allowedFeatures: DashboardFeature[];
   messages: MessageView[];
+  blockedEmails: Array<{ email: string; createdAt: string | Date }>;
   filter: MessageFilter;
   page: number;
   pageSize: number;
@@ -51,7 +52,7 @@ function Icon({ name }: { name: string }) {
 }
 
 export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
-  const { user, allowedFeatures, messages, filter, page, pageSize, total, totalPages, repliedCount, unrepliedCount, unreadCount, flash, error } = data;
+  const { user, allowedFeatures, messages, blockedEmails, filter, page, pageSize, total, totalPages, repliedCount, unrepliedCount, unreadCount, flash, error } = data;
   const [params] = useSearchParams();
   const navigation = useNavigation();
   const [selected, setSelected] = useState<string[]>([]);
@@ -74,6 +75,30 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
       </div>
       {flash ? <p role="status" className="enquiries-notice enquiries-notice--success">{flash}</p> : null}
       {error ? <p role="alert" className="enquiries-notice enquiries-notice--error">{error}</p> : null}
+
+      <details className="neo-workspace__panel enquiries-blacklist">
+        <summary><Icon name="block" />Blocked email addresses <span className="enquiries-blacklist-count">{blockedEmails.length}</span><Icon name="expand_more" /></summary>
+        <div className="enquiries-blacklist-content">
+          <p>New contact enquiries, partner applications, and affiliate requests from blocked addresses will be rejected.</p>
+          <Form method="post" className="enquiries-blacklist-form">
+            <input type="hidden" name="intent" value="add-blocked-email" />
+            <input type="hidden" name="returnTo" value={currentPath} />
+            <label>Email address<input name="email" type="email" maxLength={254} required autoComplete="email" placeholder="name@example.com" /></label>
+            <button type="submit" disabled={isSubmitting} className="neo-button"><Icon name="block" />Block address</button>
+          </Form>
+          {blockedEmails.length ? <ul className="enquiries-blacklist-list">
+            {blockedEmails.map(({ email, createdAt }) => <li key={email}>
+              <div><span>{email}</span><time dateTime={new Date(createdAt).toISOString()}>Blocked {formatDate(createdAt)}</time></div>
+              <Form method="post">
+                <input type="hidden" name="intent" value="remove-blocked-email" />
+                <input type="hidden" name="email" value={email} />
+                <input type="hidden" name="returnTo" value={currentPath} />
+                <button type="submit" disabled={isSubmitting} className="enquiries-unblock">Unblock</button>
+              </Form>
+            </li>)}
+          </ul> : <p className="enquiries-blacklist-empty">No email addresses are blocked.</p>}
+        </div>
+      </details>
 
       <section className="enquiries-metrics" aria-label="Enquiry summary">
         <Metric label={filter === "all" ? "All enquiries" : "Filtered enquiries"} value={total} icon="mail" />
@@ -125,6 +150,24 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
                 <div className="enquiry-header">
                   <div className="enquiry-sender"><span className="neo-icon-badge"><Icon name="person" /></span><div><h3>{message.name}</h3><a href={`mailto:${message.email}`}>{message.email}</a></div></div>
                   <div className="enquiry-meta"><span className={`enquiry-status${message.repliedAt ? " is-replied" : ""}`}>{message.repliedAt ? "Replied" : "Awaiting reply"}</span><time dateTime={new Date(message.createdAt).toISOString()}>{formatDate(message.createdAt)}</time></div>
+                </div>
+                <div className="enquiry-actions">
+                  {blockedEmails.some(({ email }) => email === message.email.trim().toLowerCase())
+                    ? <span className="enquiry-blocked-label"><Icon name="block" />Sender blocked</span>
+                    : <Form method="post">
+                      <input type="hidden" name="intent" value="block-sender" />
+                      <input type="hidden" name="messageId" value={message.id} />
+                      <input type="hidden" name="returnTo" value={currentPath} />
+                      <button type="submit" disabled={isSubmitting} className="enquiry-action"><Icon name="block" />Block sender</button>
+                    </Form>}
+                  <Form method="post" onSubmit={(event) => {
+                    if (!window.confirm(`Permanently delete the enquiry from ${message.name}?`)) event.preventDefault();
+                  }}>
+                    <input type="hidden" name="intent" value="delete" />
+                    <input type="hidden" name="messageId" value={message.id} />
+                    <input type="hidden" name="returnTo" value={currentPath} />
+                    <button type="submit" disabled={isSubmitting} className="enquiry-action enquiry-action--delete"><Icon name="delete" />Delete enquiry</button>
+                  </Form>
                 </div>
                 {message.projectType || message.monthlyVolume ? <div className="enquiry-details">{message.projectType ? <span><Icon name="video_library" />{message.projectType}</span> : null}{message.monthlyVolume ? <span><Icon name="calendar_month" />{message.monthlyVolume}</span> : null}</div> : null}
                 <p className="enquiry-message enquiry-message--desktop">{message.message}</p>

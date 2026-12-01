@@ -7,6 +7,7 @@ import { formatPackagePrice, parsePackagePrice, SUBSCRIPTION_PACKAGES } from "..
 import { faqs, legalLinks, navLinks, workflow } from "./data";
 import { defaultPortfolioSections } from "../../lib/portfolio-demo";
 import { wrapLoopPosition } from "../../lib/portfolio-loop";
+import { getPortfolioVideoSeo } from "../../lib/portfolio-video-seo";
 import { FaqSection } from "./FaqSection";
 import { CookieConsent } from "./CookieConsent.js";
 import { SiteAnalyticsTracker } from "./SiteAnalyticsTracker";
@@ -671,7 +672,7 @@ export function MessageWidget() {
             first.focus();
           }
         }}
-        className={`neo-support-panel transition-all duration-300 ease-out ${isOpen ? "pointer-events-auto translate-x-0 opacity-100" : "pointer-events-none translate-x-6 opacity-0"}`}
+        className={`neo-support-panel transition-all duration-300 ease-out ${isOpen ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
       >
         <div className="neo-support-panel__surface">
           <div className="neo-support-panel__header">
@@ -1019,7 +1020,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
             <span className="portfolio-gallery-note"><Film size={17} aria-hidden="true" /> Watch the full videos</span>
           </div>
         ) : <SectionIntro eyebrow={hasReferenceExamples ? "Editing references" : "Selected work"} eyebrowIcon={Film} title="Explore video editing styles and formats." />}
-        {hasReferenceExamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Some videos are public work from credited channels, shown to illustrate editing styles. Their production and results belong to those creators.</p> : null}
+        {hasReferenceExamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">These public examples come from Vibe Motion Studio’s portfolio and are shown as editing references. They are not EdiCut client work or results.</p> : null}
 
         <div
           ref={tabListRef}
@@ -1088,16 +1089,23 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
         <div key={displayedTab} id={`${portfolioId}-panel`} className={`neo-portfolio-panel mt-8 ${isSwitching ? "is-switching" : ""}`} role="tabpanel" aria-labelledby={`${portfolioId}-tab-${activeSection?.slug || firstTabSlug}`} aria-busy={isSwitching} tabIndex={0} inert={isSwitching}>
           {displayPortfolio.length && full ? (
             <div className="portfolio-video-grid">
-              {displayPortfolio.map((item) => (
-                <article className={`portfolio-video ${item.orientation === "vertical" ? "portfolio-video-vertical" : ""}`} key={item.id}>
-                  <PortfolioCard item={item} variant="wide" onPlay={playPortfolioItem} showCaption={false} responsiveThumbnail />
-                  <div className="portfolio-video-caption">
-                    <p>{item.creatorName}</p>
-                    <h3>{item.title}</h3>
-                    {item.uniqueSellingPoint !== "YouTube sample" ? <span>{item.tag || activeSection?.name}</span> : null}
-                  </div>
-                </article>
-              ))}
+              {displayPortfolio.map((item) => {
+                const videoSeo = activeSection ? getPortfolioVideoSeo(item, activeSection) : null;
+                return (
+                  <article className={`portfolio-video ${item.orientation === "vertical" ? "portfolio-video-vertical" : ""}`} key={item.id}>
+                    <PortfolioCard item={item} variant="wide" onPlay={playPortfolioItem} showCaption={false} responsiveThumbnail />
+                    <div className="portfolio-video-caption">
+                      <h3>{item.title}</h3>
+                      {item.uniqueSellingPoint !== "YouTube sample" ? <span>{item.tag || activeSection?.name}</span> : null}
+                      {videoSeo ? (
+                        <Link className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline underline-offset-4 transition hover:text-slate-950" to={videoSeo.path}>
+                          Video details
+                        </Link>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           ) : displayPortfolio.length ? (
             <PortfolioScroller ariaLabel={`${activeSection?.name || "Selected"} video reel`}>
@@ -1158,9 +1166,11 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
                   poster={playingItem.thumbnailUrl || undefined}
                   title={`${playingItem.title} video`}
                   controls
+                  controlsList="nodownload"
                   autoPlay
                   playsInline
                   preload="metadata"
+                  onContextMenu={(event) => event.preventDefault()}
                   onCanPlay={() => setIsPlayerLoading(false)}
                   onError={() => {
                     setIsPlayerLoading(false);
@@ -1262,6 +1272,14 @@ function PortfolioScroller({
     }, 1200);
   };
 
+  const resumeAutoScrollImmediately = () => {
+    if (resumeAutoRef.current !== null) {
+      window.clearTimeout(resumeAutoRef.current);
+      resumeAutoRef.current = null;
+    }
+    autoPausedRef.current = false;
+  };
+
   const resumeAutoScrollOnPointerLeave = () => {
     if (resumeAutoRef.current !== null) {
       window.clearTimeout(resumeAutoRef.current);
@@ -1345,9 +1363,11 @@ function PortfolioScroller({
     if (scroller.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
     drag.pointerId = -1;
     setIsDragging(false);
-    if (drag.didDrag && event.type !== "pointercancel") startMomentum();
+    const didDrag = drag.didDrag && event.type !== "pointercancel";
+    if (didDrag) startMomentum();
     drag.dragging = false;
-    scheduleAutoScroll();
+    if (didDrag) resumeAutoScrollImmediately();
+    else scheduleAutoScroll();
   };
 
   useEffect(() => {
@@ -1577,8 +1597,7 @@ function PortfolioCard({
       </span>
 
       {showCaption ? <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
-        <p className="yt-tag font-black uppercase text-white/70">{item.creatorName}</p>
-        <h3 className="neo-portfolio-card-title type-card-title mt-1 font-black text-white">{item.title}</h3>
+        <h3 className="neo-portfolio-card-title type-card-title font-black text-white">{item.title}</h3>
       </div> : <span className="portfolio-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M8 5v14l11-7z" /></svg></span>}
     </button>
   );
@@ -1798,7 +1817,7 @@ export function FAQSection() {
   return <FaqSection id="faq" items={faqs.map(([question, answer]) => ({ question, answer }))} />;
 }
 
-export function ContactSection({ compact = false, page = false, status, action = "/?index#contact", contactEmail = DEFAULT_CONTACT_EMAIL }: { compact?: boolean; page?: boolean; status?: "sent" | "security-error" | "invalid-error" | "delivery-error"; action?: string; contactEmail?: string }) {
+export function ContactSection({ compact = false, page = false, status, action = "/?index#contact", contactEmail = DEFAULT_CONTACT_EMAIL }: { compact?: boolean; page?: boolean; status?: "sent" | "security-error" | "invalid-error" | "delivery-error" | "blocked-error"; action?: string; contactEmail?: string }) {
   const [securityError, setSecurityError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -1875,6 +1894,7 @@ export function ContactSection({ compact = false, page = false, status, action =
           {securityError || status === "security-error" ? <p role="alert" className="rounded-xl bg-[#f6dfe2] px-4 py-3 yt-small font-black text-[#a91b27]">{securityError || "Security check failed. Please try again."}</p> : null}
           {status === "invalid-error" ? <p role="alert" className="rounded-xl bg-[#f6dfe2] px-4 py-3 yt-small font-black text-[#a91b27]">Enter a name, valid email, and a message of 20–1,200 characters, then try again.</p> : null}
           {status === "delivery-error" ? <p role="alert" className="rounded-xl bg-[#f6dfe2] px-4 py-3 yt-small font-black text-[#a91b27]">We couldn&apos;t save your inquiry. Please try again or email <a className="underline underline-offset-2" href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p> : null}
+          {status === "blocked-error" ? <p role="alert" className="rounded-xl bg-[#f6dfe2] px-4 py-3 yt-small font-black text-[#a91b27]">We couldn&apos;t accept an inquiry from this email address. Contact <a className="underline underline-offset-2" href={`mailto:${contactEmail}`}>{contactEmail}</a> if you think this is a mistake.</p> : null}
           <p className="neo-contact-response yt-small font-bold neo-muted">{page ? "Replies within 24 hours. No commitment to get in touch." : `${contactEmail} · Replies within 24 hours`}</p>
         </form>
         {page ? <ContactPageIntro contactEmail={contactEmail} /> : null}

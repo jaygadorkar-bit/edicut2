@@ -1,0 +1,2775 @@
+{
+  "generatedAt": "2026-11-15T10:37:19.513Z",
+  "origin": "https://edicut.com",
+  "mode": "full",
+  "sitemap": {
+    "url": "https://edicut.com/sitemap.xml",
+    "pageCount": 68,
+    "paths": [
+      "/",
+      "/why-hire-us",
+      "/services",
+      "/services/youtube-video-editing",
+      "/services/podcast-video-editing",
+      "/services/short-form-video-editing",
+      "/services/gaming-video-editing",
+      "/services/real-estate-video-editing",
+      "/services/youtube-thumbnail-design",
+      "/pricing",
+      "/pricing/monthly-packages",
+      "/portfolio",
+      "/faq",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/blog",
+      "/blog/how-to-choose-youtube-video-editing-service",
+      "/blog/youtube-video-editing-brief-checklist",
+      "/blog/repurpose-youtube-videos-into-shorts",
+      "/blog/3-reasons-why-you-should-hire-edicut",
+      "/blog/youtube-audience-retention-editing-checklist",
+      "/blog/video-podcast-editing-checklist",
+      "/pricing/creator",
+      "/pricing/creator-plus",
+      "/pricing/creator-pro",
+      "/pricing/short-form-video-editing",
+      "/pricing/single-creator",
+      "/pricing/single-feature",
+      "/portfolio/video/_GHgzUHB25Y",
+      "/portfolio/video/0VEP6p3uJQM",
+      "/portfolio/video/I2-Ju5pMAKc",
+      "/portfolio/video/Msmg4bTg2t8",
+      "/portfolio/video/c5L0LQm6418",
+      "/portfolio/video/g2VdmYEILyo",
+      "/portfolio/video/kQGreQLvNjU",
+      "/portfolio/video/TPmMrJ7RGgk",
+      "/portfolio/video/4hXYZVgRuQ4",
+      "/portfolio/video/Vzh50QSR0mw",
+      "/portfolio/video/NsjAGOso25A",
+      "/portfolio/video/BMtnwYpdOmo",
+      "/portfolio/video/-3xB6Kv1WDY",
+      "/portfolio/video/sKqS6cBLWLs",
+      "/portfolio/video/pJlzvpSGtzE",
+      "/portfolio/video/yzFd_A7tbg4",
+      "/portfolio/video/LiADHenPRRY",
+      "/portfolio/video/3rThsINb_9k",
+      "/portfolio/video/fCWQvH-I8Ac",
+      "/portfolio/video/nvThjL9x_cA",
+      "/portfolio/video/z5Q2dgibHBw",
+      "/portfolio/video/dDHtqtPg5Gw",
+      "/portfolio/video/Nunighw-jfY",
+      "/portfolio/video/krmddxGs4hQ",
+      "/portfolio/video/lPmzmb3OFN0",
+      "/portfolio/video/m3R-CzNuHEM",
+      "/portfolio/video/92OSZrH1cHQ",
+      "/portfolio/video/hb2zphjD0cs",
+      "/portfolio/video/w4Jt1nCgzJQ",
+      "/portfolio/video/q8HSdVYqr2M",
+      "/portfolio/video/0xpJWMHgFpM",
+      "/portfolio/video/sMLhKRY_lIA",
+      "/portfolio/video/XtxMI_lcVsw",
+      "/portfolio/video/XFr4-wNfipM",
+      "/portfolio/video/w2NljBZqMFA",
+      "/portfolio/video/JLBeUI9I_WU",
+      "/portfolio/video/3_hjM8kTMlg",
+      "/portfolio/video/QNnsPzvjRTI",
+      "/portfolio/video/zNDjnv24Aj8"
+    ]
+  },
+  "summary": {
+    "checkedPages": 68,
+    "checkedAssets": 12,
+    "issueCount": 0,
+    "passed": true
+  },
+  "pages": [
+    {
+      "path": "/",
+      "url": "https://edicut.com/",
+      "status": 200,
+      "canonical": "https://edicut.com/",
+      "title": "YouTube & Short-Form Video Editing Service | EdiCut",
+      "description": "Short-form video editing from $20 per video. YouTube and podcast editing, a 48-hour first-cut target, and a 14-day refund guarantee.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPoint",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services/gaming-video-editing",
+        "/services/podcast-video-editing",
+        "/services",
+        "/services/real-estate-video-editing",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/why-hire-us",
+      "url": "https://edicut.com/why-hire-us",
+      "status": 200,
+      "canonical": "https://edicut.com/why-hire-us",
+      "title": "Why Hire a YouTube Video Editor? | EdiCut",
+      "description": "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "AboutPage",
+        "ContactPoint",
+        "Organization",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services",
+      "url": "https://edicut.com/services",
+      "status": 200,
+      "canonical": "https://edicut.com/services",
+      "title": "Video Editing Services for Creators | EdiCut",
+      "description": "Explore EdiCut video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. Compare formats and find the service that fits your next upload.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "CollectionPage",
+        "ContactPoint",
+        "ItemList",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services/youtube-video-editing",
+        "/services/podcast-video-editing",
+        "/services/short-form-video-editing",
+        "/services/gaming-video-editing",
+        "/services/real-estate-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/youtube-video-editing",
+      "url": "https://edicut.com/services/youtube-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/youtube-video-editing",
+      "title": "YouTube Video Editor for Creators | EdiCut",
+      "description": "Looking for a video editor for your YouTube channel? EdiCut edits tutorials, commentary, reviews, education, and vlogs with clear scope and package options.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-thumbnail-design",
+        "/services/short-form-video-editing",
+        "/services/podcast-video-editing",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/podcast-video-editing",
+      "url": "https://edicut.com/services/podcast-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/podcast-video-editing",
+      "title": "Podcast Video Editing Services | EdiCut",
+      "description": "Shape interviews and video podcasts with EdiCut. Plan camera cuts, dialogue cleanup, episode structure, and optional social clips around your recording.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/short-form-video-editing",
+        "/services/youtube-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/blog/video-podcast-editing-checklist",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/short-form-video-editing",
+      "url": "https://edicut.com/services/short-form-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/short-form-video-editing",
+      "title": "Short-Form Video Editing for Shorts, Reels & TikTok | EdiCut",
+      "description": "Create focused Shorts, Reels, and TikTok videos with EdiCut. Plan hooks, vertical framing, readable captions, and cutdowns from longer recordings.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/pricing/short-form-video-editing",
+        "/services/podcast-video-editing",
+        "/services/youtube-video-editing",
+        "/services/gaming-video-editing",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/gaming-video-editing",
+      "url": "https://edicut.com/services/gaming-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/gaming-video-editing",
+      "title": "Gaming Video Editing Services for Creators | EdiCut",
+      "description": "Build gaming videos from gameplay, commentary, and stream recordings with EdiCut. Plan highlights, timing, sound, and channel style before the edit.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/real-estate-video-editing",
+      "url": "https://edicut.com/services/real-estate-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/services/real-estate-video-editing",
+      "title": "Real Estate Video Editing for Property Tours | EdiCut",
+      "description": "Edit property tours, listing videos, and agent content with EdiCut. Share walkthrough footage, property details, and brand references for a clear, platform-ready cut.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/services/youtube-thumbnail-design",
+      "url": "https://edicut.com/services/youtube-thumbnail-design",
+      "status": 200,
+      "canonical": "https://edicut.com/services/youtube-thumbnail-design",
+      "title": "YouTube Thumbnail Design for Creator Videos | EdiCut",
+      "description": "Plan a clear YouTube thumbnail with EdiCut. Align the concept with your video title, supply useful source images, and review the design at a small size.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "Service",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services",
+        "/services/youtube-video-editing",
+        "/services/gaming-video-editing",
+        "/services/podcast-video-editing",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/why-hire-us",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing",
+      "url": "https://edicut.com/pricing",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing",
+      "title": "Video Editing Pricing from $20/Video | EdiCut",
+      "description": "Reels, TikTok, and YouTube Shorts editing from $20/video, with a free thumbnail, 48-hour first cut, and 14-day refund guarantee.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "AggregateOffer",
+        "Answer",
+        "CollectionPage",
+        "ContactPoint",
+        "FAQPage",
+        "Offer",
+        "Organization",
+        "Question",
+        "Service",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/monthly-packages",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/monthly-packages",
+      "url": "https://edicut.com/pricing/monthly-packages",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/monthly-packages",
+      "title": "Monthly Video Editing from $400/mo | EdiCut",
+      "description": "Monthly YouTube and short-form video editing from $400/mo. Compare reserved hours, video capacity, editors, free thumbnails, and a 14-day refund.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "AggregateOffer",
+        "Answer",
+        "CollectionPage",
+        "ContactPoint",
+        "FAQPage",
+        "Offer",
+        "Organization",
+        "Question",
+        "Service",
+        "UnitPriceSpecification",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio",
+      "url": "https://edicut.com/portfolio",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio",
+      "title": "Video Editing Portfolio & Samples | EdiCut",
+      "description": "Video editing samples for talking head, Reels, Shorts, real estate, podcasts, and daily vlogs. Credited to VibeMotion Studios; these are not EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "CollectionPage",
+        "ContactPoint",
+        "Organization",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/portfolio/video/_GHgzUHB25Y",
+        "/portfolio/video/0VEP6p3uJQM",
+        "/portfolio/video/I2-Ju5pMAKc",
+        "/portfolio/video/Msmg4bTg2t8",
+        "/portfolio/video/c5L0LQm6418",
+        "/portfolio/video/g2VdmYEILyo",
+        "/portfolio/video/kQGreQLvNjU",
+        "/portfolio/video/TPmMrJ7RGgk",
+        "/portfolio/video/4hXYZVgRuQ4",
+        "/portfolio/video/Vzh50QSR0mw",
+        "/portfolio/video/NsjAGOso25A",
+        "/portfolio/video/BMtnwYpdOmo",
+        "/portfolio/video/-3xB6Kv1WDY",
+        "/portfolio/video/sKqS6cBLWLs",
+        "/portfolio/video/pJlzvpSGtzE",
+        "/portfolio/video/yzFd_A7tbg4",
+        "/portfolio/video/LiADHenPRRY",
+        "/portfolio/video/3rThsINb_9k",
+        "/portfolio/video/fCWQvH-I8Ac",
+        "/portfolio/video/nvThjL9x_cA",
+        "/portfolio/video/z5Q2dgibHBw",
+        "/portfolio/video/dDHtqtPg5Gw",
+        "/portfolio/video/Nunighw-jfY",
+        "/portfolio/video/krmddxGs4hQ",
+        "/portfolio/video/lPmzmb3OFN0",
+        "/portfolio/video/m3R-CzNuHEM",
+        "/portfolio/video/92OSZrH1cHQ",
+        "/portfolio/video/hb2zphjD0cs",
+        "/portfolio/video/w4Jt1nCgzJQ",
+        "/portfolio/video/q8HSdVYqr2M",
+        "/portfolio/video/0xpJWMHgFpM",
+        "/portfolio/video/sMLhKRY_lIA",
+        "/portfolio/video/XtxMI_lcVsw",
+        "/portfolio/video/XFr4-wNfipM",
+        "/portfolio/video/w2NljBZqMFA",
+        "/portfolio/video/JLBeUI9I_WU",
+        "/portfolio/video/3_hjM8kTMlg",
+        "/portfolio/video/QNnsPzvjRTI",
+        "/portfolio/video/zNDjnv24Aj8",
+        "/services/youtube-video-editing",
+        "/services/podcast-video-editing",
+        "/services/gaming-video-editing",
+        "/services/short-form-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/faq",
+      "url": "https://edicut.com/faq",
+      "status": 200,
+      "canonical": "https://edicut.com/faq",
+      "title": "Video Editing FAQs: Pricing & Process | EdiCut",
+      "description": "Find answers about video editing packages, footage, revisions, turnaround, and delivery for YouTube videos, Shorts, podcasts, and gaming.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPoint",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/contact",
+      "url": "https://edicut.com/contact",
+      "status": 200,
+      "canonical": "https://edicut.com/contact",
+      "title": "Contact Our Video Editing Team | EdiCut",
+      "description": "Tell EdiCut about your next YouTube, podcast, Shorts, or gaming video. Share your footage, format, and schedule to discuss a suitable editing service and package.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPage",
+        "ContactPoint",
+        "Organization",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/privacy",
+      "url": "https://edicut.com/privacy",
+      "status": 200,
+      "canonical": "https://edicut.com/privacy",
+      "title": "Privacy Policy | EdiCut",
+      "description": "Read how EdiCut handles account details, creator project data, source-footage links, billing information, and confidential materials.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPoint",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/terms",
+      "url": "https://edicut.com/terms",
+      "status": 200,
+      "canonical": "https://edicut.com/terms",
+      "title": "Terms of Service | EdiCut",
+      "description": "Review EdiCut service scope, video editing plans, estimates, project billing, revisions, refunds, and cancellation terms.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "ContactPoint",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog",
+      "url": "https://edicut.com/blog",
+      "status": 200,
+      "canonical": "https://edicut.com/blog",
+      "title": "Video Editing Guides & Studio Insights | EdiCut Blog",
+      "description": "Explore EdiCut’s video editing guides and studio insights: choose an editing partner, plan your brief, repurpose videos, and understand our service.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "CollectionPage",
+        "ContactPoint",
+        "ItemList",
+        "ListItem",
+        "Organization",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/video-podcast-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/choose-editing-partner.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/how-to-choose-youtube-video-editing-service",
+      "url": "https://edicut.com/blog/how-to-choose-youtube-video-editing-service",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/how-to-choose-youtube-video-editing-service",
+      "title": "How to Choose a YouTube Video Editing Service | EdiCut",
+      "description": "Compare YouTube video editing services by portfolio, scope, revisions, and review workflow. Use EdiCut’s checklist to choose an editor for your channel.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/video-podcast-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/choose-editing-partner.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/youtube-video-editing-brief-checklist",
+      "url": "https://edicut.com/blog/youtube-video-editing-brief-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/youtube-video-editing-brief-checklist",
+      "title": "YouTube Video Editing Brief Checklist + Sample | EdiCut",
+      "description": "Use EdiCut’s YouTube video editing brief checklist and sample to share your audience, footage, style references, deliverables, and clear revision notes.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/video-brief-checklist.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/repurpose-youtube-videos-into-shorts",
+      "url": "https://edicut.com/blog/repurpose-youtube-videos-into-shorts",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/repurpose-youtube-videos-into-shorts",
+      "title": "How to Repurpose YouTube Videos Into Shorts | EdiCut",
+      "description": "Learn how to repurpose YouTube videos into Shorts: select a complete idea, reframe for vertical viewing, check captions, and plan the edit with EdiCut.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/services/short-form-video-editing",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/creator-video-to-shorts.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/3-reasons-why-you-should-hire-edicut",
+      "url": "https://edicut.com/blog/3-reasons-why-you-should-hire-edicut",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/3-reasons-why-you-should-hire-edicut",
+      "title": "EdiCut Video Editing: 3 Reasons for Creators",
+      "description": "Explore EdiCut’s video editing service: project management, thoughtful craft with human review, and clear single-video or monthly packages for YouTube creators.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/edicut-editing-team.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/youtube-audience-retention-editing-checklist",
+      "url": "https://edicut.com/blog/youtube-audience-retention-editing-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/youtube-audience-retention-editing-checklist",
+      "title": "YouTube Audience Retention Editing Checklist | EdiCut",
+      "description": "Use this YouTube audience retention editing checklist to review openings, pacing, visuals, and sound, then turn observations into clear notes for your editor.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/youtube-video-editing",
+        "/services/youtube-thumbnail-design",
+        "/blog/video-podcast-editing-checklist",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/audience-retention-editing.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/blog/video-podcast-editing-checklist",
+      "url": "https://edicut.com/blog/video-podcast-editing-checklist",
+      "status": 200,
+      "canonical": "https://edicut.com/blog/video-podcast-editing-checklist",
+      "title": "Video Podcast Editing Checklist for Creators | EdiCut",
+      "description": "Prepare a video podcast edit with this checklist for camera files, separate audio, sync, conversation cuts, captions, full episodes, clips, and final review.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "Blog",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/blog",
+        "/services/podcast-video-editing",
+        "/blog/youtube-video-editing-brief-checklist",
+        "/blog/youtube-audience-retention-editing-checklist",
+        "/blog/repurpose-youtube-videos-into-shorts",
+        "/blog/how-to-choose-youtube-video-editing-service",
+        "/blog/3-reasons-why-you-should-hire-edicut",
+        "/why-hire-us",
+        "/services",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/blog/video-podcast-workflow.webp",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/creator",
+      "url": "https://edicut.com/pricing/creator",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator",
+      "title": "Essential Monthly Video Editing Package | EdiCut",
+      "description": "Essential: 96 editing hours per month for 4–6 estimated videos, from $400/month. Compare scope, revisions, and included thumbnails.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "QuantitativeValue",
+        "Service",
+        "UnitPriceSpecification",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/creator-plus",
+      "url": "https://edicut.com/pricing/creator-plus",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator-plus",
+      "title": "Pro Monthly Video Editing Package | EdiCut",
+      "description": "Pro: 192 editing hours per month for 8–12 estimated videos, from $720/month. Compare scope, revisions, and included thumbnails.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "QuantitativeValue",
+        "Service",
+        "UnitPriceSpecification",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/creator-pro",
+      "url": "https://edicut.com/pricing/creator-pro",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/creator-pro",
+      "title": "Max Monthly Video Editing Package | EdiCut",
+      "description": "Max: 384 editing hours per month for 16–24 estimated videos, from $1,440/month. Compare scope, revisions, and included thumbnails.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "QuantitativeValue",
+        "Service",
+        "UnitPriceSpecification",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/short-form-video-editing",
+      "url": "https://edicut.com/pricing/short-form-video-editing",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/short-form-video-editing",
+      "title": "Short-Form Video Editing | Reels, TikTok & Shorts | EdiCut",
+      "description": "Get a captioned video edit for Reels, TikTok, or YouTube Shorts from $20. Includes up to 60 seconds, a thumbnail, and 2 revision rounds.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "Service",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/services/short-form-video-editing",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/single-creator",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/single-creator",
+      "url": "https://edicut.com/pricing/single-creator",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/single-creator",
+      "title": "Creator Video Editing Package | EdiCut",
+      "description": "Creator Video: up to 8 minutes finished video from up to 60 minutes of footage, from $80. Includes 2 revision rounds and a thumbnail.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "Service",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-feature",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/pricing/single-feature",
+      "url": "https://edicut.com/pricing/single-feature",
+      "status": 200,
+      "canonical": "https://edicut.com/pricing/single-feature",
+      "title": "Feature Video Editing Package | EdiCut",
+      "description": "Feature Video: up to 30 minutes finished video from up to 240 minutes of footage, from $200. Includes 3 revision rounds and a thumbnail.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "Service",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/pricing/creator",
+        "/pricing/creator-plus",
+        "/pricing/creator-pro",
+        "/pricing/short-form-video-editing",
+        "/pricing/single-creator",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/images/edicut-homepage-share-2026.png",
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+        "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/_GHgzUHB25Y",
+      "url": "https://edicut.com/portfolio/video/_GHgzUHB25Y",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/_GHgzUHB25Y",
+      "title": "Talking-Head Demo 1 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 1, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/0VEP6p3uJQM",
+      "url": "https://edicut.com/portfolio/video/0VEP6p3uJQM",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/0VEP6p3uJQM",
+      "title": "Talking-Head Demo 2 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 2, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/I2-Ju5pMAKc",
+      "url": "https://edicut.com/portfolio/video/I2-Ju5pMAKc",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/I2-Ju5pMAKc",
+      "title": "Talking-Head Demo 3 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 3, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/Msmg4bTg2t8",
+      "url": "https://edicut.com/portfolio/video/Msmg4bTg2t8",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/Msmg4bTg2t8",
+      "title": "Talking-Head Demo 4 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 4, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/c5L0LQm6418",
+      "url": "https://edicut.com/portfolio/video/c5L0LQm6418",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/c5L0LQm6418",
+      "title": "Talking-Head Demo 5 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 5, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/g2VdmYEILyo",
+      "url": "https://edicut.com/portfolio/video/g2VdmYEILyo",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/g2VdmYEILyo",
+      "title": "Talking-Head Demo 6 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 6, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/kQGreQLvNjU",
+      "url": "https://edicut.com/portfolio/video/kQGreQLvNjU",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/kQGreQLvNjU",
+      "title": "Talking-Head Demo 7 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 7, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/TPmMrJ7RGgk",
+      "url": "https://edicut.com/portfolio/video/TPmMrJ7RGgk",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/TPmMrJ7RGgk",
+      "title": "Talking-Head Demo 8 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 8, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/4hXYZVgRuQ4",
+      "url": "https://edicut.com/portfolio/video/4hXYZVgRuQ4",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/4hXYZVgRuQ4",
+      "title": "Talking-Head Demo 9 | Talking Head Video Editing | EdiCut",
+      "description": "Watch Talking-Head Demo 9, a talking head video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/Vzh50QSR0mw",
+      "url": "https://edicut.com/portfolio/video/Vzh50QSR0mw",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/Vzh50QSR0mw",
+      "title": "Shorts & Reels 1 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 1, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/NsjAGOso25A",
+      "url": "https://edicut.com/portfolio/video/NsjAGOso25A",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/NsjAGOso25A",
+      "title": "Shorts & Reels 2 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 2, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/BMtnwYpdOmo",
+      "url": "https://edicut.com/portfolio/video/BMtnwYpdOmo",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/BMtnwYpdOmo",
+      "title": "Shorts & Reels 3 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 3, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/-3xB6Kv1WDY",
+      "url": "https://edicut.com/portfolio/video/-3xB6Kv1WDY",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/-3xB6Kv1WDY",
+      "title": "Shorts & Reels 4 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 4, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/sKqS6cBLWLs",
+      "url": "https://edicut.com/portfolio/video/sKqS6cBLWLs",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/sKqS6cBLWLs",
+      "title": "Shorts & Reels 5 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 5, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/pJlzvpSGtzE",
+      "url": "https://edicut.com/portfolio/video/pJlzvpSGtzE",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/pJlzvpSGtzE",
+      "title": "Shorts & Reels 6 | Reels and Shorts Video Editing | EdiCut",
+      "description": "Watch Shorts & Reels 6, a vertical Reels and Shorts video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/yzFd_A7tbg4",
+      "url": "https://edicut.com/portfolio/video/yzFd_A7tbg4",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/yzFd_A7tbg4",
+      "title": "Real Estate 1 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 1, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/LiADHenPRRY",
+      "url": "https://edicut.com/portfolio/video/LiADHenPRRY",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/LiADHenPRRY",
+      "title": "Real Estate 2 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 2, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/3rThsINb_9k",
+      "url": "https://edicut.com/portfolio/video/3rThsINb_9k",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/3rThsINb_9k",
+      "title": "Real Estate 3 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 3, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/fCWQvH-I8Ac",
+      "url": "https://edicut.com/portfolio/video/fCWQvH-I8Ac",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/fCWQvH-I8Ac",
+      "title": "Real Estate 4 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 4, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/nvThjL9x_cA",
+      "url": "https://edicut.com/portfolio/video/nvThjL9x_cA",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/nvThjL9x_cA",
+      "title": "Real Estate 5 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 5, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/z5Q2dgibHBw",
+      "url": "https://edicut.com/portfolio/video/z5Q2dgibHBw",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/z5Q2dgibHBw",
+      "title": "Real Estate 6 | Real Estate Video Editing | EdiCut",
+      "description": "Watch Real Estate 6, a real estate video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/dDHtqtPg5Gw",
+      "url": "https://edicut.com/portfolio/video/dDHtqtPg5Gw",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/dDHtqtPg5Gw",
+      "title": "Podcast 1 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 1, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/Nunighw-jfY",
+      "url": "https://edicut.com/portfolio/video/Nunighw-jfY",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/Nunighw-jfY",
+      "title": "Podcast 2 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 2, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/krmddxGs4hQ",
+      "url": "https://edicut.com/portfolio/video/krmddxGs4hQ",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/krmddxGs4hQ",
+      "title": "Podcast 3 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 3, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/lPmzmb3OFN0",
+      "url": "https://edicut.com/portfolio/video/lPmzmb3OFN0",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/lPmzmb3OFN0",
+      "title": "Podcast 4 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 4, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/m3R-CzNuHEM",
+      "url": "https://edicut.com/portfolio/video/m3R-CzNuHEM",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/m3R-CzNuHEM",
+      "title": "Podcast 5 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 5, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/92OSZrH1cHQ",
+      "url": "https://edicut.com/portfolio/video/92OSZrH1cHQ",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/92OSZrH1cHQ",
+      "title": "Podcast 6 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 6, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/hb2zphjD0cs",
+      "url": "https://edicut.com/portfolio/video/hb2zphjD0cs",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/hb2zphjD0cs",
+      "title": "Podcast 7 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 7, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/w4Jt1nCgzJQ",
+      "url": "https://edicut.com/portfolio/video/w4Jt1nCgzJQ",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/w4Jt1nCgzJQ",
+      "title": "Podcast 8 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 8, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/q8HSdVYqr2M",
+      "url": "https://edicut.com/portfolio/video/q8HSdVYqr2M",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/q8HSdVYqr2M",
+      "title": "Podcast 9 | Podcast Video Editing | EdiCut",
+      "description": "Watch Podcast 9, a podcast video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/0xpJWMHgFpM",
+      "url": "https://edicut.com/portfolio/video/0xpJWMHgFpM",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/0xpJWMHgFpM",
+      "title": "Daily Vlog 1 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 1, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/sMLhKRY_lIA",
+      "url": "https://edicut.com/portfolio/video/sMLhKRY_lIA",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/sMLhKRY_lIA",
+      "title": "Daily Vlog 2 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 2, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/XtxMI_lcVsw",
+      "url": "https://edicut.com/portfolio/video/XtxMI_lcVsw",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/XtxMI_lcVsw",
+      "title": "Daily Vlog 3 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 3, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/XFr4-wNfipM",
+      "url": "https://edicut.com/portfolio/video/XFr4-wNfipM",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/XFr4-wNfipM",
+      "title": "Daily Vlog 4 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 4, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/w2NljBZqMFA",
+      "url": "https://edicut.com/portfolio/video/w2NljBZqMFA",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/w2NljBZqMFA",
+      "title": "Daily Vlog 5 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 5, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/JLBeUI9I_WU",
+      "url": "https://edicut.com/portfolio/video/JLBeUI9I_WU",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/JLBeUI9I_WU",
+      "title": "Daily Vlog 6 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 6, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/3_hjM8kTMlg",
+      "url": "https://edicut.com/portfolio/video/3_hjM8kTMlg",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/3_hjM8kTMlg",
+      "title": "Daily Vlog 7 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 7, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/QNnsPzvjRTI",
+      "url": "https://edicut.com/portfolio/video/QNnsPzvjRTI",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/QNnsPzvjRTI",
+      "title": "Daily Vlog 8 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 8, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    },
+    {
+      "path": "/portfolio/video/zNDjnv24Aj8",
+      "url": "https://edicut.com/portfolio/video/zNDjnv24Aj8",
+      "status": 200,
+      "canonical": "https://edicut.com/portfolio/video/zNDjnv24Aj8",
+      "title": "Daily Vlog 9 | Daily Vlog Video Editing | EdiCut",
+      "description": "Watch Daily Vlog 9, a daily vlog video editing sample by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.",
+      "h1Count": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "ContactPoint",
+        "ListItem",
+        "Organization",
+        "VideoObject",
+        "WebPage",
+        "WebSite"
+      ],
+      "outgoingInternalLinks": [
+        "/",
+        "/pricing",
+        "/portfolio",
+        "/contact",
+        "/why-hire-us",
+        "/services",
+        "/blog",
+        "/faq",
+        "/privacy",
+        "/terms"
+      ],
+      "assets": [
+        "https://edicut.com/favicon.ico?v=d8469f69",
+        "https://edicut.com/favicon.svg?v=31b9f7e0",
+        "https://edicut.com/icons/edicut-logo.svg"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "url": "https://edicut.com/images/edicut-homepage-share-2026.png",
+      "status": 200,
+      "contentType": "image/png"
+    },
+    {
+      "url": "https://edicut.com/favicon.ico?v=d8469f69",
+      "status": 200,
+      "contentType": "image/vnd.microsoft.icon"
+    },
+    {
+      "url": "https://edicut.com/favicon.svg?v=31b9f7e0",
+      "status": 200,
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "https://edicut.com/icons/edicut-logo.svg",
+      "status": 200,
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "https://edicut.com/media/short-form-editing-hero-poster-v8-720p.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/media/short-form-editing-hero-45s-v8-720p.mp4",
+      "status": 200,
+      "contentType": "video/mp4"
+    },
+    {
+      "url": "https://edicut.com/images/blog/choose-editing-partner.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/video-brief-checklist.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/creator-video-to-shorts.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/edicut-editing-team.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/audience-retention-editing.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    },
+    {
+      "url": "https://edicut.com/images/blog/video-podcast-workflow.webp",
+      "status": 200,
+      "contentType": "image/webp"
+    }
+  ],
+  "redirects": [
+    {
+      "url": "https://edicut.com/services/?utm_source=seo-audit",
+      "status": 308,
+      "location": "https://edicut.com/services?utm_source=seo-audit"
+    },
+    {
+      "url": "https://edicut.com/pricing/creator-plus/?utm_source=seo-audit",
+      "status": 308,
+      "location": "https://edicut.com/pricing/creator-plus?utm_source=seo-audit"
+    }
+  ],
+  "unknown404": {
+    "url": "https://edicut.com/seo-audit-missing-1794739044123",
+    "status": 404,
+    "robots": "noindex, nofollow, noarchive",
+    "cacheControl": "no-store"
+  },
+  "signin": {
+    "url": "https://edicut.com/signin",
+    "finalUrl": "https://edicut.com/signin",
+    "status": 200,
+    "robots": "noindex, nofollow, noarchive",
+    "metaRobots": "noindex, nofollow, noarchive"
+  },
+  "issues": []
+}

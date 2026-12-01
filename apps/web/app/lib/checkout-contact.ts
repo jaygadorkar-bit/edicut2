@@ -2,7 +2,22 @@
 const countryCodes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 export const CHECKOUT_COUNTRIES = countryCodes.map(code => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name));
-export const countryName = (code: string) => names.of(code) ?? code;
+export const countryName = (code: string | null | undefined) => {
+  const trimmed = code?.trim() ?? "";
+  if (!trimmed) return "Not provided";
+  if (!/^[A-Za-z]{2}$/.test(trimmed)) return trimmed;
+  return names.of(trimmed.toUpperCase()) ?? trimmed;
+};
+
+export function resolveCountryCode(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "";
+  const upper = trimmed.toUpperCase();
+  if (countryCodes.includes(upper)) return upper;
+  const lowered = trimmed.toLowerCase();
+  const matched = CHECKOUT_COUNTRIES.find(country => country.name.toLowerCase() === lowered);
+  return matched?.code ?? "";
+}
 
 // Calling prefixes from Google's libphonenumber metadata, matched to the countries listed above.
 const callingCodePairs = `
@@ -48,4 +63,64 @@ export function validateCheckoutContact(countryValue: string, phoneValue: string
   const phone = raw.replace(/[\s().-]/g, "");
   if (!/^\+[1-9]\d{6,14}$/.test(phone)) return { error: "Enter a phone number with its country code, for example +8801712345678." } as const;
   return { country, phone } as const;
+}
+
+export type CardBillingDetails = {
+  fullName: string;
+  email: string;
+  country: string;
+  phone: string;
+  address: string;
+  zipCode: string;
+};
+
+export type CardBillingFieldErrors = Partial<Record<keyof CardBillingDetails, string>>;
+
+export function validateCardBillingDetails(input: Partial<Record<keyof CardBillingDetails, string>>) {
+  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
+  const email = (input.email ?? "").trim().toLowerCase();
+  const country = (input.country ?? "").trim().toUpperCase();
+  const rawPhone = (input.phone ?? "").trim().replace(/\s+/g, " ");
+  const address = (input.address ?? "").trim().replace(/\s+/g, " ");
+  const zipCode = (input.zipCode ?? "").trim().replace(/\s+/g, " ");
+  const fieldErrors: CardBillingFieldErrors = {};
+
+  if (fullName.length < 2 || fullName.length > 120) {
+    fieldErrors.fullName = "Enter your full name (2 to 120 characters).";
+  }
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    fieldErrors.email = "Enter a valid email address for your payment link.";
+  }
+  if (!countryCodes.includes(country)) {
+    fieldErrors.country = "Choose your country.";
+  }
+  const normalizedPhone = rawPhone.replace(/[\s().-]/g, "");
+  if (!rawPhone || rawPhone.length > 32 || !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
+    fieldErrors.phone = "Enter a phone number with its country code, for example +12025550123.";
+  }
+  if (address.length < 5 || address.length > 300) {
+    fieldErrors.address = "Enter your full street address (at least 5 characters).";
+  }
+  if (zipCode.length < 2 || zipCode.length > 32 || !/^[A-Za-z0-9][A-Za-z0-9\s-]{1,31}$/.test(zipCode)) {
+    fieldErrors.zipCode = "Enter a valid ZIP or postal code.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      error: "Please check the highlighted billing details and try again.",
+      fieldErrors,
+      values: { fullName, email, country, phone: rawPhone, address, zipCode },
+    } as const;
+  }
+
+  return {
+    value: {
+      fullName,
+      email,
+      country,
+      phone: normalizedPhone,
+      address,
+      zipCode,
+    } satisfies CardBillingDetails,
+  } as const;
 }

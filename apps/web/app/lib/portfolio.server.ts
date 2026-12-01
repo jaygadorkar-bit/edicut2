@@ -183,9 +183,8 @@ export function publicPortfolioSections(sections: PortfolioSection[]) {
   const hasActiveSavedVideos = sections.some((section) => section.active && section.videos.length > 0);
   const hasUsableSavedVideos = filteredSections.some((section) => section.videos.length > 0);
 
-  // The existing built-in sections are explicitly labeled as reference samples
-  // and have verified public channel attribution. Preserve a useful gallery if
-  // every active saved item is a broken or mislabeled placeholder.
+  // Built-in sections are labeled as reference samples and credited to their
+  // source portfolio. Preserve the gallery if saved items are all unusable.
   if (hasActiveSavedVideos && !hasUsableSavedVideos) {
     return filterPublicPortfolioSections(defaultPortfolioSections);
   }

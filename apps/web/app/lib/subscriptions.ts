@@ -35,6 +35,7 @@ export type SingleVideoPackage = PackageBase & {
 };
 
 export const SHORT_FORM_PACKAGE_SLUG = "short-form-video-editing";
+export const PAYMENT_TEST_PACKAGE_SLUG = "payment-test";
 export const INCLUDED_PACKAGE_THUMBNAIL = "Free thumbnail included with every video edit";
 
 export type EditingPackage = SubscriptionPackage | SingleVideoPackage;
@@ -222,6 +223,29 @@ const LEGACY_STUDIO_SINGLE_PACKAGE: SingleVideoPackage = {
 /** Includes the retired Studio SKU only so clients can submit projects from already-paid orders. */
 export function getProjectFulfillmentPackage(slug: string) {
   return getCatalogPackage(slug) ?? (slug === LEGACY_STUDIO_SINGLE_PACKAGE.slug ? LEGACY_STUDIO_SINGLE_PACKAGE : undefined);
+}
+
+/** Internal $1 checkout package for payment gateway testing; excluded from public pricing and project fulfillment. */
+export const PAYMENT_TEST_PACKAGE: SingleVideoPackage = {
+  packageType: "single",
+  name: "Payment Gateway Test",
+  slug: PAYMENT_TEST_PACKAGE_SLUG,
+  description: "Internal $1.00 test package for verifying payment gateway checkout and webhook flows.",
+  badge: "Internal test",
+  bestFor: "Payment gateway verification",
+  videoFormat: "Gateway test order",
+  finishedLength: "N/A (test only)",
+  maxFinishedSeconds: 0,
+  rawFootageLimit: "N/A (test only)",
+  revisionRounds: 0,
+  firstCutHours: 0,
+  features: ["$1.00 USD test charge", "Excluded from public frontend", "No editing deliverables"],
+  deliverables: ["Payment gateway test transaction only"],
+  basePrice: 1,
+};
+
+export function getHiddenCheckoutPackage(slug: string): EditingPackage | undefined {
+  return slug === PAYMENT_TEST_PACKAGE_SLUG ? PAYMENT_TEST_PACKAGE : undefined;
 }
 
 export function getFinishedLengthLimitSeconds(editingPackage: SingleVideoPackage) {

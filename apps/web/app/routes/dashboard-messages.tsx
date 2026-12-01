@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { redirect, useLoaderData } from "react-router";
 import { and, count as drizzleCount, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { configureGmailRuntimeEnv, sendMailViaGmail } from "@edicut/platform-core/lib/gmail";
-import { contactMessages } from "@edicut/db/schema";
+import { contactEmailBlacklist, contactMessages } from "@edicut/db/schema";
 import { getDbFromContext } from "../lib/db.server";
 import { requireContactInboxAccess } from "../lib/contact-inbox-access.server";
 import { isSameSiteMutation } from "../lib/customer-subscriptions.server";
@@ -13,6 +13,7 @@ import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protect
 import { readMutationForm } from "../lib/mutation-request.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
 import { getContactInboxRecordFilter } from "../lib/contact-message-filters.server";
+import { addContactEmailToBlacklist, normalizeContactEmail, removeContactEmailFromBlacklist } from "../lib/contact-email-blacklist.server";
 
 const PAGE_SIZE = 10;
 const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -25,14 +26,14 @@ type MessageFilter = "all" | "replied" | "unreplied";
 export const meta: MetaFunction = () => [{ title: "Enquiries | EdiCut" }, { name: "robots", content: "noindex,nofollow" }];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }; }
 
-export async function loader({ request, context }: LoaderFunctionArgs) {
-  const { user, db, allowedFeatures } = await requireDashboardUser(request, context);
-  const url = new URL(request.url);
+export async function loader({ request, url, context }: LoaderFunctionArgs) {
+  const { user, db, allowedFeatures } = await requireDashboardUser(request, context, url);
   // Clear the one-time fallback alert emitted by an older inbox action. It has
   // no actionable detail and otherwise survives every reload of the page.
   if (url.searchParams.getAll("error").length === 1 && url.searchParams.get("error") === "Unknown messages action.") {
-    url.searchParams.delete("error");
-    return redirect(`${url.pathname}${url.search}`, { headers: { "Cache-Control": "no-store" } });
+    const cleanUrl = new URL(url);
+    cleanUrl.searchParams.delete("error");
+    return redirect(`${cleanUrl.pathname}${cleanUrl.search}`, { headers: { "Cache-Control": "no-store" } });
   }
   const filter = getFilter(url.searchParams.get("filter"));
   const requestedPage = getPositivePage(url.searchParams.get("page"));
@@ -45,11 +46,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     return redirect(`/dashboard/messages/export?filter=${filter}`, { headers: { "Cache-Control": "no-store" } });
   }
 
-  const [totalResult, repliedResult, unrepliedResult, unreadResult] = await Promise.all([
+  const [totalResult, repliedResult, unrepliedResult, unreadResult, blockedEmails] = await Promise.all([
     db.select({ count: drizzleCount() }).from(contactMessages).where(whereClause),
     db.select({ count: drizzleCount() }).from(contactMessages).where(and(inboxRecordFilter, isNotNull(contactMessages.repliedAt))),
     db.select({ count: drizzleCount() }).from(contactMessages).where(and(inboxRecordFilter, isNull(contactMessages.repliedAt))),
     db.select({ count: drizzleCount() }).from(contactMessages).where(and(inboxRecordFilter, isNull(contactMessages.repliedAt), ne(contactMessages.status, "read"))),
+    db.select({ email: contactEmailBlacklist.email, createdAt: contactEmailBlacklist.createdAt }).from(contactEmailBlacklist).orderBy(desc(contactEmailBlacklist.createdAt)),
   ]);
 
   const total = Number(totalResult[0]?.count || 0);
@@ -62,6 +64,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     user,
     allowedFeatures,
     messages,
+    blockedEmails,
     filter,
     page,
     pageSize: PAGE_SIZE,
@@ -75,13 +78,13 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request, context }: ActionFunctionArgs) {
+export async function action({ request, url, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
   if (requestBodyExceedsLimit(request, MAX_IMPORT_BYTES)) {
     return redirect(withFlash("/dashboard/messages", "error", "The request is too large. Imports are limited to 1 MB."));
   }
 
-  const { db, user } = await requireDashboardUser(request, context);
+  const { db, user } = await requireDashboardUser(request, context, url);
   const actionLimit = await consumeUsageLimit({
     context,
     request,
@@ -104,6 +107,31 @@ export async function action({ request, context }: ActionFunctionArgs) {
   if (!formData) return redirect(withFlash("/dashboard/messages", "error", "This enquiry form could not be read. Imports are limited to 1 MB."));
   const intent = String(formData.get("intent") || "");
   const returnTo = safeReturnTo(String(formData.get("returnTo") || "/dashboard/messages"));
+
+  if (intent === "add-blocked-email") {
+    const email = normalizeContactEmail(String(formData.get("email") || ""));
+    if (!email) return redirect(withFlash(returnTo, "error", "Enter a valid email address to block."));
+    await addContactEmailToBlacklist(db, email);
+    return redirect(withFlash(returnTo, "flash", `Blocked ${email}. New enquiries from this address will be rejected.`));
+  }
+
+  if (intent === "block-sender") {
+    const messageId = String(formData.get("messageId") || "");
+    if (!isWorkspaceRecordId(messageId)) return redirect(withFlash(returnTo, "error", "Choose a valid enquiry."));
+    const [message] = await db.select({ email: contactMessages.email }).from(contactMessages)
+      .where(and(eq(contactMessages.id, messageId), getContactInboxRecordFilter())).limit(1);
+    if (!message) return redirect(withFlash(returnTo, "error", "Enquiry not found."));
+    const email = await addContactEmailToBlacklist(db, message.email);
+    if (!email) return redirect(withFlash(returnTo, "error", "This enquiry does not have a valid email address."));
+    return redirect(withFlash(returnTo, "flash", `Blocked ${email}. New enquiries from this address will be rejected.`));
+  }
+
+  if (intent === "remove-blocked-email") {
+    const email = normalizeContactEmail(String(formData.get("email") || ""));
+    if (!email) return redirect(withFlash(returnTo, "error", "Choose a valid blocked email address."));
+    await removeContactEmailFromBlacklist(db, email);
+    return redirect(withFlash(returnTo, "flash", `Unblocked ${email}.`));
+  }
 
   if (intent === "mark-read") {
     const ids = Array.from(new Set(formData.getAll("messageIds").map(String).filter(id => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))));
@@ -174,7 +202,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
   }
 
   if (intent === "bulk-delete") {
-    const ids = Array.from(new Set(formData.getAll("messageIds").map(String).filter(Boolean)));
+    const ids = Array.from(new Set(formData.getAll("messageIds").map(String).filter(isWorkspaceRecordId)));
     if (!ids.length) {
       return redirect(withFlash(returnTo, "error", "Select at least one message to delete."));
     }
@@ -189,6 +217,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
       return redirect(withFlash(returnTo, "error", "No matching enquiries were found to delete."));
     }
     return redirect(withFlash(returnTo, "flash", `Deleted ${deletedMessages.length} message${deletedMessages.length === 1 ? "" : "s"}.`));
+  }
+
+  if (intent === "delete") {
+    const messageId = String(formData.get("messageId") || "");
+    if (!isWorkspaceRecordId(messageId)) return redirect(withFlash(returnTo, "error", "Choose a valid enquiry to delete."));
+    const deletedMessages = await db.delete(contactMessages)
+      .where(and(eq(contactMessages.id, messageId), getContactInboxRecordFilter()))
+      .returning({ id: contactMessages.id });
+    if (!deletedMessages.length) return redirect(withFlash(returnTo, "error", "No matching enquiry was found to delete."));
+    return redirect(withFlash(returnTo, "flash", "Deleted 1 enquiry."));
   }
 
   if (intent === "import") {
@@ -219,9 +257,9 @@ export default function DashboardMessagesRoute() {
   return <EnquiriesInbox data={useLoaderData<typeof loader>()} />;
 }
 
-async function requireDashboardUser(request: Request, context: LoaderContext) {
+async function requireDashboardUser(request: Request, context: LoaderContext, url: URL) {
   const db = getDbFromContext(context);
-  return requireContactInboxAccess(request, db, context);
+  return requireContactInboxAccess(request, db, context, url);
 }
 
 function getFilter(value: string | null): MessageFilter {

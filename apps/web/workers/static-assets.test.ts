@@ -53,4 +53,12 @@ describe("Worker static asset routing", () => {
     expect(shouldServeStaticPublicPage("GET", "/dashboard")).toBe(false);
     expect(shouldServeStaticPublicPage("POST", "/")).toBe(false);
   });
+
+  it("only serves prerendered HTML for visitors without session credentials", () => {
+    expect(shouldServeStaticPublicPage("GET", "/faq", new Headers({ Cookie: "preferences=1" }))).toBe(true);
+    expect(shouldServeStaticPublicPage("GET", "/faq", new Headers({ Cookie: "preferences=1; _session=customer" }))).toBe(false);
+    expect(shouldServeStaticPublicPage("HEAD", "/blog", new Headers({ Cookie: "_edicut_admin=admin" }))).toBe(false);
+    expect(shouldServeStaticPublicPage("GET", "/faq.data")).toBe(false);
+    expect(shouldServeStaticPublicPage("GET", "/_.data")).toBe(false);
+  });
 });

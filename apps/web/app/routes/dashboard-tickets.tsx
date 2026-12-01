@@ -10,8 +10,8 @@ import chatStyles from '../styles/chat.css?url';
 export const links = () => [{ rel: 'stylesheet', href: chatStyles }];
 export const meta: MetaFunction = () => [{ title: 'Support tickets | EdiCut' }, { name: 'robots', content: 'noindex,nofollow' }];
 export const headers = () => ({ 'Cache-Control': 'no-store' });
-export async function loader({ request, context }: LoaderFunctionArgs) {
-  const { db, actor } = await requireChatActor(request, context);
+export async function loader({ request, url, context }: LoaderFunctionArgs) {
+  const { db, actor } = await requireChatActor(request, context, false, url);
   if (actor.role === 'project_manager') throw redirect('/dashboard/chat');
   const chat = createChatStore(db, context);
   const features = getAllowedDashboardFeatures(actor.role, await getRoleFeatureAccessSettings(db, context));

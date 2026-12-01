@@ -1,21 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
-import { ArrowDownToLine, Check, Copy, FileImage, Pencil, Search, Trash2, Upload, X } from "lucide-react";
+import { desc, eq } from "drizzle-orm";
+import { ArrowDownToLine, Check, Copy, FileImage, FileText, Pencil, Plus, Search, Trash2, Upload, Video, X } from "lucide-react";
 import { AdminPanelShell } from "../components/AdminPanelShell";
 import { Select } from "../components/Select";
+import { marketingTextMaterials } from "@edicut/db/schema";
 import { getDbFromContext } from "../lib/db.server";
 import { toPublicAdminUser } from "../lib/admin-public";
 import { requireAdminUser } from "../lib/session.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import {
   deleteCloudinaryImages,
+  deleteCloudinaryVideos,
   listCloudinaryMarketingImages,
+  listCloudinaryMarketingVideos,
   updateCloudinaryMarketingImage,
   uploadMarketingImageToCloudinary,
+  uploadMarketingVideoToCloudinary,
   type CloudinaryImageResource,
+  type CloudinaryVideoResource,
 } from "../lib/cloudinary.server";
 import { MARKETING_ASSET_CATEGORIES, type MarketingAssetCategory } from "../lib/marketing-assets";
+import { MARKETING_TEXT_CATEGORIES, marketingTextCategoryLabels, marketingTextMaterialSchema, type MarketingTextCategory } from "../lib/marketing-text-materials";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
 import { MAX_MARKETING_UPLOAD_BODY_BYTES } from "../lib/usage-protection.server";
 import "../styles/admin-marketing-content.css";
@@ -23,6 +30,7 @@ import "../styles/admin-marketing-content.css";
 const MAX_UPLOAD_COUNT = 8;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_BATCH_BYTES = 40 * 1024 * 1024;
+const MAX_VIDEO_FILE_BYTES = 40 * 1024 * 1024;
 const MAX_FORM_BYTES = MAX_MARKETING_UPLOAD_BODY_BYTES;
 const MARKETING_FOLDER_PREFIX = "edicut/marketing/";
 
@@ -49,7 +57,7 @@ const knownAssetTitles: Record<string, string> = {
 };
 
 export const meta: MetaFunction = () => [
-  { title: "Marketing content | EdiCut Admin" },
+  { title: "Marketing materials | EdiCut Admin" },
   { name: "robots", content: "noindex,nofollow" },
 ];
 
@@ -60,13 +68,32 @@ export function headers() {
 export async function loader({ request, context }: LoaderFunctionArgs) {
   const db = getDbFromContext(context);
   const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
-  try {
-    const assets = await listCloudinaryMarketingImages(context);
-    return { admin: toPublicAdminUser(admin), assets, error: "" };
-  } catch (error) {
-    console.error("Marketing content library load failed:", error);
-    return { admin: toPublicAdminUser(admin), assets: [] as CloudinaryImageResource[], error: "The marketing library could not be loaded. Check the media connection and refresh." };
+  const [imagesResult, videosResult, textResult] = await Promise.allSettled([
+    listCloudinaryMarketingImages(context),
+    listCloudinaryMarketingVideos(context),
+    db.select().from(marketingTextMaterials).orderBy(desc(marketingTextMaterials.updatedAt)),
+  ]);
+  const errors: string[] = [];
+  if (imagesResult.status === "rejected") {
+    console.error("Marketing image library load failed:", imagesResult.reason);
+    errors.push("Images could not be loaded. Check the image media connection and refresh.");
   }
+  if (videosResult.status === "rejected") {
+    console.error("Marketing video library load failed:", videosResult.reason);
+    errors.push("Videos could not be loaded. Check the video media connection and refresh.");
+  }
+  if (textResult.status === "rejected") {
+    console.error("Marketing text library load failed:", textResult.reason);
+    errors.push("Text materials could not be loaded. Check the database setup and refresh.");
+  }
+
+  return {
+    admin: toPublicAdminUser(admin),
+    assets: imagesResult.status === "fulfilled" ? imagesResult.value : [] as CloudinaryImageResource[],
+    videos: videosResult.status === "fulfilled" ? videosResult.value : [] as CloudinaryVideoResource[],
+    textMaterials: textResult.status === "fulfilled" ? textResult.value : [],
+    errors,
+  };
 }
 
 export async function action({ request, context }: ActionFunctionArgs) {
@@ -100,6 +127,64 @@ export async function action({ request, context }: ActionFunctionArgs) {
       }
     }
     return { success: `Uploaded ${uploaded.length} ${categoryLabels[category].toLowerCase()} asset${uploaded.length === 1 ? "" : "s"}.` };
+  }
+
+  if (intent === "upload-marketing-video") {
+    const category = String(form.get("category") || "") as MarketingAssetCategory;
+    const file = form.get("file");
+    if (!MARKETING_ASSET_CATEGORIES.includes(category)) return { error: "Choose an asset type before uploading." };
+    if (!(file instanceof File) || !file.size) return { error: "Choose a video to upload." };
+    if (file.size > MAX_VIDEO_FILE_BYTES) return { error: "Marketing videos must be 40 MB or smaller." };
+
+    try {
+      const asset = await uploadMarketingVideoToCloudinary(file, category, context);
+      return { success: "Marketing video uploaded.", uploadedVideoId: asset.public_id };
+    } catch (error) {
+      console.error("Marketing video upload failed:", error);
+      return { error: error instanceof Error ? error.message : "Marketing video upload failed." };
+    }
+  }
+
+  if (intent === "create-text-material" || intent === "update-text-material") {
+    const parsed = marketingTextMaterialSchema.safeParse({
+      title: form.get("title"),
+      category: form.get("category"),
+      content: form.get("content"),
+    });
+    if (!parsed.success) return { error: "Add a title, choose a category, and enter text up to 20,000 characters.", intent };
+
+    try {
+      if (intent === "create-text-material") {
+        const [saved] = await db.insert(marketingTextMaterials).values(parsed.data).returning({ id: marketingTextMaterials.id });
+        if (!saved) return { error: "The text material could not be saved. Try again.", intent };
+        return { success: "Text material saved.", savedTextMaterialId: saved.id, intent };
+      }
+
+      const id = String(form.get("id") || "");
+      if (!isUuid(id)) return { error: "Choose a valid text material to update.", intent };
+      const [saved] = await db.update(marketingTextMaterials)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(marketingTextMaterials.id, id))
+        .returning({ id: marketingTextMaterials.id });
+      if (!saved) return { error: "This text material was not found. Refresh and try again.", intent };
+      return { success: "Text material updated.", savedTextMaterialId: saved.id, intent };
+    } catch (error) {
+      console.error("Marketing text material save failed:", error);
+      return { error: "The text material could not be saved. Check the database setup and try again.", intent };
+    }
+  }
+
+  if (intent === "delete-text-material") {
+    const id = String(form.get("id") || "");
+    if (!isUuid(id)) return { error: "Choose a valid text material to delete." };
+    try {
+      const deleted = await db.delete(marketingTextMaterials).where(eq(marketingTextMaterials.id, id)).returning({ id: marketingTextMaterials.id });
+      if (!deleted.length) return { error: "This text material was not found. Refresh and try again." };
+      return { success: "Text material deleted.", deletedTextMaterialId: id };
+    } catch (error) {
+      console.error("Marketing text material delete failed:", error);
+      return { error: "The text material could not be deleted. Refresh and try again." };
+    }
   }
 
   if (intent === "update-marketing-asset") {
@@ -144,23 +229,44 @@ export async function action({ request, context }: ActionFunctionArgs) {
     }
   }
 
+  if (intent === "delete-marketing-video") {
+    const publicId = String(form.get("publicId") || "");
+    if (!publicId.startsWith(MARKETING_FOLDER_PREFIX)) return { error: "Select a video from the marketing library." };
+    try {
+      const available = await listCloudinaryMarketingVideos(context);
+      if (!available.some((asset) => asset.public_id === publicId && asset.public_id.startsWith(MARKETING_FOLDER_PREFIX))) {
+        return { error: "This video is no longer in the marketing library. Refresh and try again." };
+      }
+      await deleteCloudinaryVideos([publicId], context);
+      return { success: "Marketing video deleted." };
+    } catch (error) {
+      console.error("Marketing video delete failed:", error);
+      return { error: "The marketing video could not be deleted. Refresh and try again." };
+    }
+  }
+
   return { error: "Unknown marketing library action." };
 }
 
 export default function AdminMarketingContentPage() {
-  const { admin, assets, error: loaderError } = useLoaderData<typeof loader>();
+  const { admin, assets, videos, textMaterials, errors: loaderErrors } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState("");
+  const [copiedTextMaterialId, setCopiedTextMaterialId] = useState("");
   const [copyError, setCopyError] = useState(false);
   const [lightboxAsset, setLightboxAsset] = useState<CloudinaryImageResource | null>(null);
   const [editAsset, setEditAsset] = useState<CloudinaryImageResource | null>(null);
+  const [editingTextMaterial, setEditingTextMaterial] = useState<typeof marketingTextMaterials.$inferSelect | null>(null);
+  const [textEditorOpen, setTextEditorOpen] = useState(false);
   const lightboxDialogRef = useRef<HTMLDialogElement>(null);
   const editDialogRef = useRef<HTMLDialogElement>(null);
+  const textDialogRef = useRef<HTMLDialogElement>(null);
   const editTitleRef = useRef<HTMLInputElement>(null);
+  const textTitleRef = useRef<HTMLInputElement>(null);
   const busy = navigation.state !== "idle";
 
   useEffect(() => {
@@ -177,9 +283,25 @@ export default function AdminMarketingContentPage() {
   }, [editAsset]);
 
   useEffect(() => {
+    const dialog = textDialogRef.current;
+    if (textEditorOpen && dialog && !dialog.open) {
+      dialog.showModal();
+      textTitleRef.current?.focus();
+    }
+  }, [textEditorOpen]);
+
+  useEffect(() => {
     if (actionData && "updatedPublicId" in actionData) {
       if (editDialogRef.current?.open) editDialogRef.current.close();
       setEditAsset(null);
+    }
+  }, [actionData]);
+
+  useEffect(() => {
+    if (actionData && "savedTextMaterialId" in actionData) {
+      if (textDialogRef.current?.open) textDialogRef.current.close();
+      setTextEditorOpen(false);
+      setEditingTextMaterial(null);
     }
   }, [actionData]);
 
@@ -217,26 +339,71 @@ export default function AdminMarketingContentPage() {
     }
   }
 
+  async function copyVideoUrl(asset: CloudinaryVideoResource) {
+    try {
+      await navigator.clipboard.writeText(asset.secure_url);
+      setCopiedId(asset.public_id);
+      setCopyError(false);
+      window.setTimeout(() => setCopiedId((current) => current === asset.public_id ? "" : current), 1800);
+    } catch {
+      setCopyError(true);
+      setCopiedId("");
+    }
+  }
+
+  async function copyTextMaterial(material: typeof textMaterials[number]) {
+    try {
+      await navigator.clipboard.writeText(material.content);
+      setCopiedTextMaterialId(material.id);
+      setCopyError(false);
+      window.setTimeout(() => setCopiedTextMaterialId((current) => current === material.id ? "" : current), 1800);
+    } catch {
+      setCopyError(true);
+      setCopiedTextMaterialId("");
+    }
+  }
+
+  function openTextEditor(material: typeof textMaterials[number] | null = null) {
+    setEditingTextMaterial(material);
+    setTextEditorOpen(true);
+  }
+
+  function closeTextEditor() {
+    if (textDialogRef.current?.open) textDialogRef.current.close();
+    setTextEditorOpen(false);
+    setEditingTextMaterial(null);
+  }
+
   function closeLightbox() {
     if (lightboxDialogRef.current?.open) lightboxDialogRef.current.close();
     else setLightboxAsset(null);
   }
 
   return (
-    <AdminPanelShell title="Marketing content" activeTab="marketing-content" account={{ name: admin.name || admin.email, detail: admin.email }}>
+    <AdminPanelShell title="Marketing materials" activeTab="marketing-materials" account={{ name: admin.name || admin.email, detail: admin.email }}>
       <main className="admin-mobile-route admin-mobile-route--marketing marketing-content-page">
         <header className="marketing-content-heading">
-          <h1>Marketing content</h1>
-          <div className="marketing-content-count" aria-label={`${assets.length} assets in the library, ${filteredAssets.length} shown, ${selectedIds.length} selected`}>
-            <FileImage size={19} aria-hidden="true" />
-            <span><strong>{assets.length}</strong> {assets.length === 1 ? "asset" : "assets"} · {filteredAssets.length} shown · {selectedIds.length} selected</span>
+          <div>
+            <p className="marketing-content-eyebrow">Client outreach workspace</p>
+            <h1>Marketing materials</h1>
+          </div>
+          <div className="marketing-content-heading__actions">
+            <div className="marketing-content-count" aria-label={`${assets.length} images, ${videos.length} videos, and ${textMaterials.length} text materials`}>
+              <FileImage size={17} aria-hidden="true" />
+              <Video size={17} aria-hidden="true" />
+              <FileText size={17} aria-hidden="true" />
+              <span><strong>{assets.length + videos.length + textMaterials.length}</strong> saved materials</span>
+            </div>
+            <button type="button" className="marketing-primary-button marketing-add-text-button" onClick={() => openTextEditor()}>
+              <Plus size={17} aria-hidden="true" />Add text
+            </button>
           </div>
         </header>
 
-        {loaderError ? <p className="marketing-content-notice marketing-content-notice--error" role="alert">{loaderError}</p> : null}
+        {loaderErrors.map((error) => <p key={error} className="marketing-content-notice marketing-content-notice--error" role="alert">{error}</p>)}
         {actionData && "error" in actionData ? <p className="marketing-content-notice marketing-content-notice--error" role="alert">{actionData.error}</p> : null}
         {actionData && "success" in actionData ? <p className="marketing-content-notice marketing-content-notice--success" role="status">{actionData.success}</p> : null}
-        {copyError ? <p className="marketing-content-notice marketing-content-notice--error" role="alert">Could not copy the link. Open the asset and copy the address from your browser.</p> : null}
+        {copyError ? <p className="marketing-content-notice marketing-content-notice--error" role="alert">Could not copy that material. Try again or select the text manually.</p> : null}
 
         <div className="marketing-content-toolbar" role="group" aria-label="Marketing content controls">
           <Form method="post" encType="multipart/form-data" className="marketing-upload-form">
@@ -282,6 +449,31 @@ export default function AdminMarketingContentPage() {
             </Form>
           ) : null}
         </div>
+
+        <section className="marketing-video-upload" aria-labelledby="marketing-video-upload-title">
+          <div>
+            <p className="marketing-content-eyebrow"><Video size={14} aria-hidden="true" />Video library</p>
+            <h2 id="marketing-video-upload-title">Add a marketing video</h2>
+            <p>Keep short-form promos, ad clips, and examples together with your image assets.</p>
+          </div>
+          <Form method="post" encType="multipart/form-data" className="marketing-video-upload-form">
+            <input type="hidden" name="intent" value="upload-marketing-video" />
+            <label className="marketing-upload-field">
+              <span>Video type</span>
+              <Select name="category" defaultValue="story-reel" required aria-label="Video type">
+                {MARKETING_ASSET_CATEGORIES.map((category) => <option key={category} value={category}>{categoryLabels[category]}</option>)}
+              </Select>
+            </label>
+            <label className="marketing-upload-field">
+              <span>Choose a video</span>
+              <input name="file" type="file" accept="video/mp4,video/webm,video/quicktime" required aria-describedby="marketing-video-upload-help" />
+              <small id="marketing-video-upload-help">MP4, WebM, or MOV · up to {MAX_VIDEO_FILE_BYTES / 1024 / 1024} MB</small>
+            </label>
+            <button type="submit" className="marketing-primary-button" disabled={busy}>
+              <Upload size={16} aria-hidden="true" />{busy && navigation.formData?.get("intent") === "upload-marketing-video" ? "Uploading…" : "Upload video"}
+            </button>
+          </Form>
+        </section>
 
         <section className="marketing-library" aria-labelledby="marketing-library-title">
           <h2 id="marketing-library-title" className="sr-only">Asset library</h2>
@@ -335,6 +527,140 @@ export default function AdminMarketingContentPage() {
             <div className="marketing-library__empty"><FileImage size={25} aria-hidden="true" /><h3>Your library is ready</h3><p>Upload a logo, banner, or post to see its preview here.</p></div>
           )}
         </section>
+
+        <section className="marketing-video-library" aria-labelledby="marketing-video-library-title">
+          <header className="marketing-material-section-heading">
+            <div><Video size={18} aria-hidden="true" /><h2 id="marketing-video-library-title">Videos</h2></div>
+            <span>{videos.length} {videos.length === 1 ? "video" : "videos"}</span>
+          </header>
+          {videos.length ? (
+            <div className="marketing-video-grid">
+              {videos.map((asset) => {
+                const title = titleForVideo(asset);
+                return <article className="marketing-video-card" key={asset.public_id}>
+                  <div className="marketing-video-card__preview">
+                    <video controls preload="none" aria-label={`Preview ${title}`}>
+                      <source src={asset.secure_url} />
+                      Your browser does not support the video preview.
+                    </video>
+                  </div>
+                  <div className="marketing-video-card__body">
+                    <span className="marketing-asset-card__type">{categoryLabels[videoCategory(asset)]}</span>
+                    <h3 title={title}>{title}</h3>
+                    <p>{asset.duration ? formatDuration(asset.duration) : "Video"} <span aria-hidden="true">·</span> {formatBytes(asset.bytes)}</p>
+                    <div className="marketing-asset-card__actions">
+                      <button type="button" onClick={() => void copyVideoUrl(asset)} className="marketing-copy-button" aria-label={copiedId === asset.public_id ? "Video link copied" : `Copy link for ${title}`}>
+                        {copiedId === asset.public_id ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                        <span className="marketing-action-label">{copiedId === asset.public_id ? "Copied" : "Copy link"}</span>
+                      </button>
+                      <a href={attachmentUrl(asset.secure_url)} target="_blank" rel="noreferrer" className="marketing-download-link" aria-label={`Download ${title}`}>
+                        <ArrowDownToLine size={15} aria-hidden="true" /><span className="marketing-action-label">Download</span>
+                      </a>
+                      <Form method="post" onSubmit={(event) => {
+                        if (!window.confirm(`Permanently delete “${title}” from marketing materials?`)) event.preventDefault();
+                      }}>
+                        <input type="hidden" name="intent" value="delete-marketing-video" />
+                        <input type="hidden" name="publicId" value={asset.public_id} />
+                        <button type="submit" className="marketing-delete-button" disabled={busy} aria-label={`Delete ${title}`}>
+                          <Trash2 size={15} aria-hidden="true" /><span className="marketing-action-label">Delete</span>
+                        </button>
+                      </Form>
+                    </div>
+                  </div>
+                </article>;
+              })}
+            </div>
+          ) : <div className="marketing-library__empty"><Video size={25} aria-hidden="true" /><h3>No marketing videos yet</h3><p>Upload an MP4, WebM, or MOV clip to keep it here.</p></div>}
+        </section>
+
+        <section className="marketing-text-library" aria-labelledby="marketing-text-library-title">
+          <header className="marketing-material-section-heading">
+            <div><FileText size={18} aria-hidden="true" /><h2 id="marketing-text-library-title">Saved text</h2></div>
+            <span>{textMaterials.length} {textMaterials.length === 1 ? "snippet" : "snippets"}</span>
+          </header>
+          {textMaterials.length ? (
+            <div className="marketing-text-grid">
+              {textMaterials.map((material) => <article className="marketing-text-card" key={material.id}>
+                <header>
+                  <span>{marketingTextCategoryLabels[material.category as MarketingTextCategory] || "Other"}</span>
+                  <h3>{material.title}</h3>
+                </header>
+                <p>{material.content}</p>
+                <footer>
+                  <button type="button" className="marketing-copy-button" onClick={() => void copyTextMaterial(material)} aria-label={copiedTextMaterialId === material.id ? "Text copied" : `Copy ${material.title}`}>
+                    {copiedTextMaterialId === material.id ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                    {copiedTextMaterialId === material.id ? "Copied" : "Copy text"}
+                  </button>
+                  <button type="button" className="marketing-edit-button" onClick={() => openTextEditor(material)} disabled={busy}>
+                    <Pencil size={14} aria-hidden="true" />Edit
+                  </button>
+                  <Form method="post" onSubmit={(event) => {
+                    if (!window.confirm(`Permanently delete “${material.title}”?`)) event.preventDefault();
+                  }}>
+                    <input type="hidden" name="intent" value="delete-text-material" />
+                    <input type="hidden" name="id" value={material.id} />
+                    <button type="submit" className="marketing-delete-button" disabled={busy} aria-label={`Delete ${material.title}`}>
+                      <Trash2 size={15} aria-hidden="true" />Delete
+                    </button>
+                  </Form>
+                </footer>
+              </article>)}
+            </div>
+          ) : <div className="marketing-library__empty"><FileText size={25} aria-hidden="true" /><h3>No saved text yet</h3><p>Add client outreach, social captions, email copy, or ad text.</p></div>}
+        </section>
+
+        {textEditorOpen ? (
+          <dialog
+            ref={textDialogRef}
+            className="marketing-edit-dialog"
+            aria-labelledby="marketing-text-editor-title"
+            onClose={() => { setTextEditorOpen(false); setEditingTextMaterial(null); }}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeTextEditor();
+            }}
+          >
+            <div className="marketing-edit-dialog__surface">
+              <header className="marketing-edit-dialog__header">
+                <div>
+                  <p className="marketing-content-eyebrow">Reusable copy</p>
+                  <h2 id="marketing-text-editor-title">{editingTextMaterial ? "Edit text material" : "Add text material"}</h2>
+                  <p>Save outreach messages and marketing copy so the team can find and reuse them.</p>
+                </div>
+                <button type="button" className="marketing-lightbox__close" onClick={closeTextEditor} aria-label="Close text editor">
+                  <X size={21} aria-hidden="true" />
+                </button>
+              </header>
+              <Form method="post" key={editingTextMaterial?.id ?? "new-text-material"} className="marketing-edit-form marketing-text-edit-form">
+                <input type="hidden" name="intent" value={editingTextMaterial ? "update-text-material" : "create-text-material"} />
+                {editingTextMaterial ? <input type="hidden" name="id" value={editingTextMaterial.id} /> : null}
+                {actionData && "error" in actionData && "intent" in actionData && actionData.intent?.includes("text-material")
+                  ? <p className="marketing-content-notice marketing-content-notice--error" role="alert">{actionData.error}</p>
+                  : null}
+                <label className="marketing-upload-field" htmlFor="marketing-text-title-input">
+                  <span>Title</span>
+                  <input ref={textTitleRef} id="marketing-text-title-input" name="title" type="text" defaultValue={editingTextMaterial?.title ?? ""} maxLength={120} required />
+                </label>
+                <label className="marketing-upload-field" htmlFor="marketing-text-category">
+                  <span>Category</span>
+                  <Select id="marketing-text-category" name="category" defaultValue={editingTextMaterial?.category ?? "client-outreach"} required>
+                    {MARKETING_TEXT_CATEGORIES.map((category) => <option key={category} value={category}>{marketingTextCategoryLabels[category]}</option>)}
+                  </Select>
+                </label>
+                <label className="marketing-upload-field" htmlFor="marketing-text-content">
+                  <span>Text</span>
+                  <textarea id="marketing-text-content" name="content" defaultValue={editingTextMaterial?.content ?? ""} maxLength={20_000} rows={9} required />
+                  <small>Up to 20,000 characters. Text is saved privately in the admin library.</small>
+                </label>
+                <footer className="marketing-edit-form__actions">
+                  <button type="button" className="marketing-text-button" onClick={closeTextEditor} disabled={busy}>Cancel</button>
+                  <button type="submit" className="marketing-primary-button" disabled={busy}>
+                    <Check size={16} aria-hidden="true" />{busy ? "Saving…" : editingTextMaterial ? "Save changes" : "Save text"}
+                  </button>
+                </footer>
+              </Form>
+            </div>
+          </dialog>
+        ) : null}
         {editAsset ? (
           <dialog
             ref={editDialogRef}

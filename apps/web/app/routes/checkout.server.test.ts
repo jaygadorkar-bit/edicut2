@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => {
   const profileUpdate = vi.fn(() => ({ set: profileUpdateSet }));
   const db = { insert: vi.fn(), execute: vi.fn(), update: profileUpdate };
   return {
-  requireUserId: vi.fn(async () => "user-1"),
+  requireUserId: vi.fn<typeof import("../lib/session.server").requireUserId>(async () => "user-1"),
   consumeUsageLimit: vi.fn(async () => "allowed"),
   requestBodyExceedsLimit: vi.fn(() => false),
   getDbFromContext: vi.fn(() => db),
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
   attributeAffiliateSubscription: vi.fn(async () => true),
   getPricingPackages: vi.fn<() => Promise<PricingPackage[]>>(async () => []),
   getLatestCustomerContact: vi.fn(),
+  getUserBillingProfile: vi.fn(),
   getOwnedSubscription: vi.fn(),
   getUnpaidSubscriptionForPackage: vi.fn(),
   claimCryptomusInvoice: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("../lib/db.server", () => ({ getDbFromContext: mocks.getDbFromContext })
 vi.mock("../lib/customer-subscriptions.server", async importOriginal => ({
   ...await importOriginal<typeof import("../lib/customer-subscriptions.server")>(),
   getLatestCustomerContact: mocks.getLatestCustomerContact,
+  getUserBillingProfile: mocks.getUserBillingProfile,
   getOwnedSubscription: mocks.getOwnedSubscription,
   getUnpaidSubscriptionForPackage: mocks.getUnpaidSubscriptionForPackage,
   claimCryptomusInvoice: mocks.claimCryptomusInvoice,
@@ -61,7 +63,8 @@ vi.mock("../lib/affiliate-program.server", async importOriginal => ({
   ...await importOriginal<typeof import("../lib/affiliate-program.server")>(),
   attributeAffiliateSubscription: mocks.attributeAffiliateSubscription,
 }));
-import { defaultPricingPackages } from "../lib/pricing.server";
+import { configuredEditingPackage, defaultPricingPackages, publicPricingPackages } from "../lib/pricing.server";
+import { PAYMENT_TEST_PACKAGE_SLUG } from "../lib/subscriptions";
 import { action, loader } from "./checkout";
 
 function args(query = "", values?: Record<string, string>, slug = "creator-pro", context: unknown = {}) {
@@ -80,6 +83,7 @@ beforeEach(() => {
   mocks.findAffiliateByCode.mockResolvedValue(null);
   mocks.attributeAffiliateSubscription.mockResolvedValue(true);
   mocks.getLatestCustomerContact.mockResolvedValue(null);
+  mocks.getUserBillingProfile.mockResolvedValue(null);
   mocks.getOwnedSubscription.mockResolvedValue({ id: "saved-id", status: "unpaid", amountCents: 314900, country: "BD", phone: "+8801712345678" });
   mocks.getUnpaidSubscriptionForPackage.mockResolvedValue(null);
   mocks.claimCryptomusInvoice.mockResolvedValue(true);
@@ -87,6 +91,26 @@ beforeEach(() => {
   mocks.getCryptomusConfig.mockReturnValue({ merchantId: "merchant-id", paymentApiKey: "private-test-key", appUrl: "https://edicut.test" });
   mocks.createCryptomusInvoice.mockResolvedValue({ uuid: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", url: "https://pay.cryptomus.com/pay/test", expiresAt: new Date(Date.now() + 60_000) });
   mocks.saveUnpaidSubscription.mockResolvedValue({ id: "saved-id", planName: "Max", amountCents: 314900, currency: "USD" });
+});
+
+describe("checkout sign-in redirects", () => {
+  it.each([
+    ["GET", loader],
+    ["POST", action],
+  ] as const)("returns to the checkout page after sign-in from a %s data request", async (method, handler) => {
+    const { requireUserId } = await vi.importActual<typeof import("../lib/session.server")>("../lib/session.server");
+    mocks.requireUserId.mockImplementationOnce(requireUserId);
+    const query = "?addon=short-form&coupon=SAVE10&ref=PARTNER-1";
+    const input = args(query, undefined, "single-creator");
+    const dataUrl = new URL(`${input.url.pathname}.data${query}&_routes=routes%2Fcheckout`, input.url);
+    const response = await handler({ ...input, request: new Request(dataUrl, { method }) }).catch((error: unknown) => error);
+
+    if (!(response instanceof Response)) throw new Error("Expected checkout to redirect to sign-in", { cause: response });
+    expect(response.status).toBe(302);
+    const signInUrl = new URL(response.headers.get("Location")!, input.url);
+    expect(signInUrl.pathname).toBe("/signin");
+    expect(signInUrl.searchParams.get("redirectTo")).toBe(`/checkout/single-creator${query}`);
+  });
 });
 
 describe("payment-first checkout", () => {
@@ -229,27 +253,35 @@ describe("payment-first checkout", () => {
     mocks.getOwnedSubscription.mockResolvedValueOnce({ id: "saved-id", status: "unpaid", addOns: [{ id: "short-form", label: "Short-form video", amountCents: 2000 }] });
     expect((await loader(args("?subscription=saved-id", undefined, "single-creator"))).total).toBe(100);
   });
-  it("loads plan review from the configured package catalog", async () => {
+  it("loads the card billing step with prefilled profile billing details and fallback contact", async () => {
+    mocks.getUserBillingProfile.mockResolvedValueOnce({
+      fullName: "Alex Morgan",
+      email: "billing@example.com",
+      country: "",
+      phone: "",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+    });
+    mocks.getLatestCustomerContact.mockResolvedValueOnce({ country: "BD", phone: "+8801712345678" });
+    const result = await loader(args("?step=card&subscription=saved-id", undefined, "single-creator"));
+    expect(result.billingProfile).toEqual({
+      fullName: "Alex Morgan",
+      email: "billing@example.com",
+      country: "BD",
+      phone: "+8801712345678",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+    });
+    expect(mocks.getLatestCustomerContact).toHaveBeenCalledWith(expect.anything(), "user-1");
+  });
+
+  it("loads plan review without reading contact details", async () => {
     const result = await loader(args());
     expect(result.editingPackage.name).toBe("Max");
     expect(result.total).toBe(1440);
     expect(result.paymentStep).toBe(false);
     expect(mocks.getPricingPackages).toHaveBeenCalledOnce();
     expect(mocks.requireUserId).toHaveBeenCalled();
-  });
-
-  it("prefills contact details from the authenticated customer's latest purchase", async () => {
-    mocks.getLatestCustomerContact.mockResolvedValueOnce({ country: "BD", phone: "+8801712345678" });
-    const result = await loader(args());
-    expect(result.customerContact).toEqual({ country: "BD", phone: "+8801712345678" });
-    expect(mocks.getLatestCustomerContact).toHaveBeenCalledWith(expect.anything(), "user-1");
-  });
-
-  it("uses the selected saved purchase's contact instead of loading a different default", async () => {
-    mocks.getOwnedSubscription.mockResolvedValueOnce({ id: "saved-id", status: "unpaid", amountCents: 314900, country: "US", phone: "+12025550123" });
-    const result = await loader(args("?subscription=saved-id"));
-    expect(result.savedSubscription).toMatchObject({ country: "US", phone: "+12025550123" });
-    expect(result.customerContact).toBeNull();
     expect(mocks.getLatestCustomerContact).not.toHaveBeenCalled();
   });
 
@@ -414,27 +446,19 @@ describe("payment-first checkout", () => {
   it("saves validated details as unpaid using the canonical price and redirects to the saved record", async () => {
     mocks.findAffiliateByCode.mockResolvedValue({ id: "affiliate-1", code: "PARTNER-1", commissionRateBps: 1250 });
     mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-id", planName: "Max", amountCents: 144000, currency: "USD" });
-    const response = await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", country: "bd", phone: "+880 1712 345678", amountCents: "1", status: "paid", affiliateCode: "partner-1" }));
+    const response = await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", amountCents: "1", status: "paid", affiliateCode: "partner-1" }));
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get("Location")).toBe("/checkout/creator-pro?step=payment&subscription=saved-id");
     expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), {
-      ownerId: "user-1", packageSlug: "creator-pro", planName: "Max", country: "BD", phone: "+8801712345678",
+      ownerId: "user-1", packageSlug: "creator-pro", planName: "Max", country: null, phone: null,
       subtotalCents: 144000, amountCents: 144000, discountCents: 0, couponCode: null, purchaseType: "monthly",
       affiliateId: "affiliate-1", affiliateCode: "PARTNER-1", affiliateCommissionBps: 1250,
       addOns: [],
     });
-    expect(mocks.profileUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
-      phone: "+8801712345678", country: "Bangladesh", updatedAt: expect.any(Date),
-    }));
+    expect(mocks.profileUpdateSet).not.toHaveBeenCalled();
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, {
       orderId: "saved-id", kind: "subscription", summary: "Monthly editing package: Max", amountCents: 144000, currency: "USD",
     });
-  });
-
-  it.each([{ country: "", phone: "+8801712345678" }, { country: "INVALID", phone: "+8801712345678" }, { country: "BD", phone: "1234" }])("rejects invalid contact details without database writes: %j", async values => {
-    expect(await action(args("", { intent: "start-checkout", packageSlug: "creator-pro", ...values }))).toMatchObject({ error: expect.any(String) });
-    expect(mocks.saveUnpaidSubscription).not.toHaveBeenCalled();
-    expect(mocks.queueTelegramOrderNotice).not.toHaveBeenCalled();
   });
 
   it("revalidates a coupon on save and does not trust posted discounts", async () => {
@@ -506,5 +530,165 @@ describe("payment-first checkout", () => {
     input.request.headers.set("Origin", "https://attacker.example");
     expect(await action(input)).toMatchObject({ status: 403 });
     expect(mocks.saveUnpaidSubscription).not.toHaveBeenCalled();
+  });
+
+  it("loads the card billing step with prefilled profile billing details", async () => {
+    mocks.getUserBillingProfile.mockResolvedValueOnce({
+      fullName: "Alex Morgan",
+      email: "billing@example.com",
+      country: "US",
+      phone: "+1 202 555 0123",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+    });
+    const result = await loader(args("?step=card&subscription=saved-id", undefined, "single-creator"));
+    expect(result).toMatchObject({
+      paymentStep: true,
+      cardStep: true,
+      cardRequested: false,
+      billingProfile: {
+        fullName: "Alex Morgan",
+        email: "billing@example.com",
+        country: "US",
+        phone: "+1 202 555 0123",
+        address: "123 Studio Way, Los Angeles, CA",
+        zipCode: "90001",
+      },
+    });
+  });
+
+  it("saves validated card billing details (including country and phone) to both profile and subscription", async () => {
+    mocks.getOwnedSubscription.mockResolvedValueOnce({
+      id: "saved-id",
+      status: "unpaid",
+      planName: "Creator Video",
+      amountCents: 8000,
+      currency: "USD",
+      country: null,
+      phone: null,
+    });
+    const response = await action(args("?step=card&subscription=saved-id", {
+      intent: "save-card-billing",
+      packageSlug: "single-creator",
+      subscriptionId: "saved-id",
+      fullName: "Alex Morgan",
+      email: "Billing@Example.com",
+      country: "us",
+      phone: "+1 (202) 555-0123",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+    }, "single-creator"));
+
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).headers.get("Location")).toBe("/checkout/single-creator?step=card&subscription=saved-id&requested=1");
+    expect(mocks.profileUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Alex Morgan",
+      billingEmail: "billing@example.com",
+      country: "United States",
+      phone: "+12025550123",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+      updatedAt: expect.any(Date),
+    }));
+    expect(mocks.profileUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
+      country: "US",
+      phone: "+12025550123",
+      updatedAt: expect.any(Date),
+    }));
+    expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, expect.objectContaining({
+      orderId: "saved-id",
+      kind: "single",
+      summary: expect.stringContaining("Card payment link requested"),
+      amountCents: 8000,
+    }));
+  });
+
+  it("rejects incomplete card billing details without updating the profile", async () => {
+    const result = await action(args("?step=card&subscription=saved-id", {
+      intent: "save-card-billing",
+      packageSlug: "single-creator",
+      subscriptionId: "saved-id",
+      fullName: "A",
+      email: "not-an-email",
+      country: "XX",
+      phone: "123",
+      address: "123",
+      zipCode: "!",
+    }, "single-creator"));
+
+    expect(result).toMatchObject({
+      error: expect.stringContaining("highlighted billing details"),
+      cardFieldErrors: {
+        fullName: expect.any(String),
+        email: expect.any(String),
+        country: expect.any(String),
+        phone: expect.any(String),
+        address: expect.any(String),
+        zipCode: expect.any(String),
+      },
+    });
+    expect(mocks.profileUpdateSet).not.toHaveBeenCalled();
+    expect(mocks.queueTelegramOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("handles card billing submission in demo mode without writing to the database", async () => {
+    const result = await action(args("?step=card&demo=1", {
+      intent: "save-card-billing",
+      packageSlug: "single-creator",
+      fullName: "Alex Morgan",
+      email: "alex@example.com",
+      country: "US",
+      phone: "+1 202 555 0123",
+      address: "123 Studio Way, Los Angeles, CA",
+      zipCode: "90001",
+    }, "single-creator", demoContext));
+
+    expect(result).toMatchObject({ cardDemoResult: "saved" });
+    expect(mocks.profileUpdateSet).not.toHaveBeenCalled();
+    expect(mocks.queueTelegramOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("loads and checks out the hidden $1 payment test package without exposing it in public pricing", async () => {
+    expect(publicPricingPackages(defaultPricingPackages).some(item => item.slug === PAYMENT_TEST_PACKAGE_SLUG)).toBe(false);
+    expect(configuredEditingPackage(PAYMENT_TEST_PACKAGE_SLUG, defaultPricingPackages)).toBeNull();
+
+    const loaded = await loader(args("", undefined, PAYMENT_TEST_PACKAGE_SLUG));
+    expect(loaded.editingPackage).toMatchObject({ slug: PAYMENT_TEST_PACKAGE_SLUG, name: "Payment Gateway Test", basePrice: 1 });
+    expect(loaded.total).toBe(1);
+    expect(loaded.addOns).toEqual([]);
+    expect(mocks.getPricingPackages).not.toHaveBeenCalled();
+
+    mocks.saveUnpaidSubscription.mockResolvedValueOnce({ id: "saved-test-id", planName: "Payment Gateway Test", amountCents: 100, currency: "USD" });
+    const startResponse = await action(args("", {
+      intent: "start-checkout",
+      packageSlug: PAYMENT_TEST_PACKAGE_SLUG,
+      country: "US",
+      phone: "+12025550123",
+    }, PAYMENT_TEST_PACKAGE_SLUG));
+    expect(startResponse).toBeInstanceOf(Response);
+    expect((startResponse as Response).headers.get("Location")).toBe(`/checkout/${PAYMENT_TEST_PACKAGE_SLUG}?step=payment&subscription=saved-test-id`);
+    expect(mocks.saveUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      packageSlug: PAYMENT_TEST_PACKAGE_SLUG,
+      planName: "Payment Gateway Test",
+      purchaseType: "single",
+      subtotalCents: 100,
+      amountCents: 100,
+      discountCents: 0,
+      addOns: [],
+    }));
+
+    mocks.getOwnedSubscription.mockResolvedValueOnce({ id: "saved-test-id", status: "unpaid", amountCents: 100, country: "US", phone: "+12025550123" });
+    const invoiceResponse = await action(args(`?step=payment&subscription=saved-test-id`, {
+      intent: "create-cryptomus-invoice",
+      packageSlug: PAYMENT_TEST_PACKAGE_SLUG,
+      subscriptionId: "saved-test-id",
+    }, PAYMENT_TEST_PACKAGE_SLUG));
+    expect(invoiceResponse).toBeInstanceOf(Response);
+    expect((invoiceResponse as Response).headers.get("Location")).toBe("https://pay.cryptomus.com/pay/test");
+    expect(mocks.createCryptomusInvoice).toHaveBeenCalledWith(expect.objectContaining({
+      orderId: "saved-test-id",
+      amountCents: 100,
+      packageSlug: PAYMENT_TEST_PACKAGE_SLUG,
+    }));
   });
 });

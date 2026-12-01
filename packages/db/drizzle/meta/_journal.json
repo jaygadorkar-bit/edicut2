@@ -232,6 +232,41 @@
       "when": 1794088104422,
       "tag": "0032_user_workspace_event_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795610200000,
+      "tag": "0033_user_billing_profile_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795611800000,
+      "tag": "0034_nullable_subscription_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795612500000,
+      "tag": "0035_manual_payment_link_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796139488388,
+      "tag": "0036_contact_email_blacklist",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796139488389,
+      "tag": "0037_marketing_text_materials",
+      "breakpoints": true
     }
   ]
 }

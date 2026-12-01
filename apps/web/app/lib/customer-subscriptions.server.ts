@@ -1,12 +1,15 @@
-import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { customerSubscriptions as subscriptions, users } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
 import { hasReturnedRows } from "./db.server";
-import { isWorkspaceRecordId } from "./workspace";
+import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import { savedPackageAddOns } from "./package-addons";
+import { resolveCountryCode } from "./checkout-contact";
 
 export type CustomerSubscription = typeof subscriptions.$inferSelect;
 export type SubscriptionPaymentFilter = "paid" | "unpaid";
+export type AdminOrderFilter = SubscriptionPaymentFilter | "all" | "trash";
+export type RestoreSubscriptionResult = "restored" | "conflict" | "unavailable";
 export type SubscriptionInput = Pick<typeof subscriptions.$inferInsert, "ownerId" | "packageSlug" | "planName" | "addOns" | "country" | "phone" | "subtotalCents" | "discountCents" | "amountCents" | "couponCode" | "affiliateId" | "affiliateCode" | "affiliateCommissionBps"> & {
   purchaseType: "single" | "monthly";
 };
@@ -30,10 +33,27 @@ export function isMissingCustomerSubscriptionSchema(error: unknown) {
 }
 
 export async function saveUnpaidSubscription(db: DatabaseClient, input: SubscriptionInput) {
+  const { country, phone, ...rest } = input;
+  const pricingChanged = sql`(
+    ${subscriptions.subtotalCents} IS DISTINCT FROM ${rest.subtotalCents}
+    OR ${subscriptions.discountCents} IS DISTINCT FROM ${rest.discountCents ?? 0}
+    OR ${subscriptions.amountCents} IS DISTINCT FROM ${rest.amountCents}
+    OR ${subscriptions.couponCode} IS DISTINCT FROM ${rest.couponCode ?? null}
+    OR ${subscriptions.addOns} IS DISTINCT FROM ${JSON.stringify(rest.addOns ?? [])}::jsonb
+  )`;
+  const updateSet: Record<string, unknown> = {
+    ...rest,
+    manualPaymentUrl: sql`CASE WHEN ${pricingChanged} THEN NULL ELSE ${subscriptions.manualPaymentUrl} END`,
+    manualPaymentLinkUpdatedAt: sql`CASE WHEN ${pricingChanged} THEN NULL ELSE ${subscriptions.manualPaymentLinkUpdatedAt} END`,
+    manualPaymentEmailSentAt: sql`CASE WHEN ${pricingChanged} THEN NULL ELSE ${subscriptions.manualPaymentEmailSentAt} END`,
+    updatedAt: new Date(),
+  };
+  if (country !== undefined && country !== null) updateSet.country = country;
+  if (phone !== undefined && phone !== null) updateSet.phone = phone;
   const [saved] = await db.insert(subscriptions).values(input).onConflictDoUpdate({
     target: [subscriptions.ownerId, subscriptions.packageSlug],
     targetWhere: sql`${subscriptions.status} = 'unpaid' AND ${subscriptions.deletedAt} IS NULL`,
-    set: { ...input, updatedAt: new Date() },
+    set: updateSet,
     setWhere: isNull(subscriptions.paymentProvider),
   }).returning();
   if (!saved) throw new Error("Cryptomus checkout is already in progress.");
@@ -58,7 +78,13 @@ export async function getUnpaidSubscriptionForPackage(db: DatabaseClient, ownerI
 
 export async function claimCryptomusInvoice(db: DatabaseClient, id: string, amountCents: number) {
   if (!isWorkspaceRecordId(id) || !Number.isSafeInteger(amountCents) || amountCents < 1) return false;
-  const result = await db.update(subscriptions).set({ paymentProvider: "cryptomus", updatedAt: new Date() }).where(and(
+  const result = await db.update(subscriptions).set({
+    paymentProvider: "cryptomus",
+    manualPaymentUrl: null,
+    manualPaymentLinkUpdatedAt: null,
+    manualPaymentEmailSentAt: null,
+    updatedAt: new Date(),
+  }).where(and(
     eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), eq(subscriptions.amountCents, amountCents),
     visible, isNull(subscriptions.paymentProvider), isNull(subscriptions.cryptomusInvoiceUuid),
   )).returning({ id: subscriptions.id });
@@ -103,19 +129,129 @@ export function listCustomerSubscriptions(db: DatabaseClient, ownerId: string, p
 
 export async function getLatestCustomerContact(db: DatabaseClient, ownerId: string) {
   const [contact] = await db.select({ country: subscriptions.country, phone: subscriptions.phone }).from(subscriptions)
-    .where(and(eq(subscriptions.ownerId, ownerId), visible))
+    .where(and(eq(subscriptions.ownerId, ownerId), visible, isNotNull(subscriptions.country), isNotNull(subscriptions.phone)))
     .orderBy(desc(subscriptions.updatedAt), desc(subscriptions.createdAt), desc(subscriptions.id)).limit(1);
   return contact ?? null;
 }
 
-export function listAdminSubscriptions(db: DatabaseClient, page = 1, status: SubscriptionPaymentFilter | "all" = "unpaid", eventId?: string, ownerId?: string) {
+export type UserBillingProfile = {
+  fullName: string;
+  email: string;
+  country: string;
+  phone: string;
+  address: string;
+  zipCode: string;
+};
+
+export async function getUserBillingProfile(db: DatabaseClient, userId: string): Promise<UserBillingProfile | null> {
+  if (!isWorkspaceRecordId(userId) || typeof db.select !== "function") return null;
+  const [profile] = await db.select({
+    name: users.name,
+    email: users.email,
+    billingEmail: users.billingEmail,
+    country: users.country,
+    phone: users.phone,
+    address: users.address,
+    zipCode: users.zipCode,
+  }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!profile) return null;
+  return {
+    fullName: profile.name ?? "",
+    email: profile.billingEmail || profile.email || "",
+    country: resolveCountryCode(profile.country),
+    phone: profile.phone ?? "",
+    address: profile.address ?? "",
+    zipCode: profile.zipCode ?? "",
+  };
+}
+
+export function listAdminSubscriptions(db: DatabaseClient, page = 1, status: AdminOrderFilter = "unpaid", eventId?: string, ownerId?: string) {
+  const scope = status === "trash" ? isNotNull(subscriptions.deletedAt) : visible;
+  const order = status === "trash"
+    ? [desc(subscriptions.deletedAt), desc(subscriptions.createdAt), desc(subscriptions.id)]
+    : [desc(subscriptions.createdAt), desc(subscriptions.id)];
   return db.select({ subscription: subscriptions, name: users.name, email: users.email,
+    billingEmail: users.billingEmail, accountCountry: users.country, accountPhone: users.phone, address: users.address, zipCode: users.zipCode,
     isClient: sql<boolean>`${users.role} IN ('user','customer') AND ${users.deletedAt} IS NULL`,
   }).from(subscriptions)
-    .innerJoin(users, eq(subscriptions.ownerId, users.id)).where(and(visible,
+    .innerJoin(users, eq(subscriptions.ownerId, users.id)).where(and(scope,
       ownerId ? eq(subscriptions.ownerId, ownerId) : undefined,
-      eventId ? eq(subscriptions.id, eventId) : status === "all" ? undefined : eq(subscriptions.status, status)))
-    .orderBy(desc(subscriptions.createdAt), desc(subscriptions.id)).limit(26).offset((page - 1) * 25);
+      eventId ? eq(subscriptions.id, eventId) : status === "all" || status === "trash" ? undefined : eq(subscriptions.status, status)))
+    .orderBy(...order).limit(26).offset((page - 1) * 25);
+}
+
+export async function getAdminSubscriptionOrderForInvoiceEmail(db: DatabaseClient, id: string) {
+  if (!isWorkspaceRecordId(id)) return null;
+  const [row] = await db.select({
+    subscription: subscriptions,
+    name: users.name,
+    email: users.email,
+    billingEmail: users.billingEmail,
+    accountCountry: users.country,
+    accountPhone: users.phone,
+    address: users.address,
+    zipCode: users.zipCode,
+  }).from(subscriptions)
+    .innerJoin(users, eq(subscriptions.ownerId, users.id))
+    .where(and(eq(subscriptions.id, id), visible))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function saveAdminManualPaymentLink(db: DatabaseClient, id: string, paymentUrl: string, expectedUpdatedAt: string) {
+  const expected = new Date(expectedUpdatedAt);
+  const safeUrl = parseWorkspaceShareUrl(paymentUrl);
+  if (!isWorkspaceRecordId(id) || !safeUrl || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) return false;
+  const unchanged = sql`date_trunc('milliseconds', ${subscriptions.updatedAt}) = ${expected.toISOString()}::timestamptz`;
+  const now = new Date();
+  const result = await db.update(subscriptions).set({
+    manualPaymentUrl: safeUrl,
+    manualPaymentLinkUpdatedAt: now,
+    manualPaymentEmailSentAt: sql`CASE WHEN ${subscriptions.manualPaymentUrl} IS DISTINCT FROM ${safeUrl} THEN NULL ELSE ${subscriptions.manualPaymentEmailSentAt} END`,
+    updatedAt: now,
+  }).where(and(
+    eq(subscriptions.id, id),
+    eq(subscriptions.status, "unpaid"),
+    isNull(subscriptions.paymentProvider),
+    unchanged,
+    visible,
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
+}
+
+export async function clearAdminManualPaymentLink(db: DatabaseClient, id: string, expectedUpdatedAt: string) {
+  const expected = new Date(expectedUpdatedAt);
+  if (!isWorkspaceRecordId(id) || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) return false;
+  const unchanged = sql`date_trunc('milliseconds', ${subscriptions.updatedAt}) = ${expected.toISOString()}::timestamptz`;
+  const result = await db.update(subscriptions).set({
+    manualPaymentUrl: null,
+    manualPaymentLinkUpdatedAt: null,
+    manualPaymentEmailSentAt: null,
+    updatedAt: new Date(),
+  }).where(and(
+    eq(subscriptions.id, id),
+    eq(subscriptions.status, "unpaid"),
+    isNull(subscriptions.paymentProvider),
+    unchanged,
+    visible,
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
+}
+
+export async function markManualPaymentEmailSent(db: DatabaseClient, id: string) {
+  if (!isWorkspaceRecordId(id)) return false;
+  const now = new Date();
+  const result = await db.update(subscriptions).set({
+    manualPaymentEmailSentAt: now,
+    updatedAt: now,
+  }).where(and(
+    eq(subscriptions.id, id),
+    eq(subscriptions.status, "unpaid"),
+    isNull(subscriptions.paymentProvider),
+    isNotNull(subscriptions.manualPaymentUrl),
+    visible,
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
 }
 
 export function listAdminSubscriptionsForExport(db: DatabaseClient, status: SubscriptionPaymentFilter | "all" = "all") {
@@ -171,14 +307,14 @@ export async function markSubscriptionPaid(db: DatabaseClient, id: string, admin
   // Compare at millisecond precision because JS Dates cannot retain Postgres's
   // microseconds. This guard prevents confirming a changed contact/price record.
   const unchanged = sql`date_trunc('milliseconds', ${subscriptions.updatedAt}) = ${expected.toISOString()}::timestamptz`;
-  const [record] = await db.select().from(subscriptions).where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), isNull(subscriptions.paymentProvider), unchanged, visible)).limit(1);
+  const [record] = await db.select().from(subscriptions).where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), unchanged, visible)).limit(1);
   if (!record) return false;
   if (record.couponCode) {
     // Redeem and record payment in one statement. A failed status transition or
     // uniqueness constraint rolls back the coupon counter as well.
     const result = await db.execute(sql`
       WITH target AS MATERIALIZED (
-        SELECT * FROM customer_subscriptions WHERE id = ${id} AND status = 'unpaid' AND payment_provider IS NULL AND deleted_at IS NULL
+        SELECT * FROM customer_subscriptions WHERE id = ${id} AND status = 'unpaid' AND deleted_at IS NULL
           AND date_trunc('milliseconds', updated_at) = ${expected.toISOString()}::timestamptz FOR UPDATE
       ), redeemed AS (
         UPDATE marketing_coupons c SET redemption_count = c.redemption_count + 1, updated_at = now()
@@ -194,7 +330,7 @@ export async function markSubscriptionPaid(db: DatabaseClient, id: string, admin
     return hasReturnedRows(result);
   }
   const result = await db.update(subscriptions).set({ status: "paid", paidAt: new Date(), paidBy: adminId, updatedAt: new Date() })
-    .where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), isNull(subscriptions.paymentProvider), isNull(subscriptions.couponCode), unchanged, visible))
+    .where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), isNull(subscriptions.couponCode), unchanged, visible))
     .returning();
   return hasReturnedRows(result);
 }
@@ -251,7 +387,7 @@ export async function markSubscriptionUnpaid(db: DatabaseClient, id: string, exp
   const result = await db.execute(sql`
     WITH target AS MATERIALIZED (
       SELECT s.id, s.coupon_code FROM customer_subscriptions s
-      WHERE s.id = ${id} AND s.status = 'paid' AND s.deleted_at IS NULL AND s.payment_provider IS NULL
+      WHERE s.id = ${id} AND s.status = 'paid' AND s.deleted_at IS NULL AND (s.payment_provider IS NULL OR s.paid_by IS NOT NULL)
         AND date_trunc('milliseconds', s.updated_at) = ${expected.toISOString()}::timestamptz
       FOR UPDATE OF s
     ), locked_entitlements AS MATERIALIZED (
@@ -278,12 +414,21 @@ export async function markSubscriptionUnpaid(db: DatabaseClient, id: string, exp
 export async function deleteAdminSubscription(db: DatabaseClient, id: string, expectedUpdatedAt: string) {
   const expected = new Date(expectedUpdatedAt);
   if (!isWorkspaceRecordId(id) || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) return false;
-  // Keep the record for audit and foreign-key history. Paid coupon redemptions
+  // Keep the record in Trash for restore/audit history and allow expired
+  // unpaid Cryptomus invoices to be trashed too. Paid coupon redemptions
   // are released only when the soft delete can safely remove customer access.
   const result = await db.execute(sql`
     WITH target AS MATERIALIZED (
       SELECT s.id, s.status, s.coupon_code FROM customer_subscriptions s
-      WHERE s.id = ${id} AND s.deleted_at IS NULL AND s.payment_provider IS NULL
+      WHERE s.id = ${id} AND s.deleted_at IS NULL
+        AND (
+          s.payment_provider IS NULL OR (
+            s.status = 'unpaid' AND s.payment_provider = 'cryptomus' AND (
+              s.cryptomus_invoice_expires_at <= now()
+              OR (s.cryptomus_invoice_expires_at IS NULL AND s.updated_at <= now() - interval '12 hours')
+            )
+          )
+        )
         AND date_trunc('milliseconds', s.updated_at) = ${expected.toISOString()}::timestamptz
       FOR UPDATE OF s
     ), locked_entitlements AS MATERIALIZED (
@@ -294,17 +439,110 @@ export async function deleteAdminSubscription(db: DatabaseClient, id: string, ex
       FROM target t WHERE t.status = 'paid' AND c.code = t.coupon_code AND t.coupon_code IS NOT NULL AND c.redemption_count > 0
         AND NOT EXISTS (SELECT 1 FROM locked_entitlements e WHERE e.used_units > 0)
         AND NOT EXISTS (SELECT 1 FROM project_intakes p WHERE p.subscription_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM affiliate_payout_items a WHERE a.source_type = 'subscription' AND a.source_id = t.id)
       RETURNING c.code
     ), changed AS (
       UPDATE customer_subscriptions s SET status = 'unpaid', paid_at = NULL, paid_by = NULL, deleted_at = now(), updated_at = now()
       FROM target t WHERE s.id = t.id
         AND NOT EXISTS (SELECT 1 FROM locked_entitlements e WHERE e.used_units > 0)
         AND NOT EXISTS (SELECT 1 FROM project_intakes p WHERE p.subscription_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM affiliate_payout_items a WHERE a.source_type = 'subscription' AND a.source_id = t.id)
         AND (t.status = 'unpaid' OR t.coupon_code IS NULL OR EXISTS (SELECT 1 FROM released r WHERE r.code = t.coupon_code))
       RETURNING s.id
     ) SELECT id FROM changed
   `);
   return hasReturnedRows(result);
+}
+
+function isUniqueConstraintError(error: unknown) {
+  let current: unknown = error;
+  while (current && typeof current === "object") {
+    if ("code" in current && (current as { code?: unknown }).code === "23505") {
+      return true;
+    }
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+  return false;
+}
+
+export async function restoreAdminSubscription(db: DatabaseClient, id: string, expectedUpdatedAt: string): Promise<RestoreSubscriptionResult> {
+  const expected = new Date(expectedUpdatedAt);
+  if (!isWorkspaceRecordId(id) || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) {
+    return "unavailable";
+  }
+  try {
+    const result = await db.execute(sql`
+      WITH target AS MATERIALIZED (
+        SELECT s.id, s.owner_id, s.package_slug FROM customer_subscriptions s
+        WHERE s.id = ${id} AND s.deleted_at IS NOT NULL AND s.status = 'unpaid'
+          AND date_trunc('milliseconds', s.updated_at) = ${expected.toISOString()}::timestamptz
+        FOR UPDATE OF s
+      ), changed AS (
+        UPDATE customer_subscriptions s SET deleted_at = NULL, updated_at = now()
+        FROM target t
+        WHERE s.id = t.id
+          AND NOT EXISTS (
+            SELECT 1 FROM customer_subscriptions active
+            WHERE active.owner_id = t.owner_id
+              AND active.package_slug = t.package_slug
+              AND active.status = 'unpaid'
+              AND active.deleted_at IS NULL
+              AND active.id <> t.id
+          )
+        RETURNING s.id
+      ) SELECT id FROM changed
+    `);
+    if (hasReturnedRows(result)) return "restored";
+    const [existing] = await db
+      .select({ id: subscriptions.id, deletedAt: subscriptions.deletedAt, updatedAt: subscriptions.updatedAt })
+      .from(subscriptions)
+      .where(eq(subscriptions.id, id))
+      .limit(1);
+    if (
+      existing?.deletedAt &&
+      new Date(existing.updatedAt).getTime() === expected.getTime()
+    ) {
+      return "conflict";
+    }
+    return "unavailable";
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return "conflict";
+    throw error;
+  }
+}
+
+export async function permanentlyDeleteAdminSubscription(db: DatabaseClient, id: string, expectedUpdatedAt: string) {
+  const expected = new Date(expectedUpdatedAt);
+  if (!isWorkspaceRecordId(id) || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) return false;
+  return db.transaction(async (tx) => {
+    const eligible = await tx.execute(sql`
+      WITH target AS MATERIALIZED (
+        SELECT s.id FROM customer_subscriptions s
+        WHERE s.id = ${id} AND s.deleted_at IS NOT NULL AND s.status = 'unpaid'
+          AND date_trunc('milliseconds', s.updated_at) = ${expected.toISOString()}::timestamptz
+        FOR UPDATE OF s
+      ), locked_entitlements AS MATERIALIZED (
+        SELECT e.subscription_id, e.used_units FROM purchase_entitlements e
+        JOIN target t ON t.id = e.subscription_id FOR UPDATE OF e
+      )
+      SELECT t.id FROM target t
+      WHERE NOT EXISTS (SELECT 1 FROM locked_entitlements e WHERE e.used_units > 0)
+        AND NOT EXISTS (SELECT 1 FROM project_intakes p WHERE p.subscription_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM affiliate_payout_items a WHERE a.source_type = 'subscription' AND a.source_id = t.id)
+    `);
+    if (!hasReturnedRows(eligible)) return false;
+
+    await tx.execute(sql`
+      DELETE FROM purchase_entitlements
+      WHERE subscription_id = ${id} AND used_units = 0
+    `);
+    const deleted = await tx.execute(sql`
+      DELETE FROM customer_subscriptions
+      WHERE id = ${id} AND deleted_at IS NOT NULL AND status = 'unpaid'
+      RETURNING id
+    `);
+    return hasReturnedRows(deleted);
+  });
 }
 
 // Mutating browser requests must originate on this site. Form submissions from

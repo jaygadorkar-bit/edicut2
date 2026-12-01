@@ -391,6 +391,10 @@
   color: #526485;
   background: #eaf0f8;
 }
+.clients-badge--red {
+  color: #9e2a2b;
+  background: #fdecec;
+}
 .clients-row-meta {
   display: flex;
   justify-content: space-between;
@@ -966,6 +970,75 @@
   border: 1px solid #e2d7c2;
   border-radius: 9px;
   background: #fffcf5;
+}
+.client-order-payment-link {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #dce5ee;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.client-order-payment-link__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.client-order-payment-link__head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--client-ink);
+}
+.client-order-payment-link__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: none;
+}
+.client-order-payment-link__open:hover {
+  text-decoration: underline;
+}
+.client-order-payment-link__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.client-order-payment-link__controls input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid #cfd9e3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--client-ink);
+  font-size: 13px;
+}
+.client-order-payment-link__email {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #e4ebf2;
+}
+.client-order-payment-link__email p {
+  margin: 0;
+  flex: 1 1 240px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--client-muted);
 }
 .client-order-confirm p {
   margin: 0 0 12px;

@@ -39,7 +39,7 @@
 .package-carousel-tools > div { display: flex; gap: .5rem; }
 .package-carousel-tools button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #ffffff; border-radius: 50%; background: #eef3f7; box-shadow: 4px 4px 10px #a5b3bf38, -3px -3px 10px #ffffffa6; color: var(--neo-ink); cursor: pointer; }
 .package-carousel-tools button:disabled { box-shadow: inset 2px 2px 5px #a5b3bf30, inset -2px -2px 5px #fff; opacity: .45; cursor: default; }
-.package-options-slider { display: flex; gap: 1rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: .5rem .25rem 1rem; scrollbar-width: none; cursor: grab; }
+.package-options-slider { position: relative; display: flex; gap: 1rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: .5rem .25rem 1rem; scrollbar-width: none; cursor: grab; }
 .package-options-slider::-webkit-scrollbar { display: none; }
 .package-options-slider:active { cursor: grabbing; }
 .package-options-slider.is-dragging { scroll-snap-type: none; }

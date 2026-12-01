@@ -29,7 +29,10 @@ const settings = {
   adminToolbarEnabled: true, searchCrawlingEnabled: true, maintenanceModeEnabled: false,
   promoBarSettings: { enabled: false, message: "" },
 };
-const load = (path = ADMIN_BASE_PATH) => loader({ request: new Request(`http://localhost:3002${path}`) });
+const load = (path = ADMIN_BASE_PATH, requestPath = path) => loader({
+  request: new Request(`http://localhost:3002${requestPath}`),
+  url: new URL(`http://localhost:3002${path}`),
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -109,11 +112,23 @@ describe("fresh root admin data", () => {
     expect(mocks.counts).not.toHaveBeenCalled();
   });
 
+  it.each(["/dashboard/messages", "/dashboard/messages.data"])(
+    "loads the inbox shell without waiting for sidebar counts on %s",
+    async (requestPath) => {
+      mocks.counts.mockRejectedValue(new Error("Sidebar counts are unavailable"));
+      const result = await load("/dashboard/messages", requestPath);
+      expect(result.data).toMatchObject({ isAdminSignedIn: true, workspaceAdminIdentity: "admin-id" });
+      expect(mocks.profile).toHaveBeenCalledOnce();
+      expect(mocks.counts).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns safe root loader diagnostics with a request reference on server failures", async () => {
     mocks.access.mockResolvedValue("none");
     mocks.settings.mockRejectedValue(Object.assign(new Error("private connection detail"), { code: "08006" }));
     const error = await loader({
       request: new Request("https://edicut.com/dashboard", { headers: { "cf-ray": "a577a90c4ec041fc-DAC" } }),
+      url: new URL("https://edicut.com/dashboard"),
     }).catch((value) => value);
 
     expect(error).toMatchObject({ init: { status: 500 }, data: { diagnostics: {
@@ -135,6 +150,18 @@ describe("fresh root admin data", () => {
     expect((result as Response).status).toBe(302);
     expect((result as Response).headers.get("Location")).toBe("/maintenance?redirectTo=%2Fportfolio");
   });
+});
+
+it("returns live, private homepage session data for a client-side navigation", async () => {
+  mocks.adminSession.mockResolvedValue({ get: () => undefined });
+  const signedOut = await load("/", "/_.data?_routes=root");
+  expect(signedOut.data.isSignedIn).toBe(false);
+  expect(signedOut.init?.headers).toMatchObject({ "Cache-Control": "private, no-store" });
+  mocks.userSession.mockResolvedValue({ get: (key: string) => key === "userId" ? "customer-id" : undefined });
+  mocks.access.mockResolvedValue("none");
+  const signedIn = await load("/", "/_.data?_routes=root");
+  expect(signedIn.data.isSignedIn).toBe(true);
+  expect(signedIn.init?.headers).toMatchObject({ "Cache-Control": "private, no-store" });
 });
 
 describe("root response headers", () => {

@@ -22,7 +22,7 @@ import { optimizeCloudinaryUrl } from "../lib/cloudinary";
 import { createRouteMeta, serializeJsonLd } from "../lib/seo";
 import { createPackageStructuredData, getPackageSeoDescription, getPackageSeoTitle } from "../lib/package-seo";
 import { getLegacyPricingRedirectPath } from "../lib/pricing-slugs";
-import { formatPackagePrice, formatVideoRange, getCheckoutUrl, getIncludedEditorCount, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
+import { formatPackagePrice, formatVideoRange, getCheckoutUrl, getHiddenCheckoutPackage, getIncludedEditorCount, PAYMENT_TEST_PACKAGE_SLUG, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
 
 export const links: LinksFunction = () => [{ rel: "stylesheet", href: packageStyles }, { rel: "stylesheet", href: promoVideoStyles }, { rel: "stylesheet", href: addOnStyles }, { rel: "stylesheet", href: priceStyles }];
 
@@ -40,9 +40,11 @@ export async function loader({ params, context }: LoaderFunctionArgs) {
 
   const db = getSupabaseClient(context) ? null : getDbFromContext(context);
   const allPackages = await getPricingPackages(db, context);
+  const hiddenPackage = params.slug ? getHiddenCheckoutPackage(params.slug) : undefined;
   const packages = publicPricingPackages(allPackages);
-  const packageRecord = packages.find((item) => item.slug === params.slug);
-  const editingPackage = packageRecord ? configuredEditingPackage(packageRecord.slug, packages) : null;
+  const matchedRecord = packages.find((item) => item.slug === params.slug);
+  const editingPackage = hiddenPackage ?? (matchedRecord ? configuredEditingPackage(matchedRecord.slug, packages) : null);
+  const packageRecord = hiddenPackage ? { galleryImages: [] as string[] } : matchedRecord;
   if (!packageRecord || !editingPackage) throw new Response("Package not found", { status: 404 });
 
   const alternatives = configuredPublicEditingPackages(allPackages).filter((item) => item.slug !== editingPackage.slug);
@@ -73,11 +75,12 @@ export default function PackagePage() {
     [Scissors, "Included revisions", `${editingPackage.revisionRounds} ${editingPackage.revisionRounds === 1 ? "round" : "rounds"}`],
     [UsersRound, "Included editors", `${editorCount} dedicated ${editorCount === 1 ? "editor" : "editors"}`],
   ] as const;
-  const structuredData = serializeJsonLd(createPackageStructuredData(editingPackage));
+  const isHiddenTestPackage = editingPackage.slug === PAYMENT_TEST_PACKAGE_SLUG;
+  const structuredData = isHiddenTestPackage ? null : serializeJsonLd(createPackageStructuredData(editingPackage));
 
   return (
     <PageShell className="package-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
+      {structuredData ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} /> : null}
       <section className="package-hero border-b neo-line" aria-labelledby="package-title">
         <div className="package-container package-hero-layout">
           <Link to="/pricing" className="package-back">All packages <ArrowRight size={14} aria-hidden="true" /></Link>
@@ -92,7 +95,7 @@ export default function PackagePage() {
           </div>
         </div>
         <div className="package-container package-scope">
-          <div className="package-scope-heading"><h2><ClipboardList size={17} aria-hidden="true" />Your package at a glance</h2>{!isMonthly ? <p><Clock3 size={16} aria-hidden="true" />First-cut target: <strong>{editingPackage.firstCutHours} hours</strong></p> : null}</div>
+          <div className="package-scope-heading"><h2><ClipboardList size={17} aria-hidden="true" />Your package at a glance</h2>{!isMonthly && editingPackage.firstCutHours > 0 ? <p><Clock3 size={16} aria-hidden="true" />First-cut target: <strong>{editingPackage.firstCutHours} hours</strong></p> : null}</div>
           <dl className="package-facts">{facts.map(([Icon, label, value]) => <div key={label} className="neo-inset"><dt><Icon size={16} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl>
         </div>
       </section>
@@ -199,7 +202,7 @@ function PackageCheckoutCard({ editingPackage, affiliateCode, initialAddOns }: {
         return <li key={feature} className="flex gap-2"><Icon size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{feature}</li>;
       })}
       {isMonthly ? <li className="flex gap-2"><Clock3 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{editingPackage.editingHoursPerMonth} hours per month · {editingPackage.editingHoursPerWorkday} {editingPackage.editingHoursPerWorkday === 1 ? "hour" : "hours"} per workday</li>
-        : <li className="flex gap-2"><FileVideo size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{editingPackage.finishedLength} finished · {editingPackage.rawFootageLimit} raw footage</li>}
+        : <li className="flex gap-2"><FileVideo size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{editingPackage.slug === PAYMENT_TEST_PACKAGE_SLUG ? `${editingPackage.videoFormat} · ${editingPackage.rawFootageLimit}` : `${editingPackage.finishedLength} finished · ${editingPackage.rawFootageLimit} raw footage`}</li>}
     </ul>
     <PackageAddOns editingPackage={editingPackage} selected={addOns} onChange={setAddOns} />
     <div className="package-selection-total" aria-live="polite" aria-atomic="true"><span>{isMonthly ? "Monthly total" : "Your total"}</span><strong>{formatPackagePrice(editingPackage.basePrice + extras)}</strong></div>

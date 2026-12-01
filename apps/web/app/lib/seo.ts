@@ -2,6 +2,8 @@ import type { MetaDescriptor } from "react-router";
 import { DEFAULT_CONTACT_EMAIL } from "./contact-email";
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
 import { getLegacyPricingRedirectPath } from "./pricing-slugs";
+import { isPortfolioVideoSeoPath } from "./portfolio-video-seo";
+import { PAYMENT_TEST_PACKAGE_SLUG } from "./subscriptions";
 
 export const DEFAULT_SEO_TITLE = "YouTube & Short-Form Video Editing Service | EdiCut";
 export const DEFAULT_SEO_DESCRIPTION =
@@ -75,7 +77,10 @@ export function getCanonicalUrl(appUrl: string | undefined, pathname: string) {
 export function isIndexablePublicPath(pathname: string) {
   const normalized = normalizePublicPath(pathname);
   if (normalized.startsWith("/pricing/") && getLegacyPricingRedirectPath(normalized.slice("/pricing/".length))) return false;
-  return INDEXABLE_PUBLIC_PATHS.has(normalized) || /^\/pricing\/[a-z0-9-]{1,100}$/.test(normalized);
+  if (normalized === `/pricing/${PAYMENT_TEST_PACKAGE_SLUG}`) return false;
+  return INDEXABLE_PUBLIC_PATHS.has(normalized)
+    || isPortfolioVideoSeoPath(normalized)
+    || /^\/pricing\/[a-z0-9-]{1,100}$/.test(normalized);
 }
 
 export function shouldIndexPage({

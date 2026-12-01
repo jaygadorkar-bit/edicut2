@@ -4,7 +4,14 @@ import { countryName } from "../lib/checkout-contact";
 import type { CustomerSubscription, SubscriptionPaymentFilter } from "../lib/customer-subscriptions.server";
 import { savedPackageAddOns } from "../lib/package-addons";
 
-type Row = { subscription: CustomerSubscription; name?: string | null; email?: string };
+type Row = {
+  subscription: CustomerSubscription;
+  name?: string | null;
+  email?: string;
+  billingEmail?: string | null;
+  address?: string | null;
+  zipCode?: string | null;
+};
 function PurchaseAddOns({ addOns, currency }: { addOns: ReturnType<typeof savedPackageAddOns>; currency: string }) {
   return addOns.length ? <ul aria-label="Purchased add-ons" className="mt-2 grid gap-1 text-xs text-slate-600">{addOns.map(item => <li key={item.id}>{item.label} · {new Intl.NumberFormat("en-US", { style: "currency", currency }).format(item.amountCents / 100)} one time</li>)}</ul> : null;
 }
@@ -31,6 +38,7 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
   const pending = navigation.state !== "idle";
   const unpaid = record.status === "unpaid";
   const cryptomusOrder = record.paymentProvider === "cryptomus";
+  const manualPaymentUrl = !cryptomusOrder ? record.manualPaymentUrl ?? null : null;
   const invoiceExpired = record.cryptomusInvoiceExpiresAt
     ? new Date(record.cryptomusInvoiceExpiresAt).valueOf() <= Date.now()
     : new Date(record.updatedAt).valueOf() <= Date.now() - 12 * 60 * 60 * 1000;
@@ -46,11 +54,23 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
     </div>
     {admin ? <p className="mt-4 break-words text-sm font-bold">{name || email}<span className="mt-1 block font-normal text-slate-600">{email}</span></p> : null}
     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-      <div><dt className="text-xs text-slate-500">Country</dt><dd className="mt-1 font-semibold">{countryName(record.country)}</dd></div>
-      <div><dt className="text-xs text-slate-500">Phone</dt><dd className="mt-1 font-semibold">{record.phone}</dd></div>
+      <div><dt className="text-xs text-slate-500">Country</dt><dd className="mt-1 font-semibold">{record.country ? countryName(record.country) : "Not provided"}</dd></div>
+      <div><dt className="text-xs text-slate-500">Phone</dt><dd className="mt-1 font-semibold">{record.phone || "Not provided"}</dd></div>
       <div><dt className="text-xs text-slate-500">Selected</dt><dd className="mt-1">{new Date(record.createdAt).toLocaleDateString("en-US", { timeZone: "UTC" })}</dd></div>
-      {record.paidAt ? <div><dt className="text-xs text-slate-500">Payment recorded</dt><dd className="mt-1">{new Date(record.paidAt).toLocaleDateString("en-US", { timeZone: "UTC" })} · {cryptomusOrder ? "Cryptomus" : "Manual confirmation"}</dd></div> : null}
+      {record.paidAt ? <div><dt className="text-xs text-slate-500">Payment recorded</dt><dd className="mt-1">{new Date(record.paidAt).toLocaleDateString("en-US", { timeZone: "UTC" })} · {cryptomusOrder && !record.paidBy ? "Cryptomus" : "Manual confirmation"}</dd></div> : null}
       {unpaid && cryptomusOrder ? <div><dt className="text-xs text-slate-500">Payment</dt><dd className="mt-1">{record.cryptomusInvoiceExpiresAt ? `Cryptomus invoice expires ${new Date(record.cryptomusInvoiceExpiresAt).toLocaleString("en-US", { timeZone: "UTC" })}` : "Cryptomus payment setup is processing"}</dd></div> : null}
+      {unpaid && !cryptomusOrder ? (
+        <div className={`sm:col-span-2 rounded-2xl border px-3.5 py-2.5 ${manualPaymentUrl ? "border-emerald-200 bg-emerald-50/75 text-emerald-950" : "border-slate-200 bg-slate-50/85 text-slate-700"}`}>
+          <dt className={`text-xs font-bold ${manualPaymentUrl ? "text-emerald-800" : "text-slate-800"}`}>
+            {manualPaymentUrl ? "Payment link ready" : "Manual payment link"}
+          </dt>
+          <dd className="mt-1 text-xs leading-5">
+            {manualPaymentUrl
+              ? `Use the payment link below to pay for your order.${record.manualPaymentEmailSentAt ? ` Emailed ${new Date(record.manualPaymentEmailSentAt).toLocaleDateString("en-US", { timeZone: "UTC" })}.` : ""}`
+              : "A payment link will be manually generated and sent to you by an admin (you will be emailed)."}
+          </dd>
+        </div>
+      ) : null}
       {record.couponCode ? <div><dt className="text-xs text-slate-500">Coupon</dt><dd className="mt-1">{record.couponCode}</dd></div> : null}
     </dl>
     {unpaid ? <div className="mt-5 border-t border-slate-200 pt-4">
@@ -64,7 +84,8 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
           <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold">Cancel</button>
         </div>
       </Form> : <div className="flex flex-wrap gap-3">
-        {!admin ? <Link to={`/checkout/${record.packageSlug}?step=payment&subscription=${record.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Review purchase</Link> : null}
+        {!admin && manualPaymentUrl ? <a href={manualPaymentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Pay with payment link</a> : null}
+        {!admin ? <Link to={`/checkout/${record.packageSlug}?step=payment&subscription=${record.id}`} className={`inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-bold ${manualPaymentUrl ? "border border-slate-300" : "bg-slate-900 text-white"}`}>Review purchase</Link> : null}
         {canDelete ? <button type="button" onClick={() => setConfirming(true)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold">{admin ? "Mark as paid" : cryptomusOrder ? "Remove expired invoice" : "Delete unpaid"}</button>
           : <p className="self-center text-xs text-slate-500">This Cryptomus payment link stays attached to the order until it expires.</p>}
       </div>}
@@ -161,7 +182,7 @@ function AdminSubscriptionChart({ rows, summary, status }: { rows: Row[]; summar
   </div>;
 }
 
-function AdminSubscriptionRow({ row: { subscription: record, name, email } }: { row: Row }) {
+function AdminSubscriptionRow({ row: { subscription: record, name, email, billingEmail, address, zipCode } }: { row: Row }) {
   const [expanded, setExpanded] = useState(false);
   const [confirmingAction, setConfirmingAction] = useState<"mark-paid" | "mark-unpaid" | "delete-purchase" | null>(null);
   const confirmationButtonRef = useRef<HTMLButtonElement>(null);
@@ -224,9 +245,27 @@ function AdminSubscriptionRow({ row: { subscription: record, name, email } }: { 
           <dl className="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Plan / price</dt><dd className="mt-1.5 break-words font-bold text-slate-900">{record.planName} · {amount}{isMonthly ? addOns.length ? " first month + extras" : " / month" : " · one time"}</dd></div>
             <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer</dt><dd className="mt-1.5 break-words font-bold text-slate-900">{customerLabel}</dd>{email ? <dd className="mt-0.5 break-all text-xs text-slate-600">{email}</dd> : null}</div>
-            <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Contact</dt><dd className="mt-1.5 break-words font-semibold text-slate-800">{countryName(record.country)}</dd><dd className="mt-0.5 break-all text-xs text-slate-600">{record.phone}</dd></div>
+            <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Contact</dt><dd className="mt-1.5 break-words font-semibold text-slate-800">{record.country ? countryName(record.country) : "Not provided"}</dd><dd className="mt-0.5 break-all text-xs text-slate-600">{record.phone || "No phone number"}</dd></div>
             <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Selected</dt><dd className="mt-1.5 font-semibold tabular-nums text-slate-800">{selectedDate}</dd>{paidDate ? <dd className="mt-0.5 text-xs text-slate-600">Manual confirmation · {paidDate}</dd> : null}</div>
             {record.couponCode ? <div className="min-w-0"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Coupon</dt><dd className="mt-1.5 break-words font-semibold text-slate-800">{record.couponCode}</dd></div> : null}
+            {record.manualPaymentUrl ? (
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Manual payment link</dt>
+                <dd className="mt-1.5 break-all text-xs font-semibold text-slate-800">
+                  <a href={record.manualPaymentUrl} target="_blank" rel="noopener noreferrer" className="underline">{record.manualPaymentUrl}</a>
+                </dd>
+                {record.manualPaymentEmailSentAt ? (
+                  <dd className="mt-0.5 text-xs text-slate-600">Invoice emailed · {new Date(record.manualPaymentEmailSentAt).toLocaleDateString("en-US", { timeZone: "UTC" })}</dd>
+                ) : null}
+              </div>
+            ) : null}
+            {billingEmail || address || zipCode ? (
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Card billing details</dt>
+                {billingEmail ? <dd className="mt-1.5 break-all text-xs font-semibold text-slate-800">{billingEmail}</dd> : null}
+                {address || zipCode ? <dd className="mt-0.5 break-words text-xs text-slate-600">{[address, zipCode].filter(Boolean).join(" · ")}</dd> : null}
+              </div>
+            ) : null}
           </dl>
           {addOns.length ? <div className="border-t border-slate-100 pt-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Purchased add-ons</p><PurchaseAddOns addOns={addOns} currency={record.currency} /></div> : null}
         </section>

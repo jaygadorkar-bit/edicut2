@@ -380,10 +380,12 @@ export async function revokeAuthenticatedSessions(session: AppSession, adminSess
 export async function requireUserProfile(
   request: Request,
   context?: SessionContext,
-  redirectTo: string = new URL(request.url).pathname
+  returnTo: string | URL = new URL(request.url).pathname
 ) {
   const session = await getSession(request.headers.get("Cookie"), context);
   const userId = session.get("userId");
+  // Page routes can pass React Router's normalized URL to retry the page after a refresh.
+  const redirectTo = typeof returnTo === "string" ? returnTo : `${returnTo.pathname}${returnTo.search}`;
 
   const accessToken = session.get("supabaseAccessToken");
   if (typeof accessToken === "string" && accessToken.length > 0) {
@@ -396,7 +398,7 @@ export async function requireUserProfile(
           session.set("userId", typeof userId === "string" ? userId : refreshed.user.id);
           session.set("supabaseAccessToken", refreshed.session.access_token);
           session.set("supabaseRefreshToken", refreshed.session.refresh_token);
-          throw redirect(request.url, {
+          throw redirect(typeof returnTo === "string" ? request.url : returnTo.href, {
             status: request.method === "GET" ? 302 : 307,
             headers: {
               "Set-Cookie": await commitSession(session, undefined, context),
@@ -445,8 +447,8 @@ export async function requireUserProfile(
   return profile;
 }
 
-export async function requireUserId(request: Request, context?: SessionContext, redirectTo?: string) {
-  return (await requireUserProfile(request, context, redirectTo)).id;
+export async function requireUserId(request: Request, context?: SessionContext, returnTo?: string | URL) {
+  return (await requireUserProfile(request, context, returnTo)).id;
 }
 
 export async function createUserSession({

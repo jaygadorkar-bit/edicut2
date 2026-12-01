@@ -211,7 +211,7 @@ export function getMaximumBodyBytes(pathname: string, method: string, request: R
       ? MAX_ADMIN_UPLOAD_BODY_BYTES
       : MAX_DEFAULT_BODY_BYTES;
   }
-  if (pathname === "/site/node-logmin/marketing-content") {
+  if (pathname === "/site/node-logmin/marketing-content" || pathname === "/site/node-logmin/marketing-materials") {
     return request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
       ? MAX_MARKETING_UPLOAD_BODY_BYTES
       : MAX_SMALL_FORM_BODY_BYTES;

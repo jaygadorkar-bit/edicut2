@@ -5,6 +5,7 @@ import { PageShell, PortfolioSection } from "../components/site/Marketing.js";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
+import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
 import { createRouteMeta } from "../lib/seo";
 import type { SingleVideoPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
@@ -13,8 +14,8 @@ import "../styles/package-prices.css";
 import "../styles/portfolio.css";
 
 export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Credited Video Editing References | EdiCut",
-  "Browse credited reference examples for YouTube, podcasts, gaming, and commercial video formats. Each example is from its original channel and can help you plan a style.",
+  "Video Editing Portfolio & Samples | EdiCut",
+  "Video editing samples for talking head, Reels, Shorts, real estate, podcasts, and daily vlogs. Credited to VibeMotion Studios; these are not EdiCut work.",
 );
 
 export async function loader({ context }: LoaderFunctionArgs) {
@@ -32,6 +33,13 @@ export async function loader({ context }: LoaderFunctionArgs) {
 export default function PortfolioPage() {
   const { portfolioSections, singleVideoPackages } = useLoaderData<typeof loader>();
   const startingPackage = [...singleVideoPackages].sort((left, right) => left.basePrice - right.basePrice)[0] ?? null;
+  const videoDetails = portfolioSections.flatMap((section) => {
+    const videos = section.videos.flatMap((video) => {
+      const seo = getPortfolioVideoSeo(video, section);
+      return seo ? [{ title: video.title, path: seo.path }] : [];
+    });
+    return videos.length ? [{ name: section.name, slug: section.slug, videos }] : [];
+  });
 
   return (
     <PageShell className="portfolio-page">
@@ -44,10 +52,10 @@ export default function PortfolioPage() {
         <div className="portfolio-container portfolio-hero-layout">
           <div className="portfolio-hero-copy">
             <p className="portfolio-kicker neo-section-label"><Film size={18} aria-hidden="true" /> Video editing examples</p>
-            <h1 id="portfolio-title">Credited video editing examples for YouTube, podcasts &amp; more</h1>
+            <h1 id="portfolio-title">Video editing samples for every creator format</h1>
             <p className="portfolio-description">
-              Explore YouTube, podcast, gaming, and commercial video formats.
-              These are credited reference examples from their original channels, not work produced by EdiCut.
+              Explore talking head, Reels and Shorts, real estate, podcast, and daily vlog edits.
+              Each video is credited to VibeMotion Studios as a reference example, not work produced by EdiCut.
             </p>
             <div className="portfolio-actions">
               <a href="#portfolio" className="neo-button portfolio-button portfolio-button-primary">
@@ -61,6 +69,25 @@ export default function PortfolioPage() {
         </div>
       </section>
       <PortfolioSection full sections={portfolioSections} />
+      {videoDetails.length ? (
+        <details className="portfolio-container mb-10 rounded-2xl border border-slate-300 p-5">
+          <summary className="cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-offset-4">All video details</summary>
+          <nav className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="All portfolio video details">
+            {videoDetails.map((section) => (
+              <div key={section.slug}>
+                <h2 className="font-bold">{section.name}</h2>
+                <ul className="mt-2 space-y-1">
+                  {section.videos.map((video) => (
+                    <li key={video.path}>
+                      <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" to={video.path}>{video.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </details>
+      ) : null}
       <nav className="portfolio-container" aria-label="Explore video editing services">
         <h2 className="site-section-title">Explore services for these video formats</h2>
         <div className="portfolio-actions">

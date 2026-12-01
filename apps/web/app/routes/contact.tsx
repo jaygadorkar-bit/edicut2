@@ -31,6 +31,7 @@ export default function ContactPage() {
     : error === "security" ? "security-error"
       : error === "invalid" ? "invalid-error"
         : error === "delivery" ? "delivery-error"
+          : error === "blocked" ? "blocked-error"
           : undefined;
 
   return (

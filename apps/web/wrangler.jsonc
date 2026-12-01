@@ -121,6 +121,7 @@
     "html_handling": "drop-trailing-slash",
     "run_worker_first": [
       "/",
+      "/*.data",
       "/about",
       "/about/*",
       "/why-hire-us",
@@ -132,7 +133,9 @@
       "/faq",
       "/contact",
       "/privacy",
-      "/terms"
+      "/terms",
+      "/blog",
+      "/blog/*"
     ]
   },
   "observability": {

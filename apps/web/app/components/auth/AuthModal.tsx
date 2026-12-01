@@ -1,4 +1,5 @@
 import { safeRedirectPath } from "../../lib/safe-redirect";
+import { startSameTabGoogleSignIn } from "../../lib/google-auth.client";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -25,6 +26,7 @@ export function AuthPage({ csrfToken: loaderCsrfToken }: { csrfToken: string }) 
   const [showPassword, setShowPassword] = useState(false);
   const [securityError, setSecurityError] = useState<string | null>(null);
   const [emailChecking, setEmailChecking] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   const error = fetcher.data?.intent === mode || fetcher.data?.intent === "google"
     ? fetcher.data.error
@@ -52,12 +54,36 @@ export function AuthPage({ csrfToken: loaderCsrfToken }: { csrfToken: string }) 
     : undefined;
   const visibleError = securityError || error || googleStateError || googleRequestError || googleUnavailableError || googleCaptchaError || accountError || sessionExpiredError || authRequiredError;
   const submitting = fetcher.state !== "idle";
-  const busy = submitting || emailChecking;
+  const busy = submitting || emailChecking || googleSubmitting;
 
   useEffect(() => {
     setSecurityError(null);
     setShowPassword(false);
   }, [mode]);
+
+  useEffect(() => {
+    const resetGoogleState = () => setGoogleSubmitting(false);
+    window.addEventListener("pageshow", resetGoogleState);
+    window.addEventListener("focus", resetGoogleState);
+    return () => {
+      window.removeEventListener("pageshow", resetGoogleState);
+      window.removeEventListener("focus", resetGoogleState);
+    };
+  }, []);
+
+  async function handleGoogleSubmit(event: FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    event.preventDefault();
+    if (busy) return;
+    setSecurityError(null);
+    setGoogleSubmitting(true);
+
+    const result = await startSameTabGoogleSignIn(form);
+    if (!result.ok) {
+      setSecurityError(result.error);
+      setGoogleSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
@@ -104,13 +130,13 @@ export function AuthPage({ csrfToken: loaderCsrfToken }: { csrfToken: string }) 
           </div>
 
           <div className="auth-google-form">
-            <form method="post" action="/auth/google" className="w-full">
+            <form method="post" action="/auth/google" target="_self" onSubmit={handleGoogleSubmit} className="w-full" aria-busy={googleSubmitting}>
               <input type="hidden" name="csrfToken" value={csrfToken} />
               <input type="hidden" name="mode" value="user" />
               <input type="hidden" name="returnTo" value={redirectTo} />
               <button type="submit" disabled={busy} className="auth-button auth-button--link w-full">
                 <img src="/icons/google-g.png" alt="" width="200" height="204" className="auth-google-icon" />
-                <span>{emailChecking ? "Checking security…" : submitting ? "Opening Google…" : "Continue with Google"}</span>
+                <span>{emailChecking ? "Checking security…" : googleSubmitting ? "Opening Google…" : "Continue with Google"}</span>
               </button>
             </form>
           </div>

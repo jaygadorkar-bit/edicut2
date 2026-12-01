@@ -73,4 +73,43 @@ describe("admin Google sign-in initiation", () => {
     expect(transaction?.mode).toBe("admin");
     expect(transaction?.returnTo).toBe("/site/node-logmin");
   });
+
+  it("returns JSON for same-tab fetch starts and expired CSRF tokens", async () => {
+    const issued = await csrf();
+    const okResponse = await action({
+      request: new Request(`${appUrl}/site/node-logmin/login/google`, {
+        method: "POST",
+        headers: {
+          Origin: appUrl,
+          Accept: "application/json",
+          Cookie: issued.cookie,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrfToken: issued.token, returnTo: "/site/node-logmin/orders" }),
+      }),
+      context,
+      params: {},
+    } as never);
+    expect(okResponse.status).toBe(200);
+    const okPayload = await okResponse.json() as { authorizationUrl: string };
+    expect(new URL(okPayload.authorizationUrl).origin).toBe("https://accounts.google.com");
+
+    const badCsrfResponse = await action({
+      request: new Request(`${appUrl}/site/node-logmin/login/google`, {
+        method: "POST",
+        headers: {
+          Origin: appUrl,
+          Accept: "application/json",
+          Cookie: issued.cookie,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrfToken: "0".repeat(64), returnTo: "/site/node-logmin/orders" }),
+      }),
+      context,
+      params: {},
+    } as never);
+    expect(badCsrfResponse.status).toBe(403);
+    const badCsrfPayload = await badCsrfResponse.json() as { error: string; redirectUrl: string };
+    expect(badCsrfPayload.redirectUrl).toBe(`${appUrl}/site/node-logmin/login?error=auth-request&redirectTo=%2Fsite%2Fnode-logmin%2Forders`);
+  });
 });

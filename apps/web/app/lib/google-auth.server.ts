@@ -268,6 +268,10 @@ async function createAdminOAuthCompletionResponse({
   return navigationPage(new URL(redirectTo, appUrl).href, "Opening admin panel", "Continue to admin panel", headers);
 }
 
+export function wantsGoogleAuthJsonResponse(request: Request) {
+  return /\bapplication\/json\b/i.test(request.headers.get("Accept") ?? "");
+}
+
 export async function startGoogleOAuth(request: Request, context: LoaderContext | undefined, formData: FormData) {
   const requestUrl = new URL(request.url);
   const mode = formData.get("mode") === "admin" ? "admin" : "user";
@@ -275,9 +279,14 @@ export async function startGoogleOAuth(request: Request, context: LoaderContext 
   const returnTo = mode === "admin"
     ? safeAdminReturnTo(requestedReturnTo)
     : safeUserReturnTo(requestedReturnTo);
+  const wantsJson = wantsGoogleAuthJsonResponse(request);
   const { clientId, appUrl, redirectUri } = readRequiredGoogleEnv(context);
   if (requestUrl.origin !== appUrl) {
-    return redirect(new URL(googleSignInPath(mode, returnTo), appUrl).href, { status: 303, headers: privateHeaders });
+    const destination = new URL(googleSignInPath(mode, returnTo), appUrl).href;
+    if (wantsJson) {
+      return Response.json({ redirectUrl: destination }, { status: 200, headers: privateHeaders });
+    }
+    return redirect(destination, { status: 303, headers: privateHeaders });
   }
 
   const state = randomHex();
@@ -295,9 +304,13 @@ export async function startGoogleOAuth(request: Request, context: LoaderContext 
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
 
-  // End the form navigation before starting the cross-origin OAuth navigation.
+  // Store the PKCE transaction cookie and return the Google OAuth URL for
+  // same-tab top-level navigation (or 303 redirect for non-JS form submits).
   const headers = new Headers(privateHeaders);
   headers.append("Set-Cookie", await getGoogleOAuthCookie(context).serialize({ mode, state, verifier, expiresAt: Date.now() + transactionLifetimeMs, returnTo }));
+  if (wantsJson) {
+    return Response.json({ authorizationUrl: url.href }, { status: 200, headers });
+  }
   return redirect(url.href, { status: 303, headers });
 }
 

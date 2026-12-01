@@ -13,6 +13,7 @@ import {
   useLocation,
   useNavigate,
   useNavigation,
+  useRevalidator,
   useFetchers,
   useRouteLoaderData,
   useRouteError,
@@ -83,12 +84,13 @@ export function links() {
 
 async function loadRoot({
   request,
+  url,
   context,
 }: {
   request: Request;
+  url: URL;
   context?: LoaderContext;
 }) {
-  const url = new URL(request.url);
   const isAdminArea = url.pathname.startsWith(ADMIN_BASE_PATH);
   const legacyAuthMode = url.searchParams.get("auth");
   if (url.pathname === "/" && (legacyAuthMode === "signin" || legacyAuthMode === "signup")) {
@@ -158,7 +160,8 @@ async function loadRoot({
         ?? (typeof storedAdminImage === "string" && storedAdminImage.startsWith("https://") && storedAdminImage.length <= 2048 && typeof storedAdminEmail === "string"
           ? { email: storedAdminEmail, imageUrl: storedAdminImage } : null))
       : null,
-    isAdminSignedIn && (isAdminPanelPath || url.pathname === "/dashboard/messages") && !isAdminLogin
+    // The Enquiries loader supplies its own unread count. Its sidebar refreshes in the background.
+    isAdminSignedIn && isAdminPanelPath && !isAdminLogin
       ? getAdminNavigationCounts(getRootDb())
       : { pendingOrderCount: 0, unreadEnquiryCount: 0 },
     shouldLoadRootSiteSettings(url.pathname)
@@ -251,10 +254,8 @@ async function loadRoot({
     debugEnabled: isAdminSignedIn && errorDiagnosticsEnabled,
   }, {
     headers: {
+      "Cache-Control": "private, no-store",
       ...(robotsContent ? { "X-Robots-Tag": robotsContent } : {}),
-      ...(isAdminSignedIn && (errorDiagnosticsEnabled || isAdminPanelPath || url.pathname === "/dashboard/messages")
-        ? { "Cache-Control": "private, no-store" }
-        : {}),
     },
   });
 }
@@ -275,7 +276,7 @@ function shouldCheckSeoRoute(pathname: string) {
   ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-export async function loader(args: { request: Request; context?: LoaderContext }) {
+export async function loader(args: { request: Request; url: URL; context?: LoaderContext }) {
   try {
     return await loadRoot(args);
   } catch (error) {
@@ -352,6 +353,7 @@ export default function AppRoot() {
   const data = useLoaderData<typeof loader>();
   const location = useLocation();
   const navigation = useNavigation();
+  const { revalidate } = useRevalidator();
   const fetchers = useFetchers();
   const showAdminToolbar = shouldShowAdminToolbar(location.pathname, data.isAdminSignedIn, data.adminToolbarEnabled);
   const includeStructuredData = data.seoPageOverride?.indexable !== false && shouldIndexPage({
@@ -377,6 +379,15 @@ export default function AppRoot() {
   const workspacePending = shouldUseWorkspaceLoader(location.pathname) && navigation.state !== "idle" && !navigationStalled;
   const [workspaceLoaderReady, setWorkspaceLoaderReady] = useState(false);
   const showWorkspaceLoader = workspacePending && workspaceLoaderReady;
+
+  useEffect(() => {
+    // Browser Back can restore a document with the session data it had before sign-in or sign-out.
+    const refreshRestoredPage = (event: PageTransitionEvent) => {
+      if (event.persisted) void revalidate();
+    };
+    window.addEventListener("pageshow", refreshRestoredPage);
+    return () => window.removeEventListener("pageshow", refreshRestoredPage);
+  }, [revalidate]);
 
   useEffect(() => {
     if (!workspacePending) {

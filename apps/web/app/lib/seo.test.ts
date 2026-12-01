@@ -43,10 +43,14 @@ describe("SEO helpers", () => {
     expect(isIndexablePublicPath("/")).toBe(true);
     expect(isIndexablePublicPath("/why-hire-us")).toBe(true);
     expect(isIndexablePublicPath("/services/youtube-video-editing")).toBe(true);
+    expect(isIndexablePublicPath("/portfolio/video/_GHgzUHB25Y")).toBe(true);
+    expect(isIndexablePublicPath("/portfolio/video/constructor")).toBe(false);
+    expect(isIndexablePublicPath("/portfolio/video/not-a-real-video")).toBe(false);
     expect(isIndexablePublicPath("/services/not-a-service")).toBe(false);
     expect(isIndexablePublicPath("/pricing/creator")).toBe(true);
     expect(isIndexablePublicPath("/pricing/monthly-packages")).toBe(true);
     expect(isIndexablePublicPath("/pricing/single-studio")).toBe(false);
+    expect(isIndexablePublicPath("/pricing/payment-test")).toBe(false);
     expect(isIndexablePublicPath("/pricing/basic")).toBe(false);
     expect(isIndexablePublicPath("/dashboard")).toBe(false);
     expect(isIndexablePublicPath("/checkout/creator")).toBe(false);

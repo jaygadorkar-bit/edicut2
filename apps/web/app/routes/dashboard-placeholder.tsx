@@ -37,6 +37,7 @@ import { projectReviewAccessSql, isMissingReviewSchema, reviewRows } from "../li
 import type { ReviewActor } from "../lib/project-review";
 import { createChatStore } from "../lib/chat-store.server";
 import { importMissingClientProjectManagers } from "../lib/client-project-managers.server";
+import { isContactEmailBlacklisted } from "../lib/contact-email-blacklist.server";
 
 const sectionConfigs = {
   projects: {
@@ -113,13 +114,13 @@ function formatMoney(cents: number, currency: string) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
 
-export async function loader({ params, request, context }: LoaderFunctionArgs) {
+export async function loader({ params, request, url, context }: LoaderFunctionArgs) {
   if (params.section === "billing") throw redirect("/dashboard/subscriptions");
   const section = params.section as PlaceholderSection | undefined;
   const config = section ? sectionConfigs[section] : undefined;
   if (!section || !config) throw redirect("/dashboard");
 
-  const userId = await requireUserId(request, context);
+  const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
   const user = await findUserById(db, userId);
 
@@ -211,7 +212,7 @@ export async function loader({ params, request, context }: LoaderFunctionArgs) {
   return { user: toPublicUser(user), allowedFeatures, section, config, projects, projectOptions, files, reviews, workspaceReady, checkoutRequestSaved, affiliateData, affiliateProgram, affiliateSchemaReady, pricingPackages, staffFiles };
 }
 
-export async function action({ params, request, context }: ActionFunctionArgs) {
+export async function action({ params, request, url, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
   if (requestBodyExceedsLimit(request, 64 * 1024)) {
     return { error: "This request is too large. Please shorten the details and try again." };
@@ -232,7 +233,7 @@ export async function action({ params, request, context }: ActionFunctionArgs) {
   const config = section ? sectionConfigs[section] : undefined;
   if (!section || !config) throw redirect("/dashboard");
 
-  const userId = await requireUserId(request, context);
+  const userId = await requireUserId(request, context, url);
   const actionLimit = await consumeUsageLimit({
     context,
     request,
@@ -378,6 +379,9 @@ export async function action({ params, request, context }: ActionFunctionArgs) {
       channelUrl ? `Channel or website: ${channelUrl}` : null,
       notes ? `About my audience:\n${notes}` : null,
     ].filter((item): item is string => item !== null).join("\n\n");
+    if (await isContactEmailBlacklisted(db, user.email)) {
+      return { error: "This request could not be submitted. Please contact the EdiCut team for help." };
+    }
     await db.insert(contactMessages).values({
       name: user.name || user.email,
       email: user.email.toLowerCase(),

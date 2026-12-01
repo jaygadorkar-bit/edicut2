@@ -84,7 +84,9 @@ describe("public portfolio categories", () => {
       const sections = publicPortfolioSections([section("featured", "Featured", [invalidReference])]);
       const publicVideos = sections.flatMap((item) => item.videos);
 
-      expect(sections.find((item) => item.slug === "featured")?.videos.length).toBeGreaterThan(0);
+      expect(publicVideos.map((item) => item.youtubeId)).toEqual(
+        defaultPortfolioSections.flatMap((item) => item.videos.map((video) => video.youtubeId)),
+      );
       expect(publicVideos.map((item) => item.youtubeId)).not.toContain(youtubeId);
     },
   );
