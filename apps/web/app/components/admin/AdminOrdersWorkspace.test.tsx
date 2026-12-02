@@ -189,8 +189,14 @@ describe("minimal order workflow", () => {
         },
       ],
     });
+    expect(host.textContent).toContain("Full name");
+    expect(host.textContent).toContain("Account email");
+    expect(host.textContent).toContain("Billing email");
     expect(host.textContent).toContain("billing@example.test");
-    expect(host.textContent).toContain("221B Baker St · 1207");
+    expect(host.textContent).toContain("Address");
+    expect(host.textContent).toContain("221B Baker St");
+    expect(host.textContent).toContain("ZIP / Postal code");
+    expect(host.textContent).toContain("1207");
     expect(host.textContent).not.toContain("Send invoice & link email");
 
     const input = host.querySelector<HTMLInputElement>(

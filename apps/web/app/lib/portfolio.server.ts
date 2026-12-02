@@ -3,7 +3,8 @@ import type { SupabaseRuntimeContext } from "../integrations/supabase/client.ser
 import { cloudinaryVideoThumbnailUrl, isCloudinaryVideoUrl } from "./cloudinary";
 import { getSiteSetting, saveSiteSetting } from "./site-settings.server";
 
-import { defaultPortfolioSections } from "./portfolio-demo";
+import { defaultPortfolioSections, EDICUT_TEAM_CREDIT } from "./portfolio-demo";
+import { portfolioCloudinaryVideoUrls } from "./portfolio-cloudinary-assets";
 export { defaultPortfolioSections } from "./portfolio-demo";
 
 const PORTFOLIO_SECTIONS_KEY = "portfolio_sections";
@@ -95,11 +96,14 @@ function normalizeVideo(value: unknown, index: number): PortfolioVideo | null {
   const youtubeId = youtubeIdFromUrl(String(row.youtubeId || videoUrl));
   const videoProvider = row.videoProvider === "cloudinary" || isCloudinaryVideoUrl(videoUrl) ? "cloudinary" : "youtube";
   if (!title || !videoUrl || (videoProvider === "youtube" && !youtubeId)) return null;
+  const creatorName = String(row.creatorName || "").trim();
+  const hasLegacyCredit = portfolioCloudinaryVideoUrls[youtubeId] === videoUrl
+    && /^vibe\s*motion studios?$/i.test(creatorName);
 
   return {
     id: String(row.id || createPortfolioId("video")),
     title,
-    creatorName: String(row.creatorName || "").trim(),
+    creatorName: hasLegacyCredit ? EDICUT_TEAM_CREDIT : creatorName,
     tag: String(row.tag || "").trim(),
     uniqueSellingPoint: String(row.uniqueSellingPoint || "").trim(),
     videoUrl: videoUrl || `https://www.youtube.com/watch?v=${youtubeId}`,
@@ -183,8 +187,7 @@ export function publicPortfolioSections(sections: PortfolioSection[]) {
   const hasActiveSavedVideos = sections.some((section) => section.active && section.videos.length > 0);
   const hasUsableSavedVideos = filteredSections.some((section) => section.videos.length > 0);
 
-  // Built-in sections are labeled as reference samples and credited to their
-  // source portfolio. Preserve the gallery if saved items are all unusable.
+  // Preserve the built-in sample gallery if saved items are all unusable.
   if (hasActiveSavedVideos && !hasUsableSavedVideos) {
     return filterPublicPortfolioSections(defaultPortfolioSections);
   }

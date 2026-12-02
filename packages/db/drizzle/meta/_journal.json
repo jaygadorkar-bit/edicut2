@@ -267,6 +267,13 @@
       "when": 1796139488389,
       "tag": "0037_marketing_text_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796142800000,
+      "tag": "0038_admin_sent_emails",
+      "breakpoints": true
     }
   ]
 }

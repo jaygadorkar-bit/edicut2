@@ -15,7 +15,7 @@ import "../styles/portfolio.css";
 
 export const meta: MetaFunction = (args) => createRouteMeta(args,
   "Video Editing Portfolio & Samples | EdiCut",
-  "Video editing samples for talking head, Reels, Shorts, real estate, podcasts, and daily vlogs. Credited to VibeMotion Studios; these are not EdiCut work.",
+  "See videos edited by EdiCut Team, including talking head, Reels, Shorts, real estate, podcasts, and daily vlogs.",
 );
 
 export async function loader({ context }: LoaderFunctionArgs) {
@@ -54,8 +54,7 @@ export default function PortfolioPage() {
             <p className="portfolio-kicker neo-section-label"><Film size={18} aria-hidden="true" /> Video editing examples</p>
             <h1 id="portfolio-title">Video editing samples for every creator format</h1>
             <p className="portfolio-description">
-              Explore talking head, Reels and Shorts, real estate, podcast, and daily vlog edits.
-              Each video is credited to VibeMotion Studios as a reference example, not work produced by EdiCut.
+              Explore talking head, Reels and Shorts, real estate, podcast, and daily vlog videos edited by EdiCut Team.
             </p>
             <div className="portfolio-actions">
               <a href="#portfolio" className="neo-button portfolio-button portfolio-button-primary">

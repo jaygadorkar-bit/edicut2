@@ -280,10 +280,7 @@ export async function uploadMarketingImageToCloudinary(file: File, category: Mar
 }
 
 export async function listCloudinaryMarketingImages(context?: CloudinaryEnv) {
-  const result = await cloudinaryAdminRequest<{ resources?: CloudinaryImageResource[] }>(
-    "/resources/image/upload?prefix=edicut/marketing/&max_results=100&context=true", context,
-  );
-  return result.resources || [];
+  return listMarketingMedia<CloudinaryImageResource>("image", context);
 }
 
 export async function updateCloudinaryMarketingImage(
@@ -369,10 +366,25 @@ export async function uploadMarketingVideoToCloudinary(file: File, category: Mar
 }
 
 export async function listCloudinaryMarketingVideos(context?: CloudinaryEnv) {
-  const result = await cloudinaryAdminRequest<{ resources?: CloudinaryVideoResource[] }>(
-    "/resources/video/upload?prefix=edicut/marketing/&max_results=100&context=true", context, {}, "video",
-  );
-  return result.resources || [];
+  return listMarketingMedia<CloudinaryVideoResource>("video", context);
+}
+
+async function listMarketingMedia<T>(kind: "image" | "video", context?: CloudinaryEnv) {
+  const resources: T[] = [];
+  const cursors = new Set<string>();
+  const path = `/resources/${kind}/upload?prefix=edicut/marketing/&max_results=100&context=true`;
+  let nextCursor: string | undefined;
+  do {
+    const cursor = nextCursor ? `&next_cursor=${encodeURIComponent(nextCursor)}` : "";
+    const page = await cloudinaryAdminRequest<{ resources?: T[]; next_cursor?: string }>(path + cursor, context, {}, kind);
+    resources.push(...(page.resources ?? []));
+    nextCursor = page.next_cursor;
+    if (nextCursor) {
+      if (cursors.has(nextCursor)) throw new Error("Cloudinary repeated a marketing library page.");
+      cursors.add(nextCursor);
+    }
+  } while (nextCursor);
+  return resources;
 }
 
 export async function updateCloudinaryMarketingVideo(

@@ -26,7 +26,7 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
 
 export const meta: MetaFunction<typeof loader> = (args) => {
   const data = args.loaderData;
-  if (!data?.seo) return createRouteMeta(args, "Video reference not found | EdiCut", "This portfolio video reference is unavailable.");
+  if (!data?.seo) return createRouteMeta(args, "Video sample not found | EdiCut", "This portfolio video sample is unavailable.");
 
   const base = createRouteMeta(args, data.seo.title, data.seo.description);
   const rootData = args.matches.find((match) => match.id === "root")?.loaderData as { appUrl?: string } | undefined;
@@ -77,7 +77,7 @@ export default function PortfolioVideoPage() {
 
         <div className="portfolio-watch-layout">
           <div className="portfolio-watch-main">
-            <p className="portfolio-watch-kicker">{data.seo.category} video editing reference</p>
+            <p className="portfolio-watch-kicker">{data.seo.category} video editing sample</p>
             <h1 id="portfolio-watch-title">{data.video.title}</h1>
             <p className="portfolio-watch-intro">{data.seo.description}</p>
             <div className={`portfolio-watch-frame ${data.video.orientation === "vertical" ? "portfolio-watch-frame--vertical" : ""}`}>
@@ -91,22 +91,21 @@ export default function PortfolioVideoPage() {
                 controlsList="nodownload"
                 playsInline
                 preload="metadata"
-                aria-label={`${data.video.title}, ${data.seo.category} video editing reference`}
+                aria-label={`${data.video.title}, ${data.seo.category} video editing sample`}
                 onContextMenu={(event) => event.preventDefault()}
               />
             </div>
           </div>
 
           <aside className="portfolio-watch-details" aria-labelledby="portfolio-watch-details-title">
-            <p className="portfolio-watch-details-kicker">Reference video</p>
+            <p className="portfolio-watch-details-kicker">Portfolio sample</p>
             <h2 id="portfolio-watch-details-title">About this example</h2>
             <dl>
               <div><dt>Format</dt><dd>{data.seo.category}</dd></div>
-              <div><dt>Original creator</dt><dd>VibeMotion Studios</dd></div>
+              <div><dt>Edited by</dt><dd>{data.seo.editor}</dd></div>
               <div><dt>Original publish date</dt><dd><time dateTime={data.seo.uploadDate}>{publishedLabel}</time></dd></div>
               <div><dt>Runtime</dt><dd>{formatDuration(data.seo.durationSeconds)}</dd></div>
             </dl>
-            <p className="portfolio-watch-credit">This video is credited to VibeMotion Studios and is presented as a format reference. It was not produced by EdiCut.</p>
             <a className="portfolio-watch-source" href={data.seo.youtubeUrl} target="_blank" rel="noreferrer">View original on YouTube</a>
             <Link className="portfolio-watch-back" to="/portfolio">Browse all video editing samples</Link>
           </aside>
@@ -143,7 +142,8 @@ export function createPortfolioVideoStructuredData(
         contentUrl: seo.videoUrl,
         encodingFormat: "video/mp4",
         inLanguage: "en",
-        author: { "@type": "Organization", name: "VibeMotion Studios", url: seo.sourceUrl },
+        contributor: { "@type": "Organization", name: seo.editor },
+        sameAs: seo.youtubeUrl,
         publisher: { "@id": `${origin}/#organization` },
         mainEntityOfPage: { "@id": pageUrl },
         isPartOf: { "@id": `${origin}/portfolio` },

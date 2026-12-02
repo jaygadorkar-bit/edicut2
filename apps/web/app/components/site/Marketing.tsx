@@ -5,7 +5,7 @@ import { Award, BadgeCheck, CalendarDays, CircleHelp, Film, MessageCircle, Star,
 import { authHref } from "../auth/auth-links";
 import { formatPackagePrice, parsePackagePrice, SUBSCRIPTION_PACKAGES } from "../../lib/subscriptions";
 import { faqs, legalLinks, navLinks, workflow } from "./data";
-import { defaultPortfolioSections } from "../../lib/portfolio-demo";
+import { defaultPortfolioSections, EDICUT_TEAM_CREDIT } from "../../lib/portfolio-demo";
 import { wrapLoopPosition } from "../../lib/portfolio-loop";
 import { getPortfolioVideoSeo } from "../../lib/portfolio-video-seo";
 import { FaqSection } from "./FaqSection";
@@ -862,7 +862,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
   const [tabIndicator, setTabIndicator] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const activeSection = portfolioSections.find((section) => section.slug === displayedTab) || portfolioSections[0];
   const isReelsShortsTab = activeSection ? isReelsShortsPortfolioSection(activeSection) : false;
-  const hasReferenceExamples = portfolioSections.some((section) => section.videos.some((video) => video.uniqueSellingPoint === "YouTube sample"));
+  const hasTeamSamples = portfolioSections.some((section) => section.videos.some((video) => video.creatorName === EDICUT_TEAM_CREDIT));
   const displayPortfolio = useMemo(() => buildPortfolioLayout(activeSection?.videos || []), [activeSection]);
 
   const startTabListDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1019,8 +1019,8 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
             </div>
             <span className="portfolio-gallery-note"><Film size={17} aria-hidden="true" /> Watch the full videos</span>
           </div>
-        ) : <SectionIntro eyebrow={hasReferenceExamples ? "Editing references" : "Selected work"} eyebrowIcon={Film} title="Explore video editing styles and formats." />}
-        {hasReferenceExamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">These public examples come from Vibe Motion Studio’s portfolio and are shown as editing references. They are not EdiCut client work or results.</p> : null}
+        ) : <SectionIntro eyebrow="Selected work" eyebrowIcon={Film} title="Explore video editing styles and formats." />}
+        {hasTeamSamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Video samples edited by {EDICUT_TEAM_CREDIT}.</p> : null}
 
         <div
           ref={tabListRef}

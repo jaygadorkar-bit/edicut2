@@ -18,7 +18,7 @@ describe("portfolio loop boundaries", () => {
 });
 
 describe("portfolio category content", () => {
-  it("uses all 39 clips from the five Vibe Motion portfolio categories", () => {
+  it("credits all 39 built-in clips to EdiCut Team", () => {
     const videos = defaultPortfolioSections.flatMap((section) => section.videos);
 
     expect(defaultPortfolioSections.map((section) => section.slug)).toEqual([
@@ -30,7 +30,7 @@ describe("portfolio category content", () => {
     ]);
     expect(videos).toHaveLength(39);
     expect(new Set(videos.map((video) => video.youtubeId)).size).toBe(39);
-    expect(videos.every((video) => video.creatorName === "Vibe Motion Studio")).toBe(true);
+    expect(videos.every((video) => video.creatorName === "EdiCut Team")).toBe(true);
     expect(videos.every((video) => video.videoProvider === "cloudinary" && video.videoUrl.startsWith("https://res.cloudinary.com/"))).toBe(true);
   });
 

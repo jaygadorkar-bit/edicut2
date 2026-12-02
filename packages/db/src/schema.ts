@@ -384,6 +384,32 @@ export const marketingTextMaterials = pgTable("marketing_text_materials", {
   index("marketing_text_materials_updated_idx").on(table.updatedAt.desc()),
 ]).enableRLS();
 
+export const adminSentEmails = pgTable("admin_sent_emails", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  sentBy: uuid("sent_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  senderEmail: varchar("sender_email", { length: 254 }).notNull(),
+  recipientEmail: varchar("recipient_email", { length: 254 }).notNull(),
+  recipientName: varchar("recipient_name", { length: 120 }),
+  audience: varchar("audience", { length: 24 }).notNull().default("general"),
+  channelName: varchar("channel_name", { length: 120 }),
+  channelUrl: varchar("channel_url", { length: 512 }),
+  subject: varchar("subject", { length: 160 }).notNull(),
+  body: text("body").notNull(),
+  emailStyle: varchar("email_style", { length: 16 }).notNull().default("personal"),
+  ctaLabel: varchar("cta_label", { length: 60 }),
+  ctaUrl: varchar("cta_url", { length: 512 }),
+  replyTo: varchar("reply_to", { length: 254 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("admin_sent_emails_created_idx").on(table.createdAt.desc()),
+  index("admin_sent_emails_audience_created_idx").on(table.audience, table.createdAt.desc()),
+  index("admin_sent_emails_recipient_idx").on(table.recipientEmail),
+  check("admin_sent_emails_audience_check", sql`${table.audience} IN ('youtube_creator', 'general', 'client')`),
+  check("admin_sent_emails_style_check", sql`${table.emailStyle} IN ('personal', 'branded')`),
+  check("admin_sent_emails_subject_check", sql`length(btrim(${table.subject})) BETWEEN 1 AND 160`),
+  check("admin_sent_emails_body_check", sql`length(btrim(${table.body})) BETWEEN 2 AND 10000`),
+]).enableRLS();
+
 // Quote requests have their own lifecycle and are accessible only through the
 // authenticated server routes, separate from contact enquiries and purchases.
 export const customQuotes = pgTable("custom_quotes", {

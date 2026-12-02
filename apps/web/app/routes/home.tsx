@@ -8,11 +8,11 @@ import {
   FAQSection,
   PageShell,
   PortfolioSection,
-  WhyHireUsSection,
 } from "../components/site/Marketing.js";
 import { HomePricingSection } from "../components/site/PricingPacks";
 import { ServiceBenefitsTicker } from "../components/site/ServiceBenefitsTicker";
 import { HomeServicesSection } from "../components/site/HomeServicesSection";
+import { WhyHireUsFilm } from "../components/site/WhyHireUsFilm";
 import priceStyles from "../styles/package-prices.css?url";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
@@ -28,6 +28,7 @@ import servicesStyles from "../styles/home-services.css?url";
 
 export const links: LinksFunction = () => [
   { rel: "preload", href: "/fonts/dm-sans-latin-ext-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+  { rel: "preload", as: "image", href: "/artwork/why-hire-us/creator-recording-scene-b93b36d3.webp", type: "image/webp" },
   { rel: "stylesheet", href: pricingStyles },
   { rel: "stylesheet", href: priceStyles },
   { rel: "stylesheet", href: filmStyles },
@@ -288,8 +289,8 @@ export default function HomePage() {
   return (
     <PageShell className="neo-homepage-shell">
       <div className="neo-home neo-homepage">
-        {/* Symmetrical Center-Aligned Hero with Organic Floating Solid White Video Objects */}
-        <section ref={heroRef} data-analytics-region="hero" className="neo-homepage-hero relative overflow-hidden border-b neo-line px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:pb-32 lg:pt-24">
+        {/* Merged Hero with Editorial Copy, Narrated Studio Film, and Floating Video Icons */}
+        <section ref={heroRef} data-analytics-region="hero" className="neo-homepage-hero relative overflow-hidden border-b neo-line px-4 pb-20 pt-10 sm:px-6 sm:pb-24 sm:pt-14 lg:pb-28 lg:pt-16">
           {/* Ambient Glows */}
           <div className="neo-hero-glow neo-hero-glow--left pointer-events-none absolute -left-20 top-10 h-80 w-80 rounded-full bg-[#cbdbe8]/50 blur-3xl" />
           <div className="neo-hero-glow neo-hero-glow--right pointer-events-none absolute -right-20 top-10 h-80 w-80 rounded-full bg-[#e2c9ce]/40 blur-3xl" />
@@ -300,147 +301,152 @@ export default function HomePage() {
             {/* 1. Clapperboard (Top Left) */}
             <div
               data-home-parallax="clapperboard"
-              className="neo-floating-icon-1 absolute hidden sm:block"
+              className="neo-floating-icon-1 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "12%",
-                left: "9%",
+                top: "9%",
+                left: "2%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <ClapperboardIcon size={74} />
+              <ClapperboardIcon size={70} />
             </div>
 
             {/* 2. Cinema Video Camera (Mid Left) */}
             <div
               data-home-parallax="videoCamera"
-              className="neo-floating-icon-2 absolute hidden md:block"
+              className="neo-floating-icon-2 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "45%",
-                left: "5%",
+                top: "46%",
+                left: "1.5%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <VideoCamIcon size={80} />
+              <VideoCamIcon size={74} />
             </div>
 
             {/* 3. Editing Scissors (Bottom Left) */}
             <div
               data-home-parallax="scissors"
-              className="neo-floating-icon-3 absolute hidden sm:block"
+              className="neo-floating-icon-3 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "72%",
-                left: "13%",
+                top: "74%",
+                left: "3%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <ScissorsIcon size={70} />
+              <ScissorsIcon size={66} />
             </div>
 
             {/* 4. Circle Play Button (Top Right) */}
             <div
               data-home-parallax="playCircle"
-              className="neo-floating-icon-2 absolute hidden sm:block"
+              className="neo-floating-icon-2 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "14%",
-                right: "10%",
+                top: "11%",
+                right: "2%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <PlayCircleIcon size={76} />
+              <PlayCircleIcon size={72} />
             </div>
 
             {/* 5. 35mm Film Reel (Mid Right) */}
             <div
               data-home-parallax="filmReel"
-              className="neo-floating-icon-1 absolute hidden md:block"
+              className="neo-floating-icon-1 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "47%",
-                right: "6%",
+                top: "48%",
+                right: "1.5%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <FilmReelIcon size={78} />
+              <FilmReelIcon size={74} />
             </div>
 
             {/* 6. DSLR Camera (Bottom Right) */}
             <div
               data-home-parallax="camera"
-              className="neo-floating-icon-3 absolute hidden sm:block"
+              className="neo-floating-icon-3 absolute hidden 2xl:block opacity-75"
               style={{
-                top: "73%",
-                right: "12%",
+                top: "74%",
+                right: "3%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
-              <CameraIcon size={76} />
+              <CameraIcon size={72} />
             </div>
 
-            {/* 7. Studio Microphone (Top Center-Left behind headline) */}
+            {/* 7. Studio Microphone (Top Center-Left) */}
             <div
               data-home-parallax="microphone"
-              className="neo-floating-icon-1 absolute hidden lg:block opacity-65"
+              className="neo-floating-icon-1 absolute hidden xl:block opacity-50"
               style={{
-                top: "7%",
-                left: "27%",
+                top: "4%",
+                left: "40%",
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >
-              <MicIcon size={58} />
+              <MicIcon size={54} />
             </div>
 
-            {/* 8. Sparkles (Top Center-Right behind headline) */}
+            {/* 8. Sparkles (Top Center-Right) */}
             <div
               data-home-parallax="sparkles"
-              className="neo-floating-icon-2 absolute hidden lg:block opacity-65"
+              className="neo-floating-icon-2 absolute hidden xl:block opacity-50"
               style={{
-                top: "9%",
-                right: "27%",
+                top: "6%",
+                right: "42%",
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >
-              <SparklesIcon size={56} />
+              <SparklesIcon size={52} />
             </div>
           </div>
 
-          {/* Center Editorial Core (Foreground with higher z-index) */}
-          <div className="relative z-10 mx-auto max-w-4xl text-center">
-            {/* Section Eyebrow Pill */}
-            <div className="neo-pill inline-flex max-w-full items-center justify-center gap-2 rounded-full px-3 py-2 yt-tag neo-section-label sm:px-4">
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-90">
-                <rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="currentColor" />
-                <path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="white" />
-              </svg>
-              <span className="hidden leading-tight sm:inline">Video editing service for YouTubers</span>
-              <span className="leading-tight sm:hidden">YouTube video editing</span>
+          {/* Merged Editorial Core + Studio Film (Foreground with higher z-index) */}
+          <div className="neo-hero-grid relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-7 sm:gap-9 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10 xl:gap-14">
+            <div className="neo-hero-copy mx-auto max-w-2xl text-center lg:mx-0 lg:max-w-xl lg:text-left">
+              {/* Section Eyebrow Pill */}
+              <div className="neo-pill inline-flex max-w-full items-center justify-center gap-2 rounded-full px-3 py-2 yt-tag neo-section-label sm:px-4">
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-90">
+                  <rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="currentColor" />
+                  <path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="white" />
+                </svg>
+                <span className="hidden leading-tight sm:inline">Video editing service for YouTubers</span>
+                <span className="leading-tight sm:hidden">YouTube video editing</span>
+              </div>
+
+              {/* Main Hero Headline */}
+              <h1 className="neo-hero-title mt-5 tracking-tight neo-ink sm:mt-6">
+                <span className="sr-only">Need a video editor for YouTube, Instagram, TikTok, or Facebook?</span>
+                <span className="block" aria-hidden="true">Need a video editor</span>
+                <span className="neo-home-hero-platforms" aria-hidden="true">
+                  <span>for YouTube?</span>
+                  <span>for Instagram?</span>
+                  <span>for TikTok?</span>
+                  <span>for Facebook?</span>
+                </span>
+              </h1>
+
+              {/* Subtitle */}
+              <p className="neo-hero-subtitle yt-subtitle mx-auto mt-4 max-w-xl leading-7 neo-muted sm:mt-5 sm:leading-8 lg:mx-0">
+                One-stop content creation solution: video editing, VFX, thumbnail design, content writing, trend research, and more.
+              </p>
+
+              {/* Primary video editing CTAs */}
+              <div className="neo-hero-actions mt-6 flex flex-col items-center justify-center gap-3 sm:mt-7 sm:flex-row sm:gap-3.5 lg:justify-start">
+                <ButtonLink to="/pricing">
+                  Video editing plans
+                </ButtonLink>
+                <ButtonLink to="/portfolio">
+                  Explore portfolio
+                </ButtonLink>
+              </div>
             </div>
 
-            {/* Main Hero Headline */}
-            <h1 className="neo-hero-title mt-7 tracking-tight neo-ink">
-              <span className="sr-only">Need a video editor for YouTube, Instagram, TikTok, or Facebook?</span>
-              <span className="block" aria-hidden="true">Need a video editor</span>
-              <span className="neo-home-hero-platforms" aria-hidden="true">
-                <span>for YouTube?</span>
-                <span>for Instagram?</span>
-                <span>for TikTok?</span>
-                <span>for Facebook?</span>
-              </span>
-            </h1>
-
-            {/* Subtitle */}
-            <p className="neo-hero-subtitle yt-subtitle mx-auto mt-5 max-w-2xl leading-7 neo-muted sm:mt-6 sm:leading-8">
-              One-stop content creation solution: video editing, VFX, thumbnail design, content writing, trend research, and more.
-            </p>
-
-            {/* Primary video editing CTAs */}
-            <div className="neo-hero-actions mt-8 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row sm:gap-3.5">
-              <ButtonLink to="/pricing">
-                Video editing plans
-              </ButtonLink>
-              <ButtonLink to="/portfolio">
-                Explore portfolio
-              </ButtonLink>
+            <div id="why-hire-us" className="neo-hero-film mx-auto w-full min-w-0">
+              <WhyHireUsFilm showPlanButton={false} showCopy={false} />
             </div>
-
           </div>
           <ServiceBenefitsTicker />
         </section>
@@ -510,7 +516,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        <WhyHireUsSection />
         <HomePricingSection packages={packages} suppressFirstOrderOffer={suppressFirstOrderOffer} />
         <PortfolioSection sections={portfolioSections} />
         <HomeServicesSection />

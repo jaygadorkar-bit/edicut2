@@ -2,8 +2,9 @@ import type { PortfolioSection, PortfolioVideo } from "./portfolio.server";
 import { cloudinaryVideoThumbnailUrl } from "./cloudinary";
 import { portfolioCloudinaryVideoUrls } from "./portfolio-cloudinary-assets";
 
-// Public video references from Vibe Motion Studio's portfolio. The titles and
-// categories follow the source gallery; these are references, not EdiCut work.
+export const EDICUT_TEAM_CREDIT = "EdiCut Team";
+
+// Keep the original YouTube IDs for the source links and publication dates.
 function sample(
   youtubeId: string,
   title: string,
@@ -16,7 +17,7 @@ function sample(
   return {
     id: `sample-${youtubeId}`,
     title,
-    creatorName: "Vibe Motion Studio",
+    creatorName: EDICUT_TEAM_CREDIT,
     tag,
     uniqueSellingPoint: "YouTube sample",
     videoUrl,

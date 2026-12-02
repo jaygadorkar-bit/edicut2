@@ -35,7 +35,7 @@ export const hireEdicutStoryContent = {
         "Our experienced editors bring editorial judgment to every cut. They shape the story, tune the pacing, and refine captions, color, and sound—then our studio reviews the draft before it reaches you.",
       paragraphs: [
         "Exceptional editing comes from a sequence of thoughtful decisions that helps the video land. We use your brief and references to decide what to keep, where to move faster, and where to give an idea room. Captions can clarify a key point, consistent color helps shots sit together, and a careful sound pass keeps dialogue clear. Each choice serves the story and the format.",
-        "Our studio review adds another attentive pass before you receive the draft. Then your notes guide the next edit. Review the cut and leave feedback in your project workspace so the conversation stays attached to the video. Our portfolio offers reference examples for discussing style; ask us about relevant EdiCut-produced work for your format.",
+        "Our studio review adds another attentive pass before you receive the draft. Then your notes guide the next edit. Review the cut and leave feedback in your project workspace so the conversation stays attached to the video. Browse our portfolio for examples edited by EdiCut Team.",
       ],
       points: [
         {

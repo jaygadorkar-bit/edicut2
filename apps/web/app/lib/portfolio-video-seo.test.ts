@@ -14,6 +14,7 @@ describe("portfolio video search metadata", () => {
       expect(seo).not.toBeNull();
       expect(seo?.uploadDate).toMatch(/^2026-07-\d{2}T\d{2}:\d{2}:\d{2}-07:00$/);
       expect(seo?.durationSeconds).toBeGreaterThan(0);
+      expect(seo?.description).toContain("edited by EdiCut Team");
       expect(seo?.path).toBe(`/portfolio/video/${video.youtubeId}`);
       expect(isPortfolioVideoSeoPath(seo!.path)).toBe(true);
 
@@ -25,6 +26,8 @@ describe("portfolio video search metadata", () => {
         uploadDate: seo?.uploadDate,
         duration: seo?.duration,
         contentUrl: video.videoUrl,
+        contributor: { "@type": "Organization", name: "EdiCut Team" },
+        sameAs: `https://www.youtube.com/watch?v=${video.youtubeId}`,
       });
 
       const metadata = createPortfolioVideoMeta({

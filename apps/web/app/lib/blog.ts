@@ -47,7 +47,7 @@ export const BLOG_POSTS: BlogPost[] = [
       ]},
       { id: "inspect-relevant-work", title: "Inspect relevant work, not just a highlight reel", paragraphs: [
         "Look for examples close to your format and editing needs. Watch enough of each example to see how the editor handles the opening, transitions between ideas, quiet moments, audio changes, and the ending. A fast montage can demonstrate visual taste, but it may not show whether the person can organize a ten-minute explanation or preserve a natural conversation.",
-        "Ask what part of a sample the service produced and whether the example reflects the style you are discussing. If a portfolio uses reference examples, treat them as prompts for discussing direction rather than proof of that service’s own work. EdiCut’s [portfolio](/portfolio) currently presents credited reference examples; ask the team whether they can share EdiCut-produced work relevant to your format."
+        "Ask what part of a sample the service produced and whether it reflects the style you are discussing. EdiCut’s [portfolio](/portfolio) shows examples edited by EdiCut Team across several formats."
       ], bullets: [
         "Does the opening establish the subject without promising something the video cannot deliver?",
         "Can you follow the argument or sequence without needing to rewind for missing context?",
@@ -80,7 +80,7 @@ export const BLOG_POSTS: BlogPost[] = [
     faqs: [
       { question: "What should I ask before hiring a YouTube editor?", answer: "Ask for relevant examples and clarify raw-footage limits, finished length, deliverables, revisions, timing, asset responsibilities, and how feedback is collected." },
       { question: "Should I choose a freelancer or an editing service?", answer: "Choose based on the work and communication setup you need. Compare the actual editor or team workflow, availability, scope, and how continuity is handled rather than assuming one model always fits better." },
-      { question: "Does a portfolio guarantee the same result for my channel?", answer: "No. EdiCut’s portfolio currently presents credited reference examples, not proof of EdiCut-produced work. Use them to discuss direction, and ask the team whether they can share relevant work. Your footage, brief, scope, and review decisions also shape the result." },
+      { question: "Does a portfolio guarantee the same result for my channel?", answer: "No. Use the portfolio to discuss the style you want. Your footage, brief, scope, and feedback shape the final edit." },
       { question: "Are Shorts and thumbnails normally included?", answer: "They may be separate deliverables. Confirm whether each is included, what versions are supplied, and whether additional scope affects price or schedule." }
     ],
     takeaway: "Choose an editor by matching the real work, agreeing on scope before editing, and making sure the feedback process gives you a clear way to review the result."

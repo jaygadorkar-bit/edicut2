@@ -103,10 +103,7 @@
   .neo-workspace[data-workspace-scope="admin"] .enquiries-import:not([open]) > summary { width: 44px; font-size: 0; }
   .neo-workspace[data-workspace-scope="admin"] .enquiries-import:not([open]) > summary > :last-child { display: none; }
   .neo-workspace[data-workspace-scope="admin"] .enquiries-import[open] { flex-basis: 100%; }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-message--desktop { display: none; }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message { display: block; }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message > summary { display: block; list-style: none; cursor: pointer; }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-message-preview {
+  .neo-workspace[data-workspace-scope="admin"] .enquiry-preview {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -114,8 +111,6 @@
     font-size: 13px;
     line-height: 1.4;
   }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-message-toggle { display: flex; align-items: center; min-height: 32px; font-size: 12px; font-weight: 700; color: #536779; }
-  .neo-workspace[data-workspace-scope="admin"] .enquiry-mobile-message[open] .enquiry-message-preview { display: none; }
 
   .neo-workspace[data-workspace-scope="admin"] .project-card__description { min-height: 0; line-height: 1.4; }
   .neo-workspace[data-workspace-scope="admin"] .project-card__icon { width: 28px; height: 28px; border-radius: 6px; }

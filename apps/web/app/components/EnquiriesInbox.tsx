@@ -146,41 +146,50 @@ export function EnquiriesInbox({ data }: { data: EnquiriesInboxData }) {
           <div className="enquiries-messages">
             {messages.map((message) => <article key={message.id} className="enquiry" data-enquiry-id={message.id} data-enquiry-read={isUnreadEnquiry(message) ? "unread" : "read"}>
               <label className="enquiry-select"><input form="bulk-delete-form" name="messageIds" value={message.id} type="checkbox" checked={selected.includes(message.id)} onChange={(event) => setSelected(current => event.target.checked ? [...current, message.id] : current.filter(id => id !== message.id))} /><span className="sr-only">Select enquiry from {message.name}</span></label>
-              <div className="enquiry-content">
-                <div className="enquiry-header">
-                  <div className="enquiry-sender"><span className="neo-icon-badge"><Icon name="person" /></span><div><h3>{message.name}</h3><a href={`mailto:${message.email}`}>{message.email}</a></div></div>
-                  <div className="enquiry-meta"><span className={`enquiry-status${message.repliedAt ? " is-replied" : ""}`}>{message.repliedAt ? "Replied" : "Awaiting reply"}</span><time dateTime={new Date(message.createdAt).toISOString()}>{formatDate(message.createdAt)}</time></div>
-                </div>
-                <div className="enquiry-actions">
-                  {blockedEmails.some(({ email }) => email === message.email.trim().toLowerCase())
-                    ? <span className="enquiry-blocked-label"><Icon name="block" />Sender blocked</span>
-                    : <Form method="post">
-                      <input type="hidden" name="intent" value="block-sender" />
+              <details className="enquiry-content">
+                <summary className="enquiry-header">
+                  <div className="enquiry-sender">
+                    <span className="neo-icon-badge"><Icon name="person" /></span>
+                    <div>
+                      <h3>{message.name}</h3>
+                      <span className="enquiry-email">{message.email}</span>
+                      <p className="enquiry-preview">{message.message.replace(/\s+/g, " ").trim()}</p>
+                    </div>
+                  </div>
+                  <div className="enquiry-meta">
+                    <div className="enquiry-meta-info">
+                      <span className={`enquiry-status${message.repliedAt ? " is-replied" : ""}`}>{message.repliedAt ? "Replied" : "Awaiting reply"}</span>
+                      <time dateTime={new Date(message.createdAt).toISOString()}>{formatDate(message.createdAt)}</time>
+                    </div>
+                    <span className="enquiry-expand-icon" aria-hidden="true"><Icon name="expand_more" /></span>
+                  </div>
+                </summary>
+                <div className="enquiry-body">
+                  <div className="enquiry-actions">
+                    <a href={`mailto:${message.email}`} className="enquiry-action"><Icon name="mail" />{message.email}</a>
+                    {blockedEmails.some(({ email }) => email === message.email.trim().toLowerCase())
+                      ? <span className="enquiry-blocked-label"><Icon name="block" />Sender blocked</span>
+                      : <Form method="post">
+                        <input type="hidden" name="intent" value="block-sender" />
+                        <input type="hidden" name="messageId" value={message.id} />
+                        <input type="hidden" name="returnTo" value={currentPath} />
+                        <button type="submit" disabled={isSubmitting} className="enquiry-action"><Icon name="block" />Block sender</button>
+                      </Form>}
+                    <Form method="post" onSubmit={(event) => {
+                      if (!window.confirm(`Permanently delete the enquiry from ${message.name}?`)) event.preventDefault();
+                    }}>
+                      <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="messageId" value={message.id} />
                       <input type="hidden" name="returnTo" value={currentPath} />
-                      <button type="submit" disabled={isSubmitting} className="enquiry-action"><Icon name="block" />Block sender</button>
-                    </Form>}
-                  <Form method="post" onSubmit={(event) => {
-                    if (!window.confirm(`Permanently delete the enquiry from ${message.name}?`)) event.preventDefault();
-                  }}>
-                    <input type="hidden" name="intent" value="delete" />
-                    <input type="hidden" name="messageId" value={message.id} />
-                    <input type="hidden" name="returnTo" value={currentPath} />
-                    <button type="submit" disabled={isSubmitting} className="enquiry-action enquiry-action--delete"><Icon name="delete" />Delete enquiry</button>
-                  </Form>
-                </div>
-                {message.projectType || message.monthlyVolume ? <div className="enquiry-details">{message.projectType ? <span><Icon name="video_library" />{message.projectType}</span> : null}{message.monthlyVolume ? <span><Icon name="calendar_month" />{message.monthlyVolume}</span> : null}</div> : null}
-                <p className="enquiry-message enquiry-message--desktop">{message.message}</p>
-                <details className="enquiry-mobile-message">
-                  <summary aria-label={`Message details from ${message.name}`}>
-                    <span className="enquiry-message-preview">{message.message.replace(/\s+/g, " ").trim()}</span>
-                    <span className="enquiry-message-toggle">Message details<Icon name="expand_more" /></span>
-                  </summary>
+                      <button type="submit" disabled={isSubmitting} className="enquiry-action enquiry-action--delete"><Icon name="delete" />Delete enquiry</button>
+                    </Form>
+                  </div>
+                  {message.projectType || message.monthlyVolume ? <div className="enquiry-details">{message.projectType ? <span><Icon name="video_library" />{message.projectType}</span> : null}{message.monthlyVolume ? <span><Icon name="calendar_month" />{message.monthlyVolume}</span> : null}</div> : null}
                   <p className="enquiry-message">{message.message}</p>
-                </details>
-                {message.lastReply ? <div className="neo-inset enquiry-last-reply"><p>Last reply</p><p>{message.lastReply}</p></div> : null}
-                <details className="enquiry-reply"><summary><Icon name="reply" />Reply to {message.name}<Icon name="expand_more" /></summary><ReplyForm message={message} returnTo={currentPath} isSubmitting={isSubmitting} isSending={isSubmitting && navigation.formData?.get("intent") === "reply" && navigation.formData.get("messageId") === message.id} /></details>
-              </div>
+                  {message.lastReply ? <div className="neo-inset enquiry-last-reply"><p>Last reply</p><p>{message.lastReply}</p></div> : null}
+                  <details className="enquiry-reply"><summary><Icon name="reply" />Reply to {message.name}<Icon name="expand_more" /></summary><ReplyForm message={message} returnTo={currentPath} isSubmitting={isSubmitting} isSending={isSubmitting && navigation.formData?.get("intent") === "reply" && navigation.formData.get("messageId") === message.id} /></details>
+                </div>
+              </details>
             </article>)}
           </div>
         )}

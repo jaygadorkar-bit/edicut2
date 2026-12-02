@@ -34,6 +34,21 @@ describe("portfolio settings reads", () => {
     mocks.getSiteSetting.mockResolvedValue("");
     await expect(getPortfolioSections(null)).resolves.toBe(defaultPortfolioSections);
   });
+
+  it("updates a legacy credit on an exact built-in asset without changing other credits", async () => {
+    const section = defaultPortfolioSections[0];
+    const [builtIn, custom] = section.videos;
+    mocks.getSiteSetting.mockResolvedValue(JSON.stringify([{
+      ...section,
+      videos: [
+        { ...builtIn, creatorName: "VibeMotion Studios" },
+        { ...custom, creatorName: "Independent editor" },
+      ],
+    }]));
+
+    const [saved] = await getPortfolioSections(null);
+    expect(saved.videos.map((video) => video.creatorName)).toEqual(["EdiCut Team", "Independent editor"]);
+  });
 });
 
 describe("public portfolio categories", () => {

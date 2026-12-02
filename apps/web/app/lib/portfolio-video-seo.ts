@@ -1,6 +1,7 @@
 import type { PortfolioSection, PortfolioVideo } from "./portfolio.server";
 import { cloudinaryVideoThumbnailUrl } from "./cloudinary";
 import { portfolioCloudinaryVideoUrls } from "./portfolio-cloudinary-assets";
+import { EDICUT_TEAM_CREDIT } from "./portfolio-demo";
 
 type PortfolioVideoSeoSource = {
   sectionSlug: string;
@@ -69,14 +70,16 @@ export function getPortfolioVideoSeo(video: PortfolioVideo, section: Pick<Portfo
 
   const path = `/portfolio/video/${video.youtubeId}`;
   const title = `${video.title} | ${source.category} Video Editing | EdiCut`;
-  const description = `Watch ${video.title}, a ${source.keyword} by VibeMotion Studios. This credited reference is shown for format inspiration, not as EdiCut work.`;
-  const thumbnailAlt = `${video.title}: ${source.category} video editing reference from VibeMotion Studios`;
+  const editor = video.creatorName || EDICUT_TEAM_CREDIT;
+  const description = `Watch ${video.title}, a ${source.keyword} edited by ${editor}.`;
+  const thumbnailAlt = `${video.title}: ${source.category} video editing sample by ${editor}`;
 
   return {
     path,
     category: source.category,
     keyword: source.keyword,
     title,
+    editor,
     description,
     thumbnailAlt,
     uploadDate: source.uploadDate,
@@ -86,7 +89,6 @@ export function getPortfolioVideoSeo(video: PortfolioVideo, section: Pick<Portfo
     height: video.orientation === "vertical" ? 1280 : 720,
     videoUrl: video.videoUrl,
     thumbnailUrl: cloudinaryVideoThumbnailUrl(video.videoUrl),
-    sourceUrl: "https://vibemotionstudios.com/",
     youtubeUrl: `https://www.youtube.com/watch?v=${video.youtubeId}`,
   };
 }

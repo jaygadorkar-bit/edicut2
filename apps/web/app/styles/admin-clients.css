@@ -909,20 +909,45 @@
 .client-order-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 10px;
   margin: 0;
-  padding: 14px 0;
+  padding: 14px 0 4px;
   border-top: 1px solid #edf1f5;
+}
+.client-order-facts > div {
+  padding: 10px 12px;
+  border: 1px solid #e6ecf2;
+  border-radius: 8px;
+  background: #fbfcfd;
+  min-width: 0;
+}
+.client-order-fact--wide {
+  grid-column: span 2;
 }
 .client-order-facts dt {
   font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--client-muted);
   margin-bottom: 4px;
 }
 .client-order-facts dd {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--client-ink);
   overflow-wrap: anywhere;
+}
+.client-order-facts dd.is-empty {
+  color: var(--client-muted);
+  font-weight: 400;
+}
+.client-order-facts dd.client-order-secondary {
+  color: var(--client-muted);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
 }
 .client-order-secondary {
   color: var(--client-muted);
@@ -1129,6 +1154,9 @@
   }
   .client-order-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .client-order-fact--wide {
+    grid-column: 1 / -1;
   }
   .client-order-actions {
     flex-wrap: wrap;

@@ -173,11 +173,24 @@ describe("Worker request limits", () => {
       .toBe(56 * 1024 * 1024);
     expect(getMaximumBodyBytes("/site/node-logmin/marketing-content", "POST", form("https://edicut.com/site/node-logmin/marketing-content", "multipart/form-data; boundary=test")))
       .toBe(MAX_MARKETING_UPLOAD_BODY_BYTES);
-    expect(getMaximumBodyBytes("/site/node-logmin/marketing-content", "POST", form("https://edicut.com/site/node-logmin/marketing-content")))
-      .toBe(64 * 1024);
+    expect(getMaximumBodyBytes("/site/node-logmin/marketing-materials", "POST", form("https://edicut.com/site/node-logmin/marketing-materials", "multipart/form-data; boundary=test")))
+      .toBe(MAX_MARKETING_UPLOAD_BODY_BYTES);
     expect(getMaximumBodyBytes("/dashboard/messages", "POST", form("https://edicut.com/dashboard/messages")))
       .toBe(1024 * 1024);
     expect(getMaximumBodyBytes("/signin", "GET", new Request("https://edicut.com/signin"))).toBeNull();
+  });
+
+  it.each(["marketing-materials.data", "marketing-content"])("accepts a full-length encoded text form on %s", async (route) => {
+    const path = `/site/node-logmin/${route}`;
+    const content = "ক".repeat(20_000);
+    const body = new URLSearchParams({ intent: "create-text-material", title: "ক".repeat(120), category: "client-outreach", content });
+    const request = new Request(`https://edicut.com${path}`, { method: "POST", body });
+    const limit = getMaximumBodyBytes(path, "POST", request);
+    expect(limit).toBe(192 * 1024);
+    expect(body.toString().length).toBeGreaterThan(64 * 1024);
+    const bounded = limitRequestBody(request, limit!);
+    expect((await bounded.request.formData()).get("content")).toBe(content);
+    expect(bounded.exceeded()).toBe(false);
   });
 
   it("rejects over-limit, malformed, and unsafe Content-Length values at the boundary", () => {

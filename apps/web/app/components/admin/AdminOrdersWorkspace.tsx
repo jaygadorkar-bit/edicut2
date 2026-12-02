@@ -169,15 +169,43 @@ function Order({
         <div className="client-order-details" id={id}>
           <dl className="client-order-facts">
             <div>
-              <dt>Customer</dt>
-              <dd>{person}</dd>
-              <dd className="client-order-secondary">{row.email}</dd>
+              <dt>Full name</dt>
+              <dd className={row.name ? undefined : "is-empty"}>
+                {row.name || "Not provided"}
+              </dd>
             </div>
             <div>
-              <dt>Contact</dt>
-              <dd>{effectiveCountry ? countryName(effectiveCountry) : "Not provided"}</dd>
-              <dd className="client-order-secondary">
-                {effectivePhone || "No phone number"}
+              <dt>Account email</dt>
+              <dd>{row.email}</dd>
+            </div>
+            <div>
+              <dt>Billing email</dt>
+              <dd className={row.billingEmail ? undefined : "is-empty"}>
+                {row.billingEmail || "Not provided"}
+              </dd>
+            </div>
+            <div>
+              <dt>Country</dt>
+              <dd className={effectiveCountry ? undefined : "is-empty"}>
+                {effectiveCountry ? countryName(effectiveCountry) : "Not provided"}
+              </dd>
+            </div>
+            <div>
+              <dt>Phone number</dt>
+              <dd className={effectivePhone ? undefined : "is-empty"}>
+                {effectivePhone || "Not provided"}
+              </dd>
+            </div>
+            <div>
+              <dt>ZIP / Postal code</dt>
+              <dd className={row.zipCode ? undefined : "is-empty"}>
+                {row.zipCode || "Not provided"}
+              </dd>
+            </div>
+            <div className="client-order-fact--wide">
+              <dt>Address</dt>
+              <dd className={row.address ? undefined : "is-empty"}>
+                {row.address || "Not provided"}
               </dd>
             </div>
             <div>
@@ -214,17 +242,6 @@ function Order({
                 </dd>
               ) : null}
             </div>
-            {row.billingEmail || row.address || row.zipCode ? (
-              <div>
-                <dt>Billing details</dt>
-                {row.billingEmail ? <dd>{row.billingEmail}</dd> : null}
-                {row.address || row.zipCode ? (
-                  <dd className="client-order-secondary">
-                    {[row.address, row.zipCode].filter(Boolean).join(" · ")}
-                  </dd>
-                ) : null}
-              </div>
-            ) : null}
             {record.couponCode ? (
               <div>
                 <dt>Coupon</dt>

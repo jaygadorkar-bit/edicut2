@@ -3,7 +3,7 @@ FROM node:26-bookworm-slim AS workspace
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libc++1 libatomic1 \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install -g pnpm@12.18.0
+RUN npm install -g pnpm@12.25.1
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
