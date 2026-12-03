@@ -165,7 +165,7 @@ export const BLOG_POSTS: BlogPost[] = [
     socialImage: "/images/blog/creator-video-to-shorts.webp",
     intro: [
       "Repurposing a YouTube video into Shorts is editorial work before it is formatting work. A vertical frame cannot supply missing setup when a clip starts halfway through a thought. Choose a source moment with a small, understandable arc.",
-      "This guide walks through finding that moment, adapting its context, and checking the vertical cut. If you are commissioning the edit, discuss short-form cutdowns as their own scope with an editor such as [EdiCut](/services/short-form-video-editing); they are not automatically included with every long-form edit."
+      "This guide walks through finding that moment, adapting its context, and checking the vertical cut. If you’re hiring an editor, see what EdiCut’s [short-form video editing service](/services/short-form-video-editing) can do with your footage and how to scope Shorts or Reels from a longer recording."
       ] ,
     sections: [
       { id: "find-idea", title: "Find a complete idea, not just a loud moment", paragraphs: [

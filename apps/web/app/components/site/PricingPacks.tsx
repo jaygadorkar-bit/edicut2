@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, Check, ChevronDown, Clapperboard, Clock3, FileVideo, Film, Image, Play, RotateCcw, Scissors, Upload, UserRoundCheck, Workflow } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clapperboard, Film, Play, Scissors, Workflow } from "lucide-react";
 import { gsap } from "gsap";
 import { formatPackagePrice, formatVideoRange, getCheckoutUrl, getIncludedEditorCount, type EditingPackage, type SingleVideoPackage, type SubscriptionPackage } from "../../lib/subscriptions";
 import { FaqSection } from "./FaqSection";
 import { EditingArtwork } from "./EditingArtwork";
-import { PackageChoiceLink } from "./PackageChoiceLink";
-import { PackagePriceDisplay } from "./PackagePriceDisplay";
+import { PricingPackageCard } from "./PricingPackageCard";
+import { PackagePriceDisplay, type PriceDiscountStage } from "./PackagePriceDisplay";
 import { ServiceBenefitsTicker } from "./ServiceBenefitsTicker";
 import { FirstOrderOfferPopup } from "./FirstOrderOfferPopup";
 import { PRICING_FAQS } from "../../lib/pricing-faq";
@@ -49,58 +49,52 @@ function comparisonRows(packages: EditingPackage[]) {
   ];
 }
 
-function PackageScope({ pack }: { pack: EditingPackage }) {
-  if (pack.packageType === "monthly") {
-    return <div className="pack-output neo-inset" aria-label="Monthly editing capacity">
-      <p className="pack-monthly-capacity"><Clock3 size={19} aria-hidden="true" /><strong>{pack.editingHoursPerMonth} editing hours/month</strong></p>
-      <p className="pack-monthly-estimate"><Film size={19} aria-hidden="true" /><span>Estimated: {formatVideoRange(pack.estimatedVideosPerMonth)} videos/month</span></p>
-      <p><FileVideo size={19} aria-hidden="true" />{pack.editingHoursPerWorkday} editing hours / workday across {pack.workingDaysPerMonth} days</p>
-      <FreeThumbnailNote />
-      <PackageMetrics pack={pack} />
-    </div>;
-  }
-
-  return <div className="pack-output neo-inset" aria-label="Single video scope">
-    <p><FileVideo size={19} aria-hidden="true" /><strong>{pack.videoFormat}</strong></p>
-    <p><Film size={19} aria-hidden="true" />Finished edit: {pack.finishedLength.toLowerCase()}</p>
-    <p className="pack-output-raw-footage"><Upload size={19} aria-hidden="true" />Raw footage: {pack.rawFootageLimit.toLowerCase().replace(/ minutes?$/, " min")}</p>
-    <FreeThumbnailNote />
-    <PackageMetrics pack={pack} />
-  </div>;
-}
-
-function FreeThumbnailNote() {
-  return <p className="pack-thumbnail-benefit"><Image size={19} aria-hidden="true" /><span>Free thumbnail included</span><span className="pack-free-badge" aria-hidden="true">FREE</span></p>;
-}
-
-function PackageMetrics({ pack }: { pack: EditingPackage }) {
-  const editorCount = getIncludedEditorCount(pack);
-  const metrics = [
-    ...(pack.packageType === "monthly" ? [] : [{ Icon: RotateCcw, value: pack.revisionRounds, label: pack.revisionRounds === 1 ? "Revision" : "Revisions" }]),
-    { Icon: Scissors, value: editorCount, label: editorCount === 1 ? "Editor" : "Editors" },
-    { Icon: UserRoundCheck, value: 1, label: "Manager" },
-  ];
-
-  return <dl className={`pack-metrics ${pack.packageType === "monthly" ? "pack-metrics--monthly" : ""}`}>
-    {metrics.map(({ Icon, value, label }) => <div key={label}>
-      <dt>{label}</dt>
-      <dd><Icon size={15} aria-hidden="true" /><span>{value}</span></dd>
-    </div>)}
-  </dl>;
-}
-
-export function HomePricingSection({ packages, suppressFirstOrderOffer }: { packages: EditingPackage[]; suppressFirstOrderOffer: boolean }) {
+export function HomePricingSection({
+  packages,
+  suppressFirstOrderOffer,
+  id = "pricing",
+  className = "pack-pricing pack-pricing--home",
+}: {
+  packages: EditingPackage[];
+  suppressFirstOrderOffer: boolean;
+  id?: string;
+  className?: string;
+}) {
   const [packageKind, setPackageKind] = useState<PackageKind>("single");
-  return <div className="pack-pricing pack-pricing--home">
-    <PricingPackageOptions packages={packages} packageKind={packageKind} onPackageKindChange={setPackageKind} id="pricing" comparisonHref={`/pricing?type=${packageKind}#pack-comparison`} />
-    <FirstOrderOfferPopup pricingAreaId="pricing" suppressed={suppressFirstOrderOffer} />
+  const [discountStage, setDiscountStage] = useState<PriceDiscountStage>("discounted");
+
+  useEffect(() => {
+    if (discountStage !== "animating") return;
+    const timer = window.setTimeout(() => setDiscountStage("discounted"), 1400);
+    return () => window.clearTimeout(timer);
+  }, [discountStage]);
+
+  return <div className={className}>
+    <PricingPackageOptions
+      packages={packages}
+      packageKind={packageKind}
+      onPackageKindChange={(nextKind) => {
+        if (discountStage === "animating") setDiscountStage("discounted");
+        setPackageKind(nextKind);
+      }}
+      discountStage={discountStage}
+      id={id}
+    />
+    <FirstOrderOfferPopup
+      pricingAreaId={id}
+      suppressed={suppressFirstOrderOffer}
+      watchKey={packageKind}
+      onOfferPending={() => setDiscountStage((current) => current === "discounted" ? "regular" : current)}
+      onOfferClose={() => setDiscountStage("animating")}
+    />
   </div>;
 }
 
-function PricingPackageOptions({ packages, packageKind, onPackageKindChange, id = "editing-packs", comparisonHref, showTypeSwitch = true, crossLink }: {
+function PricingPackageOptions({ packages, packageKind, onPackageKindChange, discountStage = "discounted", id = "editing-packs", comparisonHref, showTypeSwitch = true, crossLink }: {
   packages: EditingPackage[];
   packageKind: PackageKind;
   onPackageKindChange: (kind: PackageKind) => void;
+  discountStage?: PriceDiscountStage;
   id?: string;
   comparisonHref?: string;
   showTypeSwitch?: boolean;
@@ -194,7 +188,7 @@ function PricingPackageOptions({ packages, packageKind, onPackageKindChange, id 
   return <section id={id} data-analytics-region="pricing" data-transitioning={isTransitioning ? "true" : undefined} aria-busy={isTransitioning} className="pack-options pack-container" aria-labelledby={titleId}>
     <div className="pack-options-intro">
       <div>
-        <h2 id={titleId} className="site-section-title">{isMonthly ? "Monthly YouTube, podcast & Shorts editing plans" : "What do YouTube and short-form video edits cost?"}</h2>
+        <h2 id={titleId} className="site-section-title">{isMonthly ? "Monthly YouTube, podcast & Shorts editing plans" : "YouTube & short-form editing pricing"}</h2>
       </div>
       {packs.length > 0 && comparisonHref
         ? <Link to={comparisonHref} className="pack-text-link">Compare every detail <ChevronDown size={16} aria-hidden="true" /></Link>
@@ -210,18 +204,7 @@ function PricingPackageOptions({ packages, packageKind, onPackageKindChange, id 
 
     {packs.length ? <>
       <div ref={gridRef} aria-busy={isTransitioning} inert={isTransitioning} className={`pack-grid pack-grid--${packs.length}`}>
-        {packs.map((pack, index) => {
-          const popular = pack.badge.toLowerCase().includes("popular");
-          return <article key={pack.slug} id={`pack-${pack.slug}`} className={`pack-card neo-card ${popular ? "pack-card--recommended" : ""}`} aria-labelledby={`pack-${pack.slug}-name`}>
-            <div className="pack-card-heading">
-              <h3 id={`pack-${pack.slug}-name`}>{pack.name}</h3>
-              <span className="pack-card-badge">{pack.badge}</span>
-            </div>
-            <PackagePriceDisplay pack={pack} unit={isMonthly ? "USD / month" : "USD / video"} variant="card" />
-            <PackageScope pack={pack} />
-            <PackageChoiceLink to={`/pricing/${pack.slug}`} label={`Choose ${pack.name}`} className="pack-button" delay={index * 180} />
-          </article>;
-        })}
+        {packs.map((pack, index) => <PricingPackageCard key={pack.slug} pack={pack} index={index} discountStage={discountStage} />)}
       </div>
       <article className="pack-custom pack-card neo-card" aria-labelledby={`${id}-custom-title`}>
         <div className="pack-custom-copy">
@@ -236,8 +219,15 @@ function PricingPackageOptions({ packages, packageKind, onPackageKindChange, id 
 
 export function PricingPacks({ packages, initialKind = "single", suppressFirstOrderOffer, monthlyLanding = false }: { packages: EditingPackage[]; initialKind?: PackageKind; suppressFirstOrderOffer: boolean; monthlyLanding?: boolean }) {
   const [packageKind, setPackageKind] = useState<PackageKind>(initialKind);
+  const [discountStage, setDiscountStage] = useState<PriceDiscountStage>("discounted");
   const packs = packages.filter((pack) => pack.packageType === packageKind);
   const isMonthly = packageKind === "monthly";
+
+  useEffect(() => {
+    if (discountStage !== "animating") return;
+    const timer = window.setTimeout(() => setDiscountStage("discounted"), 1400);
+    return () => window.clearTimeout(timer);
+  }, [discountStage]);
 
   return (
     <div className="pack-pricing">
@@ -265,13 +255,23 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
       <PricingPackageOptions
         packages={packages}
         packageKind={packageKind}
-        onPackageKindChange={setPackageKind}
+        onPackageKindChange={(nextKind) => {
+          if (discountStage === "animating") setDiscountStage("discounted");
+          setPackageKind(nextKind);
+        }}
+        discountStage={discountStage}
         showTypeSwitch={!monthlyLanding}
         crossLink={monthlyLanding
           ? { to: "/pricing", label: "Compare single-video editing prices" }
           : { to: "/pricing/monthly-packages", label: "See monthly video editing packages" }}
       />
-      <FirstOrderOfferPopup pricingAreaId="editing-packs" suppressed={suppressFirstOrderOffer} />
+      <FirstOrderOfferPopup
+        pricingAreaId="editing-packs"
+        suppressed={suppressFirstOrderOffer}
+        watchKey={packageKind}
+        onOfferPending={() => setDiscountStage((current) => current === "discounted" ? "regular" : current)}
+        onOfferClose={() => setDiscountStage("animating")}
+      />
 
       <section className="pack-workflow pack-container" aria-labelledby="workflow-title">
         <header className="pack-workflow-heading">
@@ -290,7 +290,7 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
         <div className="pack-section-heading"><h2 id="comparison-title" className="site-section-title">{isMonthly ? "Compare monthly YouTube and short-form editing plans" : "Compare YouTube long-form and short-form editing prices"}</h2><p>Pick the option that fits the work you have ready.</p></div>
         <p className="pack-table-hint">Scroll to compare all packages on smaller screens.</p>
         <div className="pack-table-scroll neo-surface" role="region" aria-label={`${isMonthly ? "Monthly packages" : "Single-video"} package comparison`} tabIndex={0}>
-          <table><caption className="sr-only">{isMonthly ? "Monthly editing hours and prices" : "Single-video scope, turnaround, and prices"}</caption><thead><tr><th scope="col">Package details</th>{packs.map((pack) => <th key={pack.slug} scope="col"><span>{pack.name}</span><PackagePriceDisplay pack={pack} unit={isMonthly ? "/ month" : "/ video"} variant="compact" /></th>)}</tr></thead>
+          <table><caption className="sr-only">{isMonthly ? "Monthly editing hours and prices" : "Single-video scope, turnaround, and prices"}</caption><thead><tr><th scope="col">Package details</th>{packs.map((pack) => <th key={pack.slug} scope="col"><span>{pack.name}</span><PackagePriceDisplay pack={pack} unit={isMonthly ? "/ month" : "/ video"} variant="compact" discountStage={discountStage} /></th>)}</tr></thead>
             <tbody>{comparisonRows(packs).map((row) => <tr key={row.label}><th scope="row">{row.label}</th>{row.values.map((value, index) => <td key={packs[index]?.slug}>{value}</td>)}</tr>)}</tbody>
             <tfoot><tr><th scope="row">Choose a package</th>{packs.map((pack) => <td key={pack.slug}><Link to={getCheckoutUrl(pack)} className="pack-text-link">Choose {pack.name}<ArrowRight size={15} aria-hidden="true" /></Link></td>)}</tr></tfoot>
           </table>

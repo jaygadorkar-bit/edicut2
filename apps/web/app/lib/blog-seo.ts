@@ -1,6 +1,6 @@
 import type { MetaDescriptor } from "react-router";
 import type { BlogPost } from "./blog";
-import { createPageMeta, createSiteStructuredData, getCanonicalSiteOrigin, getSafeSocialImageUrl, serializeJsonLd, type SeoMetaPageOverride, type SeoRouteArgs } from "./seo";
+import { createFaqStructuredData, createPageMeta, createSiteStructuredData, getCanonicalSiteOrigin, getSafeSocialImageUrl, serializeJsonLd, type SeoMetaPageOverride, type SeoRouteArgs } from "./seo";
 
 type BlogSeoContext = {
   appUrl?: string;
@@ -137,6 +137,12 @@ export function blogPostStructuredData(post: BlogPost, appUrl?: string) {
   const origin = getCanonicalSiteOrigin(appUrl);
   const articleUrl = `${origin}/blog/${post.slug}`;
   const imageUrl = `${origin}${post.coverImage}`;
+  const articleText = [
+    ...post.intro,
+    ...post.sections.flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])]),
+    post.takeaway,
+  ].join(" ");
+  const wordCount = articleText.trim().split(/\s+/).filter(Boolean).length;
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -146,6 +152,9 @@ export function blogPostStructuredData(post: BlogPost, appUrl?: string) {
         headline: post.title,
         name: post.title,
         description: post.description,
+        keywords: post.primaryKeyword,
+        articleSection: post.category,
+        wordCount,
         image: [imageUrl],
         url: articleUrl,
         mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
@@ -168,6 +177,7 @@ export function blogPostStructuredData(post: BlogPost, appUrl?: string) {
           { "@type": "ListItem", position: 3, name: post.title, item: articleUrl },
         ],
       },
+      ...(post.faqs.length > 0 ? [createFaqStructuredData(post.faqs)] : []),
     ],
   };
 }

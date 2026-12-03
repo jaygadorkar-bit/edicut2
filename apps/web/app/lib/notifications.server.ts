@@ -20,6 +20,8 @@ export type NotificationViewer = {
   admin: boolean;
   role: string;
   features: DashboardFeature[];
+  /** When set, events before this timestamp are not surfaced as notifications for this viewer. */
+  joinedAt?: Date | string | null;
 };
 export type AdminWorkspaceEventReadRequest = { eventIds: string[]; read: boolean };
 export type WorkspaceEventReadReceipt = { eventId: string; readAt: string };
@@ -276,9 +278,13 @@ export async function getWorkspaceNotificationFeed(
   viewer: NotificationViewer,
   now = new Date(),
 ): Promise<NotificationFeed> {
-  const since = new Date(
-    now.getTime() - NOTIFICATION_HISTORY_DAYS * 86400_000,
-  ).toISOString();
+  const historySinceMs = now.getTime() - NOTIFICATION_HISTORY_DAYS * 86400_000;
+  const joinedAtMs =
+    viewer.joinedAt != null ? new Date(viewer.joinedAt).getTime() : NaN;
+  const sinceMs = Number.isFinite(joinedAtMs)
+    ? Math.min(now.getTime(), Math.max(historySinceMs, joinedAtMs))
+    : historySinceMs;
+  const since = new Date(sinceMs).toISOString();
   const until = now.toISOString();
   const sources: SQL[] = [];
   const sourceKinds: NotificationKind[] = [];

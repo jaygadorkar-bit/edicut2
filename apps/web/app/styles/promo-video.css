@@ -73,6 +73,22 @@
   box-shadow: 0 0 0 5px #16202ddd;
 }
 
+.package-art-transcript {
+  color: var(--neo-ink);
+  font-size: .875rem;
+}
+
+.package-art-transcript summary {
+  min-height: 2.75rem;
+  padding-block: .75rem;
+  cursor: pointer;
+}
+
+.package-art-transcript p {
+  margin: 0 0 .75rem;
+  line-height: 1.6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .package-art-control {
     transition: none;

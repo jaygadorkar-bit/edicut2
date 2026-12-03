@@ -6,7 +6,7 @@ import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server.ts";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
-import { createRouteMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createRouteMeta } from "../lib/seo";
 import { createPricingCatalogStructuredData, createPricingFaqStructuredData, getPricingCatalogMeta } from "../lib/pricing-seo";
 import { PRICING_FAQS } from "../lib/pricing-faq";
 import pricingStyles from "../styles/pricing.css?url";
@@ -26,6 +26,13 @@ export const meta: MetaFunction<typeof loader> = (args) => {
     ...routeMeta,
     ...(schema ? [{ "script:ld+json": schema }] : []),
     { "script:ld+json": createPricingFaqStructuredData(PRICING_FAQS) },
+    {
+      "script:ld+json": createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "Pricing", path: "/pricing" },
+        { name: "Monthly Packages", path: "/pricing/monthly-packages" },
+      ]),
+    },
   ];
 };
 

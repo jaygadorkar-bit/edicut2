@@ -260,6 +260,67 @@ export function createSiteStructuredData(appUrl?: string) {
   };
 }
 
+export function createFaqStructuredData(faqs: readonly { question: string; answer: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  };
+}
+
+export function createBreadcrumbStructuredData(
+  items: readonly { name: string; path: string }[],
+  appUrl?: string,
+) {
+  const origin = getCanonicalSiteOrigin(appUrl);
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: getCanonicalUrl(origin, item.path),
+    })),
+  };
+}
+
+export function createHowToStructuredData({
+  name,
+  description,
+  steps,
+  totalTime,
+}: {
+  name: string;
+  description: string;
+  steps: readonly { name: string; text: string }[];
+  totalTime?: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name,
+    description,
+    ...(totalTime ? { totalTime } : {}),
+    step: steps.map((step, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      name: step.name,
+      text: step.text,
+    })),
+  };
+}
+
+export function isCanonicalIndexableMeta(metadata: MetaDescriptor[], canonicalPath: string, appUrl?: string) {
+  const expectedCanonical = getCanonicalUrl(appUrl, canonicalPath);
+  return metadata.some((item) => "name" in item && item.name === "robots" && item.content === "index, follow")
+    && metadata.some((item) => "tagName" in item && item.tagName === "link" && item.rel === "canonical" && item.href === expectedCanonical);
+}
+
 export function serializeJsonLd(value: unknown) {
   return JSON.stringify(value)
     .replace(/</g, "\\u003c")

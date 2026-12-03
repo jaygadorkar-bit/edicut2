@@ -26,7 +26,7 @@
   max-width: 44rem;
   margin: 1.25rem auto 0;
   color: var(--neo-muted);
-  font-size: 1rem;
+  font-size: var(--type-size-ui);
   line-height: 1.75;
   text-wrap: pretty;
 }
@@ -90,7 +90,7 @@
 
 .home-services__copy h3 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--type-size-card-title);
   font-weight: 750;
   letter-spacing: -0.02em;
   line-height: 1.4;
@@ -99,7 +99,7 @@
 .home-services__copy p {
   margin-top: 0.45rem;
   color: var(--neo-muted);
-  font-size: 0.9375rem;
+  font-size: var(--type-size-reading);
   line-height: 1.6;
   text-wrap: pretty;
 }

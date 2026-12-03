@@ -13,7 +13,7 @@ import { FaqSection } from "../components/site/FaqSection";
 import { WhyHireUsFilm } from "../components/site/WhyHireUsFilm";
 import { PageShell } from "../components/site/Marketing.js";
 import { TeamArtwork, QualityArtwork, DeliveryArtwork } from "../components/site/WhyHireUsSection";
-import { createRouteMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createFaqStructuredData, createHowToStructuredData, createRouteMeta, isCanonicalIndexableMeta } from "../lib/seo";
 import whyHireStyles from "../styles/why-hire-us.css?url";
 import whyHirePageStyles from "../styles/why-hire-us-page.css?url";
 import filmStyles from "../styles/why-hire-us-film.css?url";
@@ -25,12 +25,50 @@ export const links: LinksFunction = () => [
   { rel: "stylesheet", href: filmStyles },
 ];
 
-export const meta: MetaFunction = (args) =>
-  createRouteMeta(
+export const meta: MetaFunction = (args) => {
+  const routeMeta = createRouteMeta(
     args,
     "Why Hire a YouTube Video Editor? | EdiCut",
     "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.",
   );
+  if (!isCanonicalIndexableMeta(routeMeta, "/why-hire-us")) return routeMeta;
+  return [
+    ...routeMeta,
+    {
+      "script:ld+json": {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        name: "Dedicated YouTube Video Editor & Studio Team",
+        serviceType: "Managed video editing studio",
+        description: "A dedicated video editor, creative director review, and project manager for YouTube channels with a 48-hour first-cut target.",
+        url: "https://edicut.com/why-hire-us",
+        areaServed: "Worldwide",
+        provider: { "@id": "https://edicut.com/#organization" },
+      },
+    },
+    {
+      "script:ld+json": createHowToStructuredData({
+        name: "How EdiCut edits your YouTube videos",
+        description: "Send your footage and brief to your dedicated editor, get creative director QA review, and approve your final export.",
+        totalTime: "PT48H",
+        steps: [
+          { name: "Choose your editing plan", text: "Select a single-video or monthly editing package that fits your channel schedule." },
+          { name: "Share footage and channel brief", text: "Upload your sharing link, references, and notes into your EdiCut workspace." },
+          { name: "Review first cut and approve", text: "Receive your creative-director-reviewed first cut within 48 hours and leave timestamped notes." },
+        ],
+      }),
+    },
+    {
+      "script:ld+json": createFaqStructuredData(faqs.map(({ q, a }) => ({ question: q, answer: a }))),
+    },
+    {
+      "script:ld+json": createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "Why Hire Us", path: "/why-hire-us" },
+      ]),
+    },
+  ];
+};
 
 const comparisonRows = [
   { category: "Your editor", solo: "One person, with limited backup", studio: "A dedicated editor, backed by a full team" },
@@ -99,7 +137,7 @@ export default function WhyHireUsPage() {
               ))}
             </dl>
           </div>
-          <p className="studio-comparison__footnote">Your first-cut timeline starts when your brief and footage are confirmed. Your chosen package defines deliverables and revision rounds.</p>
+          <p className="studio-comparison__footnote">Your first-cut timeline starts when your brief and footage are confirmed. Your chosen package defines deliverables and revision rounds. <Link to="/compare/edicut-vs-freelancer" className="underline">Read the full EdiCut vs. freelancer comparison</Link> or <Link to="/youtube-video-editing-cost" className="underline">estimate your video editing cost</Link>.</p>
         </div>
       </section>
 

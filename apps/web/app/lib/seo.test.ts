@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  createBreadcrumbStructuredData,
+  createFaqStructuredData,
   createPageMeta,
   createRouteMeta,
   createSiteStructuredData,
@@ -43,6 +45,10 @@ describe("SEO helpers", () => {
     expect(isIndexablePublicPath("/")).toBe(true);
     expect(isIndexablePublicPath("/why-hire-us")).toBe(true);
     expect(isIndexablePublicPath("/services/youtube-video-editing")).toBe(true);
+    expect(isIndexablePublicPath("/services/fitness-video-editing")).toBe(true);
+    expect(isIndexablePublicPath("/services/educational-video-editing")).toBe(true);
+    expect(isIndexablePublicPath("/services/product-review-video-editing")).toBe(true);
+    expect(isIndexablePublicPath("/services/vlog-video-editing")).toBe(true);
     expect(isIndexablePublicPath("/portfolio/video/_GHgzUHB25Y")).toBe(true);
     expect(isIndexablePublicPath("/portfolio/video/constructor")).toBe(false);
     expect(isIndexablePublicPath("/portfolio/video/not-a-real-video")).toBe(false);
@@ -188,5 +194,21 @@ describe("SEO helpers", () => {
       pathname: "/contact", appUrl: "https://edicut.com", pageOverride: { canonicalPath: "/services" },
     });
     expect(alias.some(item => "script:ld+json" in item)).toBe(false);
+  });
+
+  it("builds FAQPage and BreadcrumbList JSON-LD structures", () => {
+    const faqSchema = createFaqStructuredData([{ question: "How fast?", answer: "48 hours." }]);
+    expect(faqSchema["@type"]).toBe("FAQPage");
+    expect(faqSchema.mainEntity).toHaveLength(1);
+
+    const breadcrumbSchema = createBreadcrumbStructuredData([
+      { name: "Home", path: "/" },
+      { name: "FAQ", path: "/faq" },
+    ]);
+    expect(breadcrumbSchema["@type"]).toBe("BreadcrumbList");
+    expect(breadcrumbSchema.itemListElement.map((item) => item.item)).toEqual([
+      "https://edicut.com/",
+      "https://edicut.com/faq",
+    ]);
   });
 });

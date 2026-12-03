@@ -41,6 +41,15 @@ describe("public service content", () => {
     expect(youtube?.questions.some((item) => /compare before hiring/i.test(item.question))).toBe(true);
   });
 
+  it("answers Instagram Reels hiring intent on the existing short-form service", () => {
+    const shortForm = getServiceBySlug("short-form-video-editing");
+
+    expect(shortForm?.metaTitle).toBe("Instagram Reels Editor & Short-Form Video Editing | EdiCut");
+    expect(shortForm?.heading).toMatch(/^Instagram Reels editor & short-form video editing$/i);
+    expect(shortForm?.summary).toMatch(/hire an Instagram Reels editor/i);
+    expect(shortForm?.questions.some(({ question, answer }) => /single video/i.test(question) && /price.*revisions/i.test(answer))).toBe(true);
+  });
+
   it("publishes a substantive real-estate editing page for the homepage audience card", () => {
     const realEstate = getServiceBySlug("real-estate-video-editing");
 

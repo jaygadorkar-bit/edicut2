@@ -6,6 +6,8 @@ export default [
   route("api/auth/callback/youtube", "routes/auth-youtube-callback.ts"),
   route("api/auth/callback/drive", "routes/auth-drive-callback.ts"),
   route("why-hire-us", "routes/why-hire-us.tsx"),
+  route("compare/edicut-vs-freelancer", "routes/compare-freelancer.tsx"),
+  route("youtube-video-editing-cost", "routes/video-editing-cost.tsx"),
   route("services", "routes/services.tsx"),
   route("services/:slug", "routes/service.tsx"),
   route("pricing", "routes/pricing.tsx"),
@@ -85,5 +87,8 @@ export default [
   route("api/auth/callback/google", "routes/auth-google-callback.ts"),
   route("robots.txt", "routes/robots.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
+  route("llms.txt", "routes/llms-txt.ts"),
+  route("llms-full.txt", "routes/llms-full-txt.ts"),
+  route("indexnow-key.txt", "routes/indexnow-key.ts"),
   route("health", "routes/health.ts"),
 ] satisfies RouteConfig;

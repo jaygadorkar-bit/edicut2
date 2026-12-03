@@ -11,8 +11,38 @@
 .editing-artwork__line, .editing-artwork__accent-line, .editing-artwork__white-line { stroke: #536779; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 .editing-artwork__accent-line { stroke: #c52237; }
 .editing-artwork__white-line { stroke: white; }
-.editing-artwork__float { translate: 0 0; transition: translate 300ms ease; }
-:is(.pack-workflow-steps li, .pack-final):hover .editing-artwork__float { translate: 0 -4px; }
+.editing-artwork__float { translate: 0 0; transition: translate 300ms ease; animation: editing-art-float 4.8s ease-in-out infinite; }
+.editing-artwork__playhead { animation: editing-art-playhead 4.2s ease-in-out infinite; }
+.editing-artwork__waveform rect { transform-box: fill-box; transform-origin: center; animation: editing-art-wave 1.5s ease-in-out infinite; }
+.editing-artwork__waveform rect:nth-child(even) { animation-delay: 0.35s; }
+.editing-artwork__waveform rect:nth-child(3n) { animation-delay: 0.7s; }
+.editing-artwork__scissor-left { transform-origin: 294px 72px; animation: editing-art-snip-left 2.6s ease-in-out infinite; }
+.editing-artwork__scissor-right { transform-origin: 294px 72px; animation: editing-art-snip-right 2.6s ease-in-out infinite; }
+:is(.pack-workflow-steps li, .pack-final, .service-process-card):hover .editing-artwork__float { translate: 0 -4px; }
+@keyframes editing-art-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes editing-art-playhead {
+  0%, 100% { transform: translateX(-42px); }
+  50% { transform: translateX(62px); }
+}
+@keyframes editing-art-wave {
+  0%, 100% { transform: scaleY(0.65); }
+  50% { transform: scaleY(1.1); }
+}
+@keyframes editing-art-snip-left {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-9deg); }
+}
+@keyframes editing-art-snip-right {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(9deg); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .editing-artwork__float { transition: none; translate: none !important; }
+  .editing-artwork__float,
+  .editing-artwork__playhead,
+  .editing-artwork__waveform rect,
+  .editing-artwork__scissor-left,
+  .editing-artwork__scissor-right { animation: none !important; transition: none; translate: none !important; }
 }

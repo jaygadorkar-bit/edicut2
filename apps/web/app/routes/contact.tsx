@@ -3,14 +3,26 @@ import { useLoaderData, useSearchParams } from "react-router";
 import { ContactSection, PageShell } from "../components/site/Marketing.js";
 import { DEFAULT_CONTACT_EMAIL, getConfiguredContactEmail } from "../lib/contact-email";
 import { submitContactInquiry } from "../lib/contact-intake.server";
-import { createRouteMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createRouteMeta, isCanonicalIndexableMeta } from "../lib/seo";
 import { MessageCircle } from "lucide-react";
 import "../styles/contact.css";
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Contact Our Video Editing Team | EdiCut",
-  "Tell EdiCut about your next YouTube, podcast, Shorts, or gaming video. Share your footage, format, and schedule to discuss a suitable editing service and package.",
-);
+export const meta: MetaFunction = (args) => {
+  const routeMeta = createRouteMeta(args,
+    "Contact Our Video Editing Team | EdiCut",
+    "Tell EdiCut about your next YouTube, podcast, Shorts, or gaming video. Share your footage, format, and schedule to discuss a suitable editing service and package.",
+  );
+  if (!isCanonicalIndexableMeta(routeMeta, "/contact")) return routeMeta;
+  return [
+    ...routeMeta,
+    {
+      "script:ld+json": createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "Contact", path: "/contact" },
+      ]),
+    },
+  ];
+};
 
 export async function loader({ context }: LoaderFunctionArgs) {
   return {

@@ -5,6 +5,7 @@ import { getPricingPackages, publicPricingPackages } from "../lib/pricing.server
 import { resolveWebEnv } from "../lib/context.server";
 import { escapeXml, getCanonicalSiteOrigin, isProductionSiteUrl, normalizePublicPath } from "../lib/seo";
 import { PUBLIC_PAGE_PATHS } from "../lib/public-pages";
+import { BLOG_POSTS } from "../lib/blog";
 import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { getSiteSettingsSnapshot } from "../lib/site-settings.server";
@@ -40,6 +41,8 @@ export async function loader({ context }: LoaderFunctionArgs) {
     }),
   );
   const videosByPath = new Map(portfolioVideos.map((item) => [item.seo.path, item]));
+  const blogLastModByPath = new Map(BLOG_POSTS.map((post) => [`/blog/${post.slug}`, post.publishedAt]));
+  const defaultLastMod = "2026-12-03";
   const origin = getCanonicalSiteOrigin(appUrl);
   const paths = [
     ...PUBLIC_PAGE_PATHS,
@@ -53,7 +56,10 @@ export async function loader({ context }: LoaderFunctionArgs) {
     ...canonicalPaths.map((path) => {
       const location = escapeXml(new URL(path, `${origin}/`).toString());
       const portfolioVideo = videosByPath.get(path);
-      if (!portfolioVideo) return `  <url><loc>${location}</loc></url>`;
+      if (!portfolioVideo) {
+        const lastmod = blogLastModByPath.get(path) ?? defaultLastMod;
+        return `  <url><loc>${location}</loc><lastmod>${escapeXml(lastmod)}</lastmod></url>`;
+      }
 
       return createPortfolioVideoSitemapEntry(location, portfolioVideo.seo);
     }),
@@ -70,9 +76,11 @@ export async function loader({ context }: LoaderFunctionArgs) {
 }
 
 export function createPortfolioVideoSitemapEntry(location: string, seo: NonNullable<ReturnType<typeof getPortfolioVideoSeo>>) {
+  const lastmod = seo.uploadDate.slice(0, 10);
   return [
     "  <url>",
     `    <loc>${location}</loc>`,
+    `    <lastmod>${escapeXml(lastmod)}</lastmod>`,
     "    <video:video>",
     `      <video:thumbnail_loc>${escapeXml(seo.thumbnailUrl)}</video:thumbnail_loc>`,
     `      <video:title>${escapeXml(seo.title)}</video:title>`,

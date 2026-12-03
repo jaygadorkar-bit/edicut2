@@ -4,6 +4,8 @@ import { SERVICE_PAGES } from "./services";
 export const PUBLIC_PAGE_PATHS = [
   "/",
   "/why-hire-us",
+  "/compare/edicut-vs-freelancer",
+  "/youtube-video-editing-cost",
   "/services",
   ...SERVICE_PAGES.map((service) => `/services/${service.slug}`),
   "/pricing",

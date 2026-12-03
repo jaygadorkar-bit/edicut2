@@ -6,17 +6,53 @@ import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
-import { createRouteMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createRouteMeta, getCanonicalSiteOrigin, isCanonicalIndexableMeta } from "../lib/seo";
 import type { SingleVideoPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
 import { PackagePriceDisplay } from "../components/site/PackagePriceDisplay";
 import "../styles/package-prices.css";
 import "../styles/portfolio.css";
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Video Editing Portfolio & Samples | EdiCut",
-  "See videos edited by EdiCut Team, including talking head, Reels, Shorts, real estate, podcasts, and daily vlogs.",
-);
+export const meta: MetaFunction<typeof loader> = (args) => {
+  const routeMeta = createRouteMeta(args,
+    "Video Editing Portfolio & Samples | EdiCut",
+    "See videos edited by EdiCut Team, including talking head, Reels, Shorts, real estate, podcasts, and daily vlogs.",
+  );
+  if (!isCanonicalIndexableMeta(routeMeta, "/portfolio")) return routeMeta;
+  const origin = getCanonicalSiteOrigin();
+  const sections = args.loaderData?.portfolioSections ?? [];
+  const videoItems = sections.flatMap((section) =>
+    section.videos.flatMap((video) => {
+      const seo = getPortfolioVideoSeo(video, section);
+      return seo ? [{ title: video.title, url: `${origin}${seo.path}` }] : [];
+    }),
+  );
+  return [
+    ...routeMeta,
+    ...(videoItems.length > 0
+      ? [{
+          "script:ld+json": {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: "EdiCut video editing portfolio samples",
+            numberOfItems: videoItems.length,
+            itemListElement: videoItems.map((item, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: item.title,
+              url: item.url,
+            })),
+          },
+        }]
+      : []),
+    {
+      "script:ld+json": createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "Portfolio", path: "/portfolio" },
+      ]),
+    },
+  ];
+};
 
 export async function loader({ context }: LoaderFunctionArgs) {
   const db = getSupabaseClient(context) ? null : getDbFromContext(context);

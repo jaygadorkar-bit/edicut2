@@ -1,13 +1,17 @@
-import type { LinksFunction, MetaFunction } from "react-router";
-import { Link } from "react-router";
-import { ArrowUpRight, Camera, Check, Clapperboard, ClipboardList, Film, Gamepad2, Image, Mic2, Scissors, Smartphone, Video } from "lucide-react";
+import type { LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
+import { Link, useLoaderData } from "react-router";
+import { ArrowUpRight, Camera, Check, Clapperboard, ClipboardList, Film, Scissors, Smartphone, Video } from "lucide-react";
 import { EditingArtwork } from "../components/site/EditingArtwork";
 import { FaqSection } from "../components/site/FaqSection";
 import { PageShell } from "../components/site/Marketing";
 import { PackagePromoVideo } from "../components/site/PackagePromoVideo";
+import { ServiceDirectoryCard, getServiceIcon } from "../components/site/ServiceDirectoryCard";
+import { ServicePackages } from "../components/site/ServicePackages";
+import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server";
+import { loadServicePackages } from "../lib/service-packages.server";
 import { SERVICE_PAGES } from "../lib/services";
 import { createPromoVideoStructuredData } from "../lib/package-seo";
-import { createRouteMeta, getCanonicalSiteOrigin, serializeJsonLd } from "../lib/seo";
+import { createBreadcrumbStructuredData, createFaqStructuredData, createRouteMeta, getCanonicalSiteOrigin, serializeJsonLd } from "../lib/seo";
 import promoVideoStyles from "../styles/promo-video.css?url";
 import "../styles/services.css";
 
@@ -16,7 +20,6 @@ export const meta: MetaFunction = (args) => createRouteMeta(args,
   "Explore EdiCut video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. Compare formats and find the service that fits your next upload.",
 );
 
-const serviceIcons = [Film, Mic2, Smartphone, Gamepad2, Image];
 const heroOrnaments = [
   { Icon: Clapperboard, className: "neo-floating-icon-1 hidden sm:block", style: { top: "15%", left: "9%" }, size: 72 },
   { Icon: Video, className: "neo-floating-icon-2 hidden md:block", style: { top: "52%", left: "5%" }, size: 76 },
@@ -50,7 +53,16 @@ const serviceQuestions = [
 
 export const links: LinksFunction = () => [{ rel: "stylesheet", href: promoVideoStyles }];
 
+export async function loader({ request, context }: LoaderFunctionArgs) {
+  const [packages, suppressFirstOrderOffer] = await Promise.all([
+    loadServicePackages(context),
+    shouldSuppressFirstOrderOffer(request, context),
+  ]);
+  return { packages, suppressFirstOrderOffer };
+}
+
 export default function ServicesPage() {
+  const { packages, suppressFirstOrderOffer } = useLoaderData<typeof loader>();
   const origin = getCanonicalSiteOrigin();
   const structuredData = {
     "@context": "https://schema.org",
@@ -73,6 +85,11 @@ export default function ServicesPage() {
         subjectOf: { "@id": `${origin}/#editing-workflow-video` },
       },
       createPromoVideoStructuredData(),
+      createFaqStructuredData(serviceQuestions),
+      createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "Services", path: "/services" },
+      ]),
     ],
   };
 
@@ -108,7 +125,7 @@ export default function ServicesPage() {
               Explore editing for YouTube videos, podcasts, short-form clips, gaming, and thumbnails. Each service page explains its format, deliverables, preparation, and review process.
             </p>
             <div className="neo-hero-actions mt-8 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row sm:gap-3.5">
-              <Link to="/pricing" className="neo-button neo-button--primary">Explore editing packages</Link>
+              <a href="#service-packages" className="neo-button neo-button--primary">Explore editing packages</a>
               <Link to="/portfolio" className="neo-button neo-button--secondary">See the portfolio</Link>
             </div>
 
@@ -141,23 +158,24 @@ export default function ServicesPage() {
             <h2 id="services-directory-title" className="site-section-title mt-3 neo-ink">What kind of video editing can we help with?</h2>
             <p className="services-section-intro mx-auto mt-4 max-w-2xl neo-muted">Choose a format to see what the editing involves, what to prepare, and how to review the finished work.</p>
             <div className="services-directory-grid mt-9 sm:mt-11">
-              {SERVICE_PAGES.map((service, index) => {
-                const Icon = serviceIcons[index] ?? Film;
-                return (
-                  <article className="neo-card services-directory-item group rounded-2xl p-5 text-center sm:p-6" key={service.slug}>
-                    <span className="neo-icon-badge services-format-icon mx-auto flex h-12 w-12 items-center justify-center rounded-xl" aria-hidden="true"><Icon size={22} strokeWidth={1.7} /></span>
-                    <h3 className="mt-4 text-base font-bold leading-snug neo-ink sm:text-lg"><Link to={`/services/${service.slug}`}>{service.title}</Link></h3>
-                    <p className="mt-2.5 text-sm leading-6 neo-muted">{service.summary}</p>
-                    <div className="services-directory-foot mt-4 flex items-center justify-between gap-3">
-                      <span className="neo-pill services-format-label rounded-full px-3 py-1.5 text-xs font-semibold neo-muted">{service.format}</span>
-                      <Link className="services-directory-link" to={`/services/${service.slug}`} aria-label={`Explore ${service.title}`}><ArrowUpRight size={18} aria-hidden="true" /></Link>
-                    </div>
-                  </article>
-                );
-              })}
+              {SERVICE_PAGES.map((service) => (
+                <ServiceDirectoryCard
+                  key={service.slug}
+                  to={`/services/${service.slug}`}
+                  title={service.title}
+                  description={service.summary}
+                  label={service.format}
+                  Icon={getServiceIcon(service.slug)}
+                  actionLabel={`Explore ${service.title}`}
+                />
+              ))}
             </div>
           </div>
         </section>
+
+        <div className="services-container">
+          <ServicePackages packages={packages} suppressFirstOrderOffer={suppressFirstOrderOffer} />
+        </div>
 
         <section className="services-overview-section border-b neo-line px-5 py-14 sm:px-6 sm:py-16 lg:py-20" aria-labelledby="services-overview-title">
           <div className="mx-auto max-w-7xl text-center">

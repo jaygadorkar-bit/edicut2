@@ -14,6 +14,9 @@ import { withSecurityHeaders, withStaticCacheHeaders } from "./security-headers"
 import { authorizeChatSocket } from "../app/lib/chat-socket.server";
 import { getCanonicalSiteRedirect } from "./site-redirects";
 import { scheduleApplicationErrorCapture } from "../app/lib/application-error-log.server";
+import { recordNotFoundRequest } from "../app/lib/seo-not-found.server";
+import { getSupabaseClient } from "../app/integrations/supabase/client.server";
+import { getDbFromContext } from "../app/lib/db.server";
 export { ChatSocketHub } from "./chat-socket";
 
 type WorkerEnvironment = Record<string, unknown> & {
@@ -116,6 +119,18 @@ export default {
 
     if (boundedRequest.exceeded()) {
       return withSecurityHeaders(requestTooLargeResponse(), request);
+    }
+
+    if (request.method === "GET" && response.status === 404) {
+      const logContext = createWebLoadContext({ env: env as Record<string, string | undefined>, ctx });
+      const settingsDb = getSupabaseClient(logContext) ? null : getDbFromContext(logContext);
+      ctx.waitUntil(
+        recordNotFoundRequest(
+          settingsDb,
+          { path: url.pathname, referrer: request.headers.get("Referer") },
+          logContext,
+        ),
+      );
     }
 
     return withSecurityHeaders(response, request);

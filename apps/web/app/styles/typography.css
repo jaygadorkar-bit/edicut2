@@ -48,20 +48,23 @@
   --type-weight-section-title: 700;
   --font-weight-regular: var(--type-weight-regular);
 
-  --type-size-display: 1.875rem;
+  --type-size-display: clamp(1.5rem, 7.2vw, 2.125rem);
   --type-size-menu: 2.25rem;
-  --type-size-title: 1.875rem;
-  --type-size-section-title: clamp(1.65rem, 2.8vw, 2.5rem);
-  --type-size-card-title: 1.5rem;
-  --type-size-body: 1.125rem;
+  --type-size-title: clamp(1.4375rem, 6vw, 1.875rem);
+  --type-size-section-title: clamp(1.25rem, 4.2vw, 2rem);
+  --type-size-card-title: clamp(1rem, 1.4vw, 1.2rem);
+  --type-size-subheading: clamp(0.9375rem, 1.2vw, 1.0625rem);
+  --type-size-body: 1rem;
+  --type-size-reading: 0.9375rem;
   --type-size-small: 0.875rem;
+  --type-size-meta: 0.8125rem;
   --type-size-control: 0.875rem;
-  --type-size-price: 2rem;
+  --type-size-price: clamp(2rem, 3.5vw, 2.75rem);
   --type-size-tag: 0.75rem;
   --type-size-ui: 1rem;
-  --type-size-ui-heading: clamp(1.25rem, 2.4vw, 1.75rem);
-  --type-size-ui-title: clamp(1.5rem, 3vw, 2rem);
-  --type-size-ui-number: 1.875rem;
+  --type-size-ui-heading: clamp(1.125rem, 2vw, 1.5rem);
+  --type-size-ui-title: clamp(1.375rem, 2.6vw, 1.875rem);
+  --type-size-ui-number: 1.75rem;
   --type-size-label: 0.75rem;
   --type-size-caption: 0.6875rem;
   --type-size-micro: 0.625rem;
@@ -90,7 +93,7 @@
 
 @media (min-width: 640px) {
   :root {
-    --type-size-display: 2.25rem;
+    --type-size-display: clamp(2.25rem, 5.2vw, 3rem);
     --type-size-menu: 3rem;
     --type-size-title: 2.25rem;
   }
@@ -98,14 +101,14 @@
 
 @media (min-width: 1024px) {
   :root {
-    --type-size-display: 4.5rem;
+    --type-size-display: clamp(3.25rem, 5.2vw, 4.75rem);
     --type-size-menu: 4.5rem;
-    --type-size-title: 3rem;
-    --type-size-card-title: 1.75rem;
-    --type-size-body: 1.25rem;
-    --type-size-small: 1rem;
-    --type-size-control: 1rem;
-    --type-size-price: 2.5rem;
+    --type-size-title: 2.75rem;
+    --type-size-card-title: 1.25rem;
+    --type-size-body: 1.125rem;
+    --type-size-small: 0.9375rem;
+    --type-size-control: 0.9375rem;
+    --type-size-price: 2.75rem;
   }
 }
 
@@ -149,6 +152,12 @@
     line-height: var(--type-leading-heading);
     letter-spacing: var(--type-tracking-heading);
   }
+
+  h1 { font-size: var(--type-size-title); }
+  h2 { font-size: var(--type-size-section-title); }
+  h3 { font-size: var(--type-size-card-title); }
+  h4 { font-size: var(--type-size-subheading); }
+  h5, h6 { font-size: var(--type-size-ui); }
 
   input, textarea, button, select, label {
     font-family: var(--font-family-control);

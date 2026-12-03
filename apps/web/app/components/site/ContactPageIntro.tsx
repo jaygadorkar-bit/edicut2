@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Clapperboard, Mail, MessageCircle, Pause, Play } from "lucide-react";
 import { DEFAULT_CONTACT_EMAIL } from "../../lib/contact-email";
-import { CONTACT_WHATSAPP_DISPLAY_NUMBER, CONTACT_WHATSAPP_URL } from "../../lib/contact-details";
+import { CONTACT_WHATSAPP_DISPLAY_NUMBER } from "../../lib/contact-details";
+import { WhatsAppLink } from "./WhatsAppLink";
 
 export function ContactPageIntro({ contactEmail = DEFAULT_CONTACT_EMAIL }: { contactEmail?: string }) {
   const [playback, setPlayback] = useState<"auto" | "playing" | "paused">("auto");
@@ -38,10 +39,10 @@ export function ContactPageIntro({ contactEmail = DEFAULT_CONTACT_EMAIL }: { con
           <Mail className="contact-link-icon contact-email-icon" size={20} aria-hidden="true" />
           <span><small>Prefer email?</small><strong>{contactEmail}</strong></span>
         </a>
-        <a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="contact-link contact-whatsapp">
+        <WhatsAppLink className="contact-link contact-whatsapp">
           <MessageCircle className="contact-link-icon contact-whatsapp-icon" size={20} aria-hidden="true" />
           <span><small>Chat with us on WhatsApp</small><strong>{CONTACT_WHATSAPP_DISPLAY_NUMBER}</strong></span>
-        </a>
+        </WhatsAppLink>
       </div>
     </div>
   );

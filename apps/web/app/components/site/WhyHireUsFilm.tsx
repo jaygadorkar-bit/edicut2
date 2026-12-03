@@ -25,6 +25,15 @@ export function WhyHireUsFilm({ showPlanButton = true, showCopy = true }: { show
   const { position, layers } = frame;
   const copyLayoutLayer = layers.reduce((current, layer) => layer.copyOpacity > current.copyOpacity ? layer : current);
   const playbackLabel = audioError ? "Retry" : isPlaying ? isBuffering ? "Loading…" : "Pause" : hasEnded ? "Replay" : hasStarted ? "Resume" : "Play";
+  const mobileCaption = audioError
+    ? "Audio couldn’t load — tap Retry to try again."
+    : !hasStarted
+      ? "See how EdiCut works · 38s studio intro"
+      : isBuffering
+        ? "Loading narrated studio intro…"
+        : hasEnded
+          ? "You create. We handle the edit."
+          : whyHireUsScenes[position.sceneIndex].cues[position.cueIndex].copy;
 
   const sync = useCallback(() => {
     setFrame(getFilmFrame(audioRef.current?.currentTime ?? 0, hasStartedRef.current));
@@ -129,7 +138,26 @@ export function WhyHireUsFilm({ showPlanButton = true, showCopy = true }: { show
               style={{ "--film-time": layer.localTime, "--layer-opacity": layer.opacity, "--layer-x": `${layer.x}px`, "--layer-scale": layer.scale } as CSSProperties}>
               <WhyHireUsArtwork scene={layer.sceneIndex} />
             </div>)}
+            {!showCopy ? (
+              <button
+                type="button"
+                className="studio-film__stage-trigger"
+                data-playing={isPlaying}
+                data-started={hasStarted}
+                aria-label={isPlaying ? "Pause narrated studio intro" : `${playbackLabel} narrated studio intro`}
+                onClick={() => { void togglePlayback(); }}
+              >
+                <span className="studio-film__stage-badge" aria-hidden="true">
+                  {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+                </span>
+              </button>
+            ) : null}
           </div>
+          {!showCopy ? (
+            <div className="studio-film__mobile-caption" aria-live="polite">
+              <span className="studio-film__mobile-caption-text">{mobileCaption}</span>
+            </div>
+          ) : null}
           <div className="studio-film__controls">
             <button ref={playButtonRef} type="button" className="studio-film__watch neo-button neo-button--primary" data-play-prompt={isPlayButtonVisible && !hasStarted} aria-label={playbackLabel} onClick={() => { void togglePlayback(); }}>
               <span className="studio-film__play-icon">{isPlaying ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" />}</span>

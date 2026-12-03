@@ -1,5 +1,5 @@
 .package-price-display { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: .35rem; white-space: nowrap; }
-.package-price-display__current { color: var(--neo-ink); font-weight: 750; letter-spacing: -.045em; line-height: 1.1; }
+.package-price-display__current { display: inline-block; color: var(--neo-ink); font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.045em; line-height: 1.1; transform-origin: left center; }
 .package-price-display__regular { flex: 0 0 auto; color: var(--package-copy, var(--pack-copy, #526171)); font-size: .9rem; font-weight: 600; text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
 .package-price-display__details { display: flex; min-width: 0; flex: 0 0 auto; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.05; }
 .package-price-display__unit { color: var(--package-copy, var(--pack-copy, #526171)); font-size: .75rem; line-height: 1.2; }

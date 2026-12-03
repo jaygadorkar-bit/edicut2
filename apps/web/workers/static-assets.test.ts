@@ -40,14 +40,13 @@ describe("Worker static asset routing", () => {
   });
 
   it("keeps pages with Admin-managed prices on the live Worker renderer", () => {
-    for (const path of ["/", "/pricing", "/pricing/creator-pro", "/pricing/short-form-video-editing", "/portfolio"]) {
+    for (const path of ["/", "/pricing", "/pricing/creator-pro", "/pricing/short-form-video-editing", "/services", "/services/youtube-video-editing/", "/services/instagram-reels-editing", "/portfolio"]) {
       expect(shouldServeStaticPublicPage("GET", path)).toBe(false);
       expect(shouldServeStaticPublicPage("HEAD", path)).toBe(false);
     }
   });
 
   it("routes other public HTML pages through the Worker before serving their prerendered asset", () => {
-    expect(shouldServeStaticPublicPage("HEAD", "/services/youtube-video-editing/")).toBe(true);
     expect(shouldServeStaticPublicPage("GET", "/why-hire-us")).toBe(true);
     expect(shouldServeStaticPublicPage("GET", "/about")).toBe(false);
     expect(shouldServeStaticPublicPage("GET", "/dashboard")).toBe(false);

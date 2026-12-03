@@ -3,15 +3,28 @@ import { useState } from "react";
 import { CircleHelp, MessageCircle, Search, X } from "lucide-react";
 import { ButtonLink, PageShell, TrustStrip } from "../components/site/Marketing.js";
 import { FaqSection } from "../components/site/FaqSection";
-import { createRouteMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createFaqStructuredData, createRouteMeta, isCanonicalIndexableMeta } from "../lib/seo";
 import faqPageStyles from "../styles/faq-page.css?url";
 
 export const links: LinksFunction = () => [{ rel: "stylesheet", href: faqPageStyles }];
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Video Editing FAQs: Pricing & Process | EdiCut",
-  "Find answers about video editing packages, footage, revisions, turnaround, and delivery for YouTube videos, Shorts, podcasts, and gaming.",
-);
+export const meta: MetaFunction = (args) => {
+  const routeMeta = createRouteMeta(args,
+    "Video Editing FAQs: Pricing & Process | EdiCut",
+    "Find answers about video editing packages, footage, revisions, turnaround, and delivery for YouTube videos, Shorts, podcasts, and gaming.",
+  );
+  if (!isCanonicalIndexableMeta(routeMeta, "/faq")) return routeMeta;
+  return [
+    ...routeMeta,
+    { "script:ld+json": createFaqStructuredData(allFaqs) },
+    {
+      "script:ld+json": createBreadcrumbStructuredData([
+        { name: "Home", path: "/" },
+        { name: "FAQ", path: "/faq" },
+      ]),
+    },
+  ];
+};
 
 const categories = ["All", "Workflow", "Pricing", "Footage", "Thumbnails", "Security"];
 

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Cookie, X } from "lucide-react";
 import { Link } from "react-router";
 import { setSiteAnalyticsConsent, SITE_ANALYTICS_CONSENT_KEY } from "../../lib/site-analytics";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type ConsentState = {
   analytics: boolean;
@@ -44,7 +46,7 @@ export function CookieConsent() {
     };
   }, [isVisible]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     try {
       const saved = window.localStorage.getItem(SITE_ANALYTICS_CONSENT_KEY);
 

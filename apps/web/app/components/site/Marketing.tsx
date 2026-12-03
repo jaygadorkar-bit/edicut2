@@ -1,7 +1,7 @@
 import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useMatches, useNavigation, useSubmit } from "react-router";
-import { Award, BadgeCheck, CalendarDays, CircleHelp, Film, MessageCircle, Star, Trophy, Workflow, type LucideIcon } from "lucide-react";
+import { Award, BadgeCheck, CalendarDays, Check, CircleHelp, Copy, Film, MessageCircle, Star, Trophy, Workflow, type LucideIcon } from "lucide-react";
 import { authHref } from "../auth/auth-links";
 import { formatPackagePrice, parsePackagePrice, SUBSCRIPTION_PACKAGES } from "../../lib/subscriptions";
 import { faqs, legalLinks, navLinks, workflow } from "./data";
@@ -11,10 +11,12 @@ import { getPortfolioVideoSeo } from "../../lib/portfolio-video-seo";
 import { FaqSection } from "./FaqSection";
 import { CookieConsent } from "./CookieConsent.js";
 import { SiteAnalyticsTracker } from "./SiteAnalyticsTracker";
+import { prepareGoogleContactLead, reportGoogleContactLead } from "./GoogleTagManager";
 import { AffiliateReferralTracker } from "./AffiliateReferralTracker";
 import { ContactPageIntro } from "./ContactPageIntro";
 import { DEFAULT_CONTACT_EMAIL } from "../../lib/contact-email";
-import { CONTACT_WHATSAPP_DISPLAY_NUMBER, CONTACT_WHATSAPP_URL } from "../../lib/contact-details";
+import { CONTACT_WHATSAPP_DISPLAY_NUMBER, CONTACT_WHATSAPP_INTERNATIONAL_NUMBER } from "../../lib/contact-details";
+import { WhatsAppIcon, WhatsAppLink } from "./WhatsAppLink";
 import type { PortfolioSection as PortfolioSectionView, PortfolioVideo } from "../../lib/portfolio.server";
 
 export { WhyHireUsSection } from "./WhyHireUsSection";
@@ -82,6 +84,7 @@ export function Logo({ className = "h-10" }: { className?: string }) {
 
 export function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuDialogRef = useRef<HTMLDivElement>(null);
   const closeMenu = () => {
@@ -133,6 +136,51 @@ export function SiteHeader() {
     setIsMenuOpen(false);
   }, [location.pathname, location.search]);
 
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+
+    let disposed = false;
+    let revertMedia: (() => void) | null = null;
+
+    const animateHeader = async () => {
+      const { gsap } = await import("gsap");
+      if (disposed) return;
+
+      const mm = gsap.matchMedia();
+      mm.add({
+        desktop: "(min-width: 640px) and (prefers-reduced-motion: no-preference)",
+        mobile: "(max-width: 639px) and (prefers-reduced-motion: no-preference)",
+      }, () => {
+        const items = Array.from(header.querySelectorAll<HTMLElement>("[data-header-stagger]"))
+          .filter((el) => el.offsetParent !== null);
+        if (items.length === 0) return;
+
+        gsap.fromTo(
+          items,
+          { y: -16, autoAlpha: 0 },
+          {
+            y: 0,
+            autoAlpha: 1,
+            duration: 0.42,
+            stagger: 0.12,
+            ease: "power3.out",
+            clearProps: "transform,opacity,visibility",
+          },
+        );
+      });
+
+      revertMedia = () => mm.revert();
+    };
+
+    void animateHeader();
+
+    return () => {
+      disposed = true;
+      revertMedia?.();
+    };
+  }, []);
+
   return (
     <>
       {promoEnabled && promoMessage ? (
@@ -141,13 +189,13 @@ export function SiteHeader() {
         </div>
       ) : null}
       
-      <header data-analytics-region="navigation" className="neo-site-header sticky relative top-0 z-50 w-full border-b px-4 transition-all duration-300 sm:px-6">
+      <header ref={headerRef} data-analytics-region="navigation" className="neo-site-header sticky relative top-0 z-50 w-full border-b px-4 transition-all duration-300 sm:px-6">
         <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 sm:h-[72px] sm:gap-4">
-          <Link to="/" aria-label="EdiCut home" className="transition-opacity hover:opacity-80">
+          <Link to="/" aria-label="EdiCut home" data-header-stagger="" className="transition-opacity hover:opacity-80">
             <Logo className="h-9 sm:h-12" />
           </Link>
 
-          <nav aria-label="Main navigation" className="neo-header-nav hidden items-center gap-0.5 rounded-full border p-1 backdrop-blur-md lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2">
+          <nav aria-label="Main navigation" data-header-stagger="" className="neo-header-nav hidden items-center gap-0.5 rounded-full border p-1 backdrop-blur-md lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2">
             {navLinks.map((item) => (
               <NavLink
                 key={item.label}
@@ -160,7 +208,7 @@ export function SiteHeader() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 lg:flex">
+          <div data-header-stagger="" className="hidden items-center gap-3 lg:flex">
             <Link
               to={isSignedIn ? "/dashboard" : authHref(location.pathname, location.search, "signin")}
               reloadDocument={!isSignedIn}
@@ -178,6 +226,7 @@ export function SiteHeader() {
           <button
             ref={menuButtonRef}
             type="button"
+            data-header-stagger=""
             aria-label={isMenuOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={isMenuOpen}
             aria-controls="site-mobile-navigation-drawer"
@@ -287,10 +336,10 @@ function MobileSupportMenu({ isMenuOpen }: { isMenuOpen: boolean }) {
         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{isOpen ? "expand_more" : "expand_less"}</span>
       </button>
       <div id={panelId} hidden={!isOpen} className="neo-mobile-support-card rounded-2xl p-2">
-        <a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" className="neo-button neo-button--primary neo-mobile-whatsapp-link w-full justify-center gap-2">
-          <span className="material-symbols-outlined text-[19px]" aria-hidden="true">chat</span>
+        <WhatsAppLink aria-label="Chat on WhatsApp" className="neo-button neo-button--primary neo-mobile-whatsapp-link w-full justify-center gap-2">
+          <WhatsAppIcon className="h-[18px] w-[18px]" />
           WhatsApp
-        </a>
+        </WhatsAppLink>
       </div>
     </div>
   );
@@ -380,14 +429,12 @@ function LegacySiteFooter() {
                   </span>
                   {DEFAULT_CONTACT_EMAIL}
                 </a>
-                <a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 yt-small font-bold text-muted-foreground hover:text-primary transition-colors lg:flex-row-reverse">
+                <WhatsAppLink className="flex items-center gap-3 yt-small font-bold text-muted-foreground hover:text-primary transition-colors lg:flex-row-reverse">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366]/10 text-[#25D366]">
-                    <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.414 0 .018 5.396.015 12.03c0 2.12.554 4.189 1.605 6.006L0 24l6.117-1.604a11.845 11.845 0 005.932 1.577h.005c6.632 0 12.028-5.398 12.03-12.033a11.85 11.85 0 00-3.502-8.504z"/>
-                    </svg>
+                    <WhatsAppIcon className="h-5 w-5" />
                   </span>
                   WhatsApp Support
-                </a>
+                </WhatsAppLink>
               </div>
             </div>
 
@@ -560,11 +607,11 @@ export function SiteFooter() {
 
             <div className="neo-footer__payments">
               <p className="neo-footer__utility-label">Pay with crypto</p>
-              <div className="neo-footer__payment-options" role="group" aria-label="Visa, Mastercard, and Amex payments coming soon">
+              <div className="neo-footer__payment-options" role="group" aria-label="Visa, Mastercard, and Amex">
                 <span className="neo-footer-payment">Visa</span>
                 <span className="neo-footer-payment">Mastercard</span>
                 <span className="neo-footer-payment">Amex</span>
-                <span className="neo-footer-payment neo-footer-payment--status">Coming soon</span>
+
               </div>
             </div>
           </div>
@@ -618,10 +665,29 @@ function HerlanSocialIcon({ name }: { name: string }) {
 
 export function MessageWidget() {
   const [isOpen, setIsOpen] = useState(false);
+  const [copiedNumber, setCopiedNumber] = useState(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  async function copyWhatsAppNumber() {
+    try {
+      await navigator.clipboard.writeText(CONTACT_WHATSAPP_INTERNATIONAL_NUMBER);
+      setCopiedNumber(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedNumber(false), 2000);
+    } catch {
+      setCopiedNumber(false);
+    }
+  }
 
   useEffect(() => {
     if (!isOpen) {
@@ -676,8 +742,8 @@ export function MessageWidget() {
       >
         <div className="neo-support-panel__surface">
           <div className="neo-support-panel__header">
-            <span className="neo-support-panel__badge"><MessageCircle size={19} strokeWidth={2} aria-hidden="true" /></span>
-            <div className="min-w-0">
+            <span className="neo-support-panel__badge"><MessageCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
               <p className="neo-support-panel__title">EdiCut Support</p>
               <p className="neo-support-panel__subtitle">We’re here to help.</p>
             </div>
@@ -688,30 +754,34 @@ export function MessageWidget() {
               onClick={() => setIsOpen(false)}
               className="neo-support-panel__close"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
           </div>
 
           <div className="neo-support-panel__body">
-            <a
-              href={CONTACT_WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <WhatsAppLink
+              onNavigate={() => setIsOpen(false)}
               className="neo-support-panel__channel group"
             >
               <span className="neo-support-panel__whatsapp">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
-                  <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
-                </svg>
+                <WhatsAppIcon className="h-[18px] w-[18px]" />
               </span>
               <span className="neo-support-panel__channel-copy">
-                <span className="neo-support-panel__channel-title">WhatsApp</span>
+                <span className="neo-support-panel__channel-title">Chat on WhatsApp</span>
                 <span className="neo-support-panel__channel-detail">{CONTACT_WHATSAPP_DISPLAY_NUMBER}</span>
               </span>
-              <span className="neo-support-panel__action">Open <span aria-hidden="true">→</span></span>
-            </a>
+              <span className="neo-support-panel__action shrink-0">Open <span aria-hidden="true">→</span></span>
+            </WhatsAppLink>
+            <button
+              type="button"
+              onClick={() => { void copyWhatsAppNumber(); }}
+              className="neo-support-panel__copy-btn inline-flex w-full items-center justify-center gap-1.5"
+            >
+              {copiedNumber ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              <span>{copiedNumber ? `Copied ${CONTACT_WHATSAPP_INTERNATIONAL_NUMBER}` : `Copy ${CONTACT_WHATSAPP_INTERNATIONAL_NUMBER}`}</span>
+            </button>
           </div>
 
           <div className="neo-support-panel__footer">EdiCut · Customer Care</div>
@@ -743,10 +813,162 @@ export function MessageWidget() {
 }
 
 export function PageShell({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const mainRef = useRef<HTMLElement>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main || typeof IntersectionObserver === "undefined") return;
+
+    let disposed = false;
+    let revertMedia: (() => void) | null = null;
+    let observer: IntersectionObserver | null = null;
+
+    const SECTION_ITEM_SELECTOR = [
+      ".neo-section-label",
+      ".blog-label",
+      "h1",
+      "h2",
+      "p.yt-subtitle",
+      ".site-faq__description",
+      ".home-services__description",
+      ".home-services__actions",
+      ".pack-hero-copy",
+      ".pack-hero-actions",
+      ".pack-type-switch",
+      ".pack-catalog-link",
+      ".pack-grid",
+      ".pack-custom",
+      ".pack-table-scroll",
+      ".pack-final-copy",
+      ".pack-final-art",
+      ".neo-hero-actions",
+      ".neo-contact-prompt",
+      "[role='tablist']",
+      ".neo-portfolio-panel-wrap",
+      ".neo-portfolio-view-all",
+      "article:not(.pack-card):not(.portfolio-video)",
+      "li.neo-card",
+      "div.neo-card",
+      "details",
+      "form",
+    ].join(", ");
+
+    const setupSectionStagger = async () => {
+      const { gsap } = await import("gsap");
+      if (disposed) return;
+
+      const mm = gsap.matchMedia();
+      mm.add({
+        desktop: "(min-width: 640px) and (prefers-reduced-motion: no-preference)",
+        mobile: "(max-width: 639px) and (prefers-reduced-motion: no-preference)",
+      }, () => {
+        const sections = Array.from(
+          main.querySelectorAll<HTMLElement>("section:not(.neo-homepage-hero)"),
+        );
+        const timelines = new Map<HTMLElement, gsap.core.Timeline>();
+
+        for (const section of sections) {
+          const explicitItems = Array.from(
+            section.querySelectorAll<HTMLElement>("[data-stagger-item]"),
+          );
+
+          const rawItems = explicitItems.length > 0
+            ? explicitItems
+            : Array.from(section.querySelectorAll<HTMLElement>(SECTION_ITEM_SELECTOR));
+
+          const items = rawItems.filter((el) => {
+            if (window.getComputedStyle(el).display === "none") return false;
+            if (explicitItems.length === 0) {
+              const packGrid = el.closest(".pack-grid");
+              if (packGrid && packGrid !== el) return false;
+              const portfolioWrap = el.closest(".neo-portfolio-panel-wrap");
+              if (portfolioWrap && portfolioWrap !== el) return false;
+            }
+            return !rawItems.some((other) => other !== el && other.contains(el));
+          });
+
+          if (items.length === 0) continue;
+
+          gsap.set(items, {
+            y: 30,
+            scale: 0.96,
+            autoAlpha: 0,
+            transformOrigin: "center bottom",
+          });
+
+          const parsedDelay = Number(section.dataset.staggerDelay);
+          const staggerEach = Number.isFinite(parsedDelay) && parsedDelay > 0
+            ? parsedDelay
+            : items.length > 8
+              ? 0.09
+              : 0.13;
+
+          const sectionTl = gsap.timeline({
+            paused: true,
+            defaults: { ease: "power3.out", duration: 0.38 },
+          });
+
+          sectionTl.to(items, {
+            y: 0,
+            scale: 1,
+            autoAlpha: 1,
+            stagger: staggerEach,
+          });
+
+          timelines.set(section, sectionTl);
+        }
+
+        if (timelines.size === 0) return;
+
+        observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              const tl = timelines.get(entry.target as HTMLElement);
+              if (!tl) continue;
+              if (entry.isIntersecting) {
+                tl.timeScale(1).play();
+              } else {
+                tl.timeScale(1.6).reverse();
+              }
+            }
+          },
+          {
+            threshold: 0,
+            rootMargin: "-4% 0px -4% 0px",
+          },
+        );
+
+        for (const section of timelines.keys()) {
+          observer.observe(section);
+        }
+
+        return () => {
+          observer?.disconnect();
+          observer = null;
+          for (const tl of timelines.values()) {
+            tl.kill();
+          }
+          timelines.clear();
+        };
+      });
+
+      revertMedia = () => mm.revert();
+    };
+
+    void setupSectionStagger();
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      revertMedia?.();
+    };
+  }, [location.pathname]);
+
   return (
     <div className={`min-h-screen neo-home text-foreground ${className}`}>
       <SiteHeader />
-      <main data-analytics-region="page-content">{children}</main>
+      <main ref={mainRef} data-analytics-region="page-content">{children}</main>
       <SiteFooter />
       <MessageWidget />
       <CookieConsent />
@@ -1086,6 +1308,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
         </p>
 
+        <div className="neo-portfolio-panel-wrap">
         <div key={displayedTab} id={`${portfolioId}-panel`} className={`neo-portfolio-panel mt-8 ${isSwitching ? "is-switching" : ""}`} role="tabpanel" aria-labelledby={`${portfolioId}-tab-${activeSection?.slug || firstTabSlug}`} aria-busy={isSwitching} tabIndex={0} inert={isSwitching}>
           {displayPortfolio.length && full ? (
             <div className="portfolio-video-grid">
@@ -1132,6 +1355,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
               No portfolio items found for {activeSection?.name || "this tab"}.
             </div>
           ) : null}
+        </div>
         </div>
         {!full ? <div className="neo-portfolio-view-all mt-6 flex justify-center">
           <ButtonLink to="/portfolio">
@@ -1853,7 +2077,10 @@ export function ContactSection({ compact = false, page = false, status, action =
     try {
       const { executeInvisibleRecaptcha } = await import("../../lib/recaptcha.client");
       await executeInvisibleRecaptcha(form, "contact_inquiry");
-      await submit(form, { method: "post", action });
+      const formData = new FormData(form);
+      const googleReceipt = prepareGoogleContactLead(formData);
+      await submit(formData, { method: "post", action });
+      reportGoogleContactLead(googleReceipt);
     } catch (error) {
       setSecurityError(error instanceof Error ? error.message : "Security check failed. Please try again.");
       submittingRef.current = false;

@@ -39,7 +39,7 @@ const sections = [
   {
     icon: "monitoring",
     title: "6. Optional Analytics",
-    copy: "Cloudflare provides sampled, aggregate traffic, country, page-view, and bot estimates for the admin dashboard. Separately, if you accept optional analytics in the cookie notice, EdiCut counts hover, click, and dwell totals for named page areas, grouped by day and page path. The on-site interaction tracker does not collect cursor coordinates, query strings, names, or typed content. Choosing essential cookies keeps this optional interaction tracking off.",
+    copy: <>Cloudflare provides sampled, aggregate traffic, country, page-view, and bot estimates for the admin dashboard. If you accept optional analytics, EdiCut counts interactions with named page areas and uses Google Analytics to measure public page visits, campaign attribution, and completed contact inquiries. The inquiry event contains the form type and omits the information you enter. Choosing essential cookies keeps both optional trackers off. See the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">Google Privacy Policy</a> for details about Google Analytics.</>,
   },
   {
     icon: "support_agent",

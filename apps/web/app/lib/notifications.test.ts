@@ -392,4 +392,36 @@ describe("notification read state and presentation", () => {
     );
     expect(notificationDayGroup("not-a-date", reference)).toBe("Earlier");
   });
+  it("clamps notification feed history to viewer.joinedAt so new admins only see future events", async () => {
+    const joinedAt = "2026-10-14T07:00:00.000Z";
+    const dialect = new PgDialect();
+    const queries: Array<{ sql: string; params: unknown[] }> = [];
+    const execute = vi.fn(async (statement: SQL) => {
+      queries.push(dialect.sqlToQuery(statement));
+      return [];
+    });
+    const db = { execute } as unknown as DatabaseClient;
+
+    await getWorkspaceNotificationFeed(
+      db,
+      { ...viewer, joinedAt },
+      new Date(now),
+    );
+
+    const recruitingQuery = queries.find((q) => q.sql.includes("'recruiting' AS kind"));
+    expect(recruitingQuery).toBeDefined();
+    expect(recruitingQuery!.params).toContain(joinedAt);
+    expect(recruitingQuery!.params).toContain(new Date(now).toISOString());
+
+    queries.length = 0;
+    const futureJoinedAt = "2026-10-15T00:00:00.000Z";
+    await getWorkspaceNotificationFeed(
+      db,
+      { ...viewer, joinedAt: futureJoinedAt },
+      new Date(now),
+    );
+    const clampedQuery = queries.find((q) => q.sql.includes("'recruiting' AS kind"));
+    expect(clampedQuery!.params).not.toContain(futureJoinedAt);
+    expect(clampedQuery!.params).toContain(new Date(now).toISOString());
+  });
 });

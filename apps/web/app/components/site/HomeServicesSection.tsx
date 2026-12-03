@@ -59,7 +59,7 @@ export function HomeServicesSection() {
             Instagram Reels, TikTok &amp; YouTube Shorts editing
           </h2>
           <p className="home-services__description">
-            Need an Instagram Reels editor or TikTok video editor? EdiCut edits vertical clips up to 60 seconds with readable captions, clear framing, and a focused opening. Tell us your platform, preferred length, and the footage or timestamps to use.
+            Need an <Link to="/services/short-form-video-editing" className="font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Instagram Reels editor</Link>? EdiCut edits vertical clips up to 60 seconds for Reels, TikTok, and YouTube Shorts. Tell us your platform, preferred length, and the footage or timestamps to use.
           </p>
           <div className="home-services__actions">
             <Link to="/pricing/short-form-video-editing" className="neo-button neo-button--secondary home-services__plans">

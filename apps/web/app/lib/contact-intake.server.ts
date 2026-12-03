@@ -9,6 +9,7 @@ import { verifyRecaptchaToken } from "./recaptcha.server";
 import { queueTelegramContactInquiryNotice } from "./telegram-notifications.server";
 import { consumeUsageLimit, hashUsageLimitKey, requestBodyExceedsLimit } from "./usage-protection.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "./mutation-request.server";
+import { CONTACT_LEAD_RECEIPT_FIELD, contactLeadCookie, contactLeadCookieName } from "./contact-lead-receipt";
 
 type ContactReturnPath = "/" | "/contact" | "/video-editor-partner";
 
@@ -88,5 +89,11 @@ export async function submitContactInquiry({
   }
 
   queueTelegramContactInquiryNotice(context, { messageId });
+  // Echo a short-lived, per-submission receipt only after persistence succeeds.
+  // The browser uses it to report success without sending any inquiry fields.
+  const receipt = returnTo === "/video-editor-partner" ? null : contactLeadCookieName(formData.get(CONTACT_LEAD_RECEIPT_FIELD));
+  if (receipt && new URL(request.url).protocol === "https:") {
+    return redirect(`${returnTo}?sent=1#contact`, { headers: { "Set-Cookie": contactLeadCookie(receipt, true) } });
+  }
   return redirect(`${returnTo}?sent=1#contact`);
 }

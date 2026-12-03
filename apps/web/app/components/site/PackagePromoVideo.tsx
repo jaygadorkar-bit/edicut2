@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { PACKAGE_PROMO_VIDEO } from "../../lib/package-promo";
 
-export function PackagePromoVideo() {
+const transcript = "At EdiCut, leave the editing to us. You keep creating while our team takes care of every cut. Record more of what you love, share it consistently, and give your audience more reasons to come back. Send us your footage and watch our expert editors shape it into a polished masterpiece. We bring the moments together, refine the pacing, and make every video ready to represent your best work—without adding another task to your day. Publish more with less effort, and keep your creative momentum moving. EdiCut is your one-stop solution for content creation, from raw footage to finished video. You create. We make it ready to share.";
+
+export function PackagePromoVideo({ preload = "metadata", showTranscript = false }: { preload?: "none" | "metadata"; showTranscript?: boolean } = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const transcriptId = useId();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const { pathname } = useLocation();
@@ -26,6 +29,7 @@ export function PackagePromoVideo() {
     };
 
     const pauseForBackground = () => {
+      if (preload === "none" && video.readyState === 0 && video.currentTime === 0 && video.paused && !wasBackgrounded && !pendingRestore) return;
       // A decoder reload may not have emitted metadata yet. Preserve its
       // original seek target instead of sampling the transient reset time.
       if (pendingRestore) {
@@ -100,7 +104,7 @@ export function PackagePromoVideo() {
       removePendingRestore();
       video.pause();
     };
-  }, [pathname]);
+  }, [pathname, preload]);
 
   function togglePlayback() {
     const video = videoRef.current;
@@ -125,10 +129,10 @@ export function PackagePromoVideo() {
         ref={videoRef}
         className="package-art-video"
         playsInline
-        preload="metadata"
+        preload={preload}
         poster={PACKAGE_PROMO_VIDEO.poster}
         aria-label="EdiCut 45-second animated promo"
-        aria-describedby="package-video-transcript"
+        aria-describedby={transcriptId}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onEnded={() => setIsPlaying(false)}
@@ -145,6 +149,7 @@ export function PackagePromoVideo() {
         </button>
       </div>
     </div>
-    <p id="package-video-transcript" className="sr-only">Narration transcript: At EdiCut, leave the editing to us. You keep creating while our team takes care of every cut. Record more of what you love, share it consistently, and give your audience more reasons to come back. Send us your footage and watch our expert editors shape it into a polished masterpiece. We bring the moments together, refine the pacing, and make every video ready to represent your best work—without adding another task to your day. Publish more with less effort, and keep your creative momentum moving. EdiCut is your one-stop solution for content creation, from raw footage to finished video. You create. We make it ready to share.</p>
+    {showTranscript ? <details className="package-art-transcript"><summary>Read video transcript</summary><p id={transcriptId}>{transcript}</p></details>
+      : <p id={transcriptId} className="sr-only">Narration transcript: {transcript}</p>}
   </div>;
 }

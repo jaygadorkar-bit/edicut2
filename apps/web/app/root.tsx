@@ -331,7 +331,7 @@ export const headers: HeadersFunction = ({ loaderHeaders, parentHeaders, errorHe
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-edicut-consent="pending" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -339,6 +339,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <GoogleTagManagerScript />
         <Meta />
         <script dangerouslySetInnerHTML={{ __html: COOKIE_CONSENT_BOOTSTRAP }} />
+        <style dangerouslySetInnerHTML={{ __html: 'html[data-edicut-consent="saved"] #edicut-cookie-consent,html[data-edicut-consent="dismissed"] #edicut-cookie-consent{display:none!important}' }} />
         <Links />
       </head>
       <body className="antialiased overflow-x-hidden">
@@ -413,7 +414,7 @@ export default function AppRoot() {
 
   return (
     <>
-      <GoogleTagManager pathname={location.pathname} pendingPathname={navigation.location?.pathname} />
+      <GoogleTagManager />
       {useSiteMotion ? <SmoothScroll /> : null}
       <div className={`neo-app-shell${showAdminToolbar ? " neo-app-shell--admin-toolbar" : ""}`}
         aria-busy={workspacePending || undefined}>

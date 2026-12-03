@@ -1,0 +1,236 @@
+.sd-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sd-art--overview {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.sd-art--mini {
+  max-width: 17.5rem;
+  margin-inline: auto;
+}
+
+.sd-art--brief {
+  max-width: 28.5rem;
+  margin-inline: auto;
+}
+
+.sd-art__halo {
+  fill: #e3ebf2;
+}
+
+.sd-art__surface {
+  fill: var(--neo-surface-strong, #f4f7fa);
+  stroke: white;
+  stroke-width: 1.5;
+}
+
+.sd-art__inset {
+  fill: #dce5ed;
+}
+
+.sd-art__slate {
+  fill: #8fa5b8;
+}
+
+.sd-art__slate-light {
+  fill: #b7c8d5;
+}
+
+.sd-art__rose {
+  fill: #e7cbd1;
+}
+
+.sd-art__accent {
+  fill: #df2940;
+}
+
+.sd-art__raised {
+  filter: drop-shadow(4px 7px 7px rgb(132 148 163 / 22%));
+}
+
+.sd-art__ink-stroke,
+.sd-art__accent-stroke {
+  stroke: #536779;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sd-art__accent-stroke {
+  stroke: #c52237;
+}
+
+.sd-art__grid-line {
+  stroke: rgb(255 255 255 / 72%);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+
+.sd-art__crop-guide {
+  fill: none;
+  stroke: rgb(83 103 121 / 38%);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 5;
+  animation: sd-dash-march 14s linear infinite;
+}
+
+.sd-art__flow-line {
+  stroke: #c52237;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 5 7;
+  opacity: 0.65;
+  animation: sd-dash-march 6s linear infinite;
+}
+
+.sd-art__float-slow {
+  animation: sd-float-y 4.8s ease-in-out infinite;
+}
+
+.sd-art__float-alt {
+  animation: sd-float-y-alt 5.4s ease-in-out infinite;
+}
+
+.sd-art__pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sd-pulse-soft 2.6s ease-in-out infinite;
+}
+
+.sd-art__wave-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sd-wave-bar 1.4s ease-in-out infinite;
+}
+
+.sd-art__playhead-wide {
+  animation: sd-playhead-wide 4.8s ease-in-out infinite;
+}
+
+.sd-art__playhead-short {
+  animation: sd-playhead-short 3.6s ease-in-out infinite;
+}
+
+.sd-art__caption-1 {
+  animation: sd-caption-pop 3.6s ease-in-out infinite;
+}
+
+.sd-art__caption-2 {
+  animation: sd-caption-pop 3.6s ease-in-out 0.6s infinite;
+}
+
+.sd-art__caption-3 {
+  animation: sd-caption-pop 3.6s ease-in-out 1.2s infinite;
+}
+
+.sd-art__cam-ring {
+  fill: none;
+  stroke: #df2940;
+  stroke-width: 2.5;
+}
+
+.sd-art__cam-ring--a {
+  animation: sd-cam-switch 4.4s ease-in-out infinite;
+}
+
+.sd-art__cam-ring--b {
+  animation: sd-cam-switch 4.4s ease-in-out 2.2s infinite;
+}
+
+.sd-art__scissor-a {
+  transform-box: fill-box;
+  transform-origin: 482px 84px;
+  animation: sd-snip-a 2.4s ease-in-out infinite;
+}
+
+.sd-art__scissor-b {
+  transform-box: fill-box;
+  transform-origin: 482px 84px;
+  animation: sd-snip-b 2.4s ease-in-out infinite;
+}
+
+.sd-art__slider-a {
+  animation: sd-slide-x 4s ease-in-out infinite;
+}
+
+.sd-art__slider-b {
+  animation: sd-slide-x-rev 4.4s ease-in-out infinite;
+}
+
+@keyframes sd-float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes sd-float-y-alt {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
+@keyframes sd-pulse-soft {
+  0%, 100% { opacity: 0.78; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes sd-wave-bar {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.12); }
+}
+
+@keyframes sd-playhead-wide {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(228px); }
+}
+
+@keyframes sd-playhead-short {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(64px); }
+}
+
+@keyframes sd-caption-pop {
+  0%, 100% { opacity: 0.6; }
+  35%, 65% { opacity: 1; }
+}
+
+@keyframes sd-cam-switch {
+  0%, 42% { opacity: 1; }
+  50%, 92% { opacity: 0.14; }
+  100% { opacity: 1; }
+}
+
+@keyframes sd-dash-march {
+  to { stroke-dashoffset: -120; }
+}
+
+@keyframes sd-snip-a {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-10deg); }
+}
+
+@keyframes sd-snip-b {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes sd-slide-x {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(48px); }
+}
+
+@keyframes sd-slide-x-rev {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-44px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-art * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

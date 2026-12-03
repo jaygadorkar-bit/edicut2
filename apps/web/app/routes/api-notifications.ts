@@ -59,7 +59,13 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
           { error: "Permission denied." },
           { status: 403, headers },
         );
-      viewer = { id: admin.id, admin: true, role: "admin", features: [] };
+      viewer = {
+        id: admin.id,
+        admin: true,
+        role: "admin",
+        features: [],
+        joinedAt: admin.createdAt ?? null,
+      };
     } else {
       const id = await requireUserId(request, context);
       const user = await findUserById(db, id);
@@ -162,7 +168,13 @@ export async function action({ request, context }: ActionFunctionArgs) {
       const admin = await requireAdminUser(request, db, context);
       if (!admin.active || admin.role !== "admin")
         return Response.json({ error: "Permission denied." }, { status: 403, headers });
-      viewer = { id: admin.id, admin: true, role: "admin", features: [] };
+      viewer = {
+        id: admin.id,
+        admin: true,
+        role: "admin",
+        features: [],
+        joinedAt: admin.createdAt ?? null,
+      };
     } else {
       const id = await requireUserId(request, context);
       const user = await findUserById(db, id);

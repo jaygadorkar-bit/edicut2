@@ -2,10 +2,12 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Form, Link } from "react-router";
 import { Select } from "../Select";
+import { evaluateSeoContentScore } from "../../lib/seo-content-score";
 import {
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
+  Bot,
   Check,
   CircleAlert,
   ExternalLink,
@@ -19,7 +21,9 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -106,6 +110,24 @@ export type SeoGlobalSettings = {
   allowIndexing: boolean;
 };
 
+export type SeoIndexNowStatus = {
+  configured: boolean;
+  key: string | null;
+  keyLocation: string;
+  lastSubmittedAt?: string;
+  lastStatus?: number;
+  lastCount?: number;
+  lastError?: string;
+};
+
+export type SeoAiDiscoveryInfo = {
+  llmsTxtUrl: string;
+  llmsFullTxtUrl: string;
+  serviceCount: number;
+  blogCount: number;
+  packageCount: number;
+};
+
 /** Route action intent values accepted by this panel's React Router Forms. */
 export type SeoManagerActionIntent =
   | "run-audit"
@@ -114,7 +136,11 @@ export type SeoManagerActionIntent =
   | "delete-page-metadata"
   | "create-redirect"
   | "update-redirect"
-  | "delete-redirect";
+  | "delete-redirect"
+  | "dismiss-404"
+  | "clear-404s"
+  | "generate-indexnow-key"
+  | "ping-indexnow";
 
 /** Form fields posted by save-page-metadata. Values arrive as strings in FormData. */
 export type SaveSeoPageMetadataPayload = {
@@ -164,19 +190,22 @@ export type SeoManagerPanelProps = {
   notFoundPaths: SeoNotFoundRecord[];
   searchConsole: SeoSearchConsoleSnapshot;
   internalLinkSuggestions: SeoInternalLinkSuggestion[];
+  indexNow?: SeoIndexNowStatus;
+  aiDiscovery?: SeoAiDiscoveryInfo;
   globalSettings?: SeoGlobalSettings;
   lastAuditAt?: string;
   feedback?: SeoManagerFeedback;
   isSubmitting?: boolean;
 };
 
-type Section = "overview" | "pages" | "health" | "redirects" | "search-console" | "internal-links";
+type Section = "overview" | "pages" | "health" | "redirects" | "indexing" | "search-console" | "internal-links";
 
 const sections: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: "overview", label: "Overview", icon: Gauge },
   { id: "pages", label: "Pages", icon: FileSearch },
   { id: "health", label: "Health checks", icon: ListChecks },
   { id: "redirects", label: "Redirects / 404s", icon: ArrowUpRight },
+  { id: "indexing", label: "AI & Indexing", icon: Zap },
   { id: "search-console", label: "Search Console", icon: BarChart3 },
   { id: "internal-links", label: "Internal links", icon: Link2 },
 ];
@@ -235,6 +264,8 @@ export function SeoManagerPanel({
   notFoundPaths,
   searchConsole,
   internalLinkSuggestions,
+  indexNow,
+  aiDiscovery,
   globalSettings,
   lastAuditAt,
   feedback,
@@ -250,10 +281,24 @@ export function SeoManagerPanel({
     description: page.overrides.description ?? page.defaults.description,
     canonicalUrl: page.overrides.canonicalUrl ?? page.defaults.canonicalUrl,
     indexable: page.overrides.indexable ?? page.defaults.indexable,
+    focusKeyword: page.overrides.focusKeyword ?? page.defaults.focusKeyword,
     socialTitle: page.overrides.socialTitle ?? page.overrides.title ?? page.defaults.socialTitle ?? page.defaults.title,
     socialDescription: page.overrides.socialDescription ?? page.overrides.description ?? page.defaults.socialDescription ?? page.defaults.description,
     socialImageUrl: page.overrides.socialImageUrl ?? page.defaults.socialImageUrl,
   } : undefined;
+  const contentScore = page && effectivePage
+    ? evaluateSeoContentScore({
+        path: page.path,
+        title: effectivePage.title,
+        description: effectivePage.description,
+        focusKeyword: effectivePage.focusKeyword,
+        canonicalUrl: effectivePage.canonicalUrl,
+        indexable: effectivePage.indexable,
+        socialTitle: effectivePage.socialTitle,
+        socialDescription: effectivePage.socialDescription,
+        socialImageUrl: effectivePage.socialImageUrl,
+      })
+    : null;
   const errors = findings.filter((item) => item.severity === "error").length;
   const warnings = findings.filter((item) => item.severity === "warning").length;
   const notices = findings.filter((item) => item.severity === "notice").length;
@@ -362,6 +407,48 @@ export function SeoManagerPanel({
                 <Form method="post" className="mt-2"><input type="hidden" name="intent" value="delete-page-metadata" /><input type="hidden" name="pageId" value={page.id} /><button type="submit" className={secondaryButtonClass} disabled={isSubmitting}><Trash2 size={15} aria-hidden="true" />Reset to page defaults</button></Form>
               </section>
               <div className="space-y-5">
+                {contentScore ? (
+                  <section className={cardClass} aria-labelledby="seo-content-score-title">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Sparkles size={17} className="text-[#6557d8]" aria-hidden="true" />
+                        <h2 id="seo-content-score-title" className="text-base font-black text-[#172838]">Content SEO score</h2>
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-sm font-black ${
+                          contentScore.grade === "good"
+                            ? "bg-emerald-50 text-emerald-800"
+                            : contentScore.grade === "ok"
+                              ? "bg-amber-50 text-amber-900"
+                              : "bg-red-50 text-red-800"
+                        }`}
+                      >
+                        {contentScore.score} / 100
+                      </span>
+                    </div>
+                    <ul className="mt-4 divide-y divide-[#edf1f5]">
+                      {contentScore.checks.map((item) => (
+                        <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#24384b]">{item.label}</p>
+                            <p className="mt-0.5 leading-5 text-[#687583]">{item.detail}</p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                              item.status === "pass"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : item.status === "warn"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
                 <section className={cardClass} aria-labelledby="seo-search-preview-title"><div className="flex items-center gap-2"><Search size={17} className="text-[#6557d8]" aria-hidden="true" /><h2 id="seo-search-preview-title" className="text-base font-black text-[#172838]">Search preview</h2></div><div className="mt-4 rounded-xl border border-[#e2e8ef] bg-white p-4"><p className="truncate text-xs text-[#51723f]">{effectivePage?.canonicalUrl || `Current page URL · ${page.path}`}</p><p className="mt-1 line-clamp-2 text-lg leading-6 text-[#1a0dab]">{effectivePage?.title || "Uses the page’s current title"}</p><p className="mt-1 line-clamp-3 text-sm leading-5 text-[#4d5156]">{effectivePage?.description || "Uses the page’s current description"}</p></div></section>
                 <section className={cardClass} aria-labelledby="seo-social-preview-title"><div className="flex items-center gap-2"><ExternalLink size={17} className="text-[#6557d8]" aria-hidden="true" /><h2 id="seo-social-preview-title" className="text-base font-black text-[#172838]">Social preview</h2></div><div className="mt-4 overflow-hidden rounded-xl border border-[#e2e8ef] bg-white"><div className="flex aspect-[1.91/1] items-center justify-center bg-[#f2f5f8] text-sm text-[#7a8794]">{effectivePage?.socialImageUrl ? <img src={effectivePage.socialImageUrl} alt="Social sharing preview" className="h-full w-full object-cover" /> : "Uses the page’s current social image"}</div><div className="p-3"><p className="text-xs uppercase tracking-wide text-[#718090]">{effectivePage?.canonicalUrl || `Current page URL · ${page.path}`}</p><p className="mt-1 line-clamp-2 text-sm font-bold text-[#24384b]">{effectivePage?.socialTitle || "Uses the page’s current social title"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-[#687583]">{effectivePage?.socialDescription || "Uses the page’s current social description"}</p></div></div></section>
               </div>
@@ -388,8 +475,108 @@ export function SeoManagerPanel({
             <div className="mt-4">{redirects.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="border-b border-[#e5ebf1] text-xs uppercase tracking-wide text-[#738190]"><tr><th className="px-3 py-3">From</th><th className="px-3 py-3">Destination</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Actions</th></tr></thead><tbody className="divide-y divide-[#edf1f5]">{redirects.map((redirect) => <tr key={redirect.id}><td className="px-3 py-3 font-mono text-xs text-[#34495d]">{redirect.sourcePath}</td><td className="max-w-xs truncate px-3 py-3 text-[#34495d]">{redirect.destinationUrl}</td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${redirect.enabled ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{redirect.statusCode} · {redirect.enabled ? "Active" : "Paused"}</span></td><td className="px-3 py-3"><div className="flex items-center gap-2"><Form method="post"><input type="hidden" name="intent" value="update-redirect" /><input type="hidden" name="redirectId" value={redirect.id} /><input type="hidden" name="enabled" value={redirect.enabled ? "off" : "on"} /><button className={secondaryButtonClass} disabled={isSubmitting}>{redirect.enabled ? "Pause" : "Enable"}</button></Form><Form method="post" onSubmit={(event) => { if (!window.confirm(`Delete redirect from ${redirect.sourcePath}?`)) event.preventDefault(); }}><input type="hidden" name="intent" value="delete-redirect" /><input type="hidden" name="redirectId" value={redirect.id} /><button className="inline-flex min-h-10 items-center justify-center rounded-xl border border-red-200 px-3 text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-60" aria-label={`Delete redirect ${redirect.sourcePath}`} disabled={isSubmitting}><Trash2 size={16} aria-hidden="true" /></button></Form></div></td></tr>)}</tbody></table></div> : <EmptyState>No redirects have been configured.</EmptyState>}</div>
           </section>
           <section className={cardClass} aria-labelledby="seo-not-found-title">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="seo-not-found-title" className="text-lg font-black text-[#172838]">Not-found requests</h2><p className="mt-1 text-sm text-[#687583]">Review paths visitors or crawlers could not find.</p></div><span className="rounded-full bg-[#f1f5f8] px-3 py-1 text-xs font-bold text-[#5f6f7f]">{notFoundPaths.length} paths</span></div>
-            <div className="mt-4">{notFoundPaths.length ? <ul className="divide-y divide-[#e8edf2]">{notFoundPaths.map((entry) => <li key={entry.path} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold text-[#34495d]">{entry.path}</p><p className="mt-1 text-xs text-[#687583]">{entry.occurrences} requests · last seen {dateLabel(entry.lastSeenAt)}{entry.referrer ? ` · referred by ${entry.referrer}` : ""}</p></div><button type="button" className={secondaryButtonClass} onClick={() => setRedirectSourcePath(entry.path)} aria-label={`Use ${entry.path} as redirect source`}><ArrowUpRight size={15} aria-hidden="true" />Use as source</button></li>)}</ul> : <EmptyState>Request-level 404 tracking is not configured, so this list cannot report not-found requests.</EmptyState>}</div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h2 id="seo-not-found-title" className="text-lg font-black text-[#172838]">Not-found requests</h2><p className="mt-1 text-sm text-[#687583]">Review paths visitors or crawlers could not find and convert them into 301 redirects.</p></div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[#f1f5f8] px-3 py-1 text-xs font-bold text-[#5f6f7f]">{notFoundPaths.length} paths</span>
+                {notFoundPaths.length > 0 ? (
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="clear-404s" />
+                    <button type="submit" className={secondaryButtonClass} disabled={isSubmitting}>Clear all</button>
+                  </Form>
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-4">{notFoundPaths.length ? <ul className="divide-y divide-[#e8edf2]">{notFoundPaths.map((entry) => <li key={entry.path} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold text-[#34495d]">{entry.path}</p><p className="mt-1 text-xs text-[#687583]">{entry.occurrences} requests · last seen {dateLabel(entry.lastSeenAt)}{entry.referrer ? ` · referred by ${entry.referrer}` : ""}</p></div><div className="flex items-center gap-2"><button type="button" className={secondaryButtonClass} onClick={() => setRedirectSourcePath(entry.path)} aria-label={`Use ${entry.path} as redirect source`}><ArrowUpRight size={15} aria-hidden="true" />Use as source</button><Form method="post"><input type="hidden" name="intent" value="dismiss-404" /><input type="hidden" name="path" value={entry.path} /><button type="submit" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#d9e2eb] px-3 text-xs font-bold text-[#5f6f7f] hover:bg-[#f5f7fa]" aria-label={`Dismiss ${entry.path}`} disabled={isSubmitting}>Dismiss</button></Form></div></li>)}</ul> : <EmptyState>Request-level 404 tracking is not configured, so this list cannot report not-found requests.</EmptyState>}</div>
+          </section>
+        </section> : null}
+
+        {section === "indexing" ? <section className="grid gap-5 xl:grid-cols-2" aria-label="AI search and instant indexing">
+          <section className={cardClass} aria-labelledby="seo-indexnow-title">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Zap size={18} className="text-[#be1935]" aria-hidden="true" />
+                <h2 id="seo-indexnow-title" className="text-lg font-black text-[#172838]">IndexNow Instant Indexing</h2>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${indexNow?.configured ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
+                {indexNow?.configured ? "Key active" : "Not configured"}
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-[#687583]">
+              Notify Bing, Yandex, and Naver instantly whenever pages are published or updated. Saving page metadata automatically pings IndexNow when a key is active.
+            </p>
+            <dl className="mt-4 space-y-2 rounded-xl bg-[#f6f8fa] p-3.5 text-xs text-[#34495d]">
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt className="font-bold">Verification file</dt>
+                <dd><a href={indexNow?.keyLocation ?? "https://edicut.com/indexnow-key.txt"} target="_blank" rel="noopener noreferrer" className="font-mono underline">{indexNow?.keyLocation ?? "https://edicut.com/indexnow-key.txt"}</a></dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt className="font-bold">Active key</dt>
+                <dd className="font-mono">{indexNow?.key ? `${indexNow.key.slice(0, 8)}••••••••${indexNow.key.slice(-4)}` : "Not generated yet"}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt className="font-bold">Last submission</dt>
+                <dd>{indexNow?.lastSubmittedAt ? `${dateLabel(indexNow.lastSubmittedAt)} (${indexNow.lastCount ?? 0} URLs · HTTP ${indexNow.lastStatus ?? "—"})` : "No pings recorded yet"}</dd>
+              </div>
+              {indexNow?.lastError ? (
+                <div className="flex flex-wrap justify-between gap-2 text-red-700">
+                  <dt className="font-bold">Last error</dt>
+                  <dd>{indexNow.lastError}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Form method="post">
+                <input type="hidden" name="intent" value="ping-indexnow" />
+                <button type="submit" className={primaryButtonClass} disabled={isSubmitting}>
+                  <Zap size={15} aria-hidden="true" />Submit all public URLs
+                </button>
+              </Form>
+              <Form method="post">
+                <input type="hidden" name="intent" value="generate-indexnow-key" />
+                <button type="submit" className={secondaryButtonClass} disabled={isSubmitting}>
+                  <RefreshCw size={15} aria-hidden="true" />{indexNow?.configured ? "Rotate key" : "Generate key"}
+                </button>
+              </Form>
+            </div>
+          </section>
+
+          <section className={cardClass} aria-labelledby="seo-llms-title">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Bot size={18} className="text-[#6557d8]" aria-hidden="true" />
+                <h2 id="seo-llms-title" className="text-lg font-black text-[#172838]">AI Search (llms.txt)</h2>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">Active</span>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-[#687583]">
+              Structured Markdown endpoints that help ChatGPT, Claude, Perplexity, and Google Gemini discover EdiCut’s services, pricing, and editorial guides cleanly.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#f6f8fa] px-3.5 py-3">
+                <p className="text-xs font-bold text-[#687583]">Services indexed</p>
+                <p className="mt-1 text-xl font-black text-[#172838]">{aiDiscovery?.serviceCount ?? 0}</p>
+              </div>
+              <div className="rounded-xl bg-[#f6f8fa] px-3.5 py-3">
+                <p className="text-xs font-bold text-[#687583]">Packages indexed</p>
+                <p className="mt-1 text-xl font-black text-[#172838]">{aiDiscovery?.packageCount ?? 0}</p>
+              </div>
+              <div className="rounded-xl bg-[#f6f8fa] px-3.5 py-3">
+                <p className="text-xs font-bold text-[#687583]">Guides indexed</p>
+                <p className="mt-1 text-xl font-black text-[#172838]">{aiDiscovery?.blogCount ?? 0}</p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={aiDiscovery?.llmsTxtUrl ?? "https://edicut.com/llms.txt"} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+                Open /llms.txt <ExternalLink size={14} aria-hidden="true" />
+              </a>
+              <a href={aiDiscovery?.llmsFullTxtUrl ?? "https://edicut.com/llms-full.txt"} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+                Open /llms-full.txt <ExternalLink size={14} aria-hidden="true" />
+              </a>
+              <a href="https://edicut.com/sitemap.xml" target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+                Open /sitemap.xml <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
           </section>
         </section> : null}
 

@@ -11,37 +11,89 @@ import "../../styles/first-order-offer.css";
 // Keep a per-document fallback for browsers where persistent storage is unavailable.
 let lastOpenedFirstOrderOfferThisPageLoad: number | null = null;
 
+function isOfferCoolingDownNow(preview: boolean) {
+  if (preview) return false;
+  const now = Date.now();
+  if (
+    lastOpenedFirstOrderOfferThisPageLoad !== null &&
+    now - lastOpenedFirstOrderOfferThisPageLoad < FIRST_ORDER_OFFER_COOLDOWN_MS
+  ) {
+    return true;
+  }
+  try {
+    return isFirstOrderOfferCoolingDown(window.localStorage.getItem(FIRST_ORDER_OFFER_LAST_SHOWN_KEY), now);
+  } catch {
+    return false;
+  }
+}
+
+function isElementVisuallyOpaque(element: HTMLElement | null) {
+  if (!element) return true;
+  const style = window.getComputedStyle(element);
+  return style.visibility !== "hidden" && style.display !== "none" && Number.parseFloat(style.opacity || "1") >= 0.98;
+}
+
+function isCardFullyVisibleInViewport(card: HTMLElement) {
+  const header = document.querySelector<HTMLElement>(".neo-site-header");
+  const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+  const rect = card.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return false;
+
+  const viewportHeight = window.innerHeight;
+  const availableHeight = Math.max(1, viewportHeight - headerBottom);
+
+  // If the card fits below the sticky header, require the whole card to be visible.
+  if (rect.height <= availableHeight) {
+    return rect.top >= headerBottom - 4 && rect.bottom <= viewportHeight + 4;
+  }
+
+  // On very short viewports where the card is taller than the screen, require it to fill the viewport.
+  const visibleTop = Math.max(rect.top, headerBottom);
+  const visibleBottom = Math.min(rect.bottom, viewportHeight);
+  const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+  return visibleHeight >= availableHeight * 0.9;
+}
+
 type FirstOrderOfferPopupProps = {
   pricingAreaId: string;
   suppressed: boolean;
+  watchKey?: string;
+  onOfferPending?: () => void;
+  onOfferClose?: () => void;
 };
 
-export function FirstOrderOfferPopup({ pricingAreaId, suppressed }: FirstOrderOfferPopupProps) {
+export function FirstOrderOfferPopup({
+  pricingAreaId,
+  suppressed,
+  watchKey,
+  onOfferPending,
+  onOfferClose,
+}: FirstOrderOfferPopupProps) {
   const { search } = useLocation();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const preview = import.meta.env.DEV && new URLSearchParams(search).get("campaignPreview") === "1";
+  const onOfferPendingRef = useRef(onOfferPending);
+  const onOfferCloseRef = useRef(onOfferClose);
+  const hasOpenedRef = useRef(false);
+  const campaignPreview = import.meta.env.DEV ? new URLSearchParams(search).get("campaignPreview") : null;
+  const preview = campaignPreview === "1" || campaignPreview === "scroll";
+  const openImmediately = campaignPreview === "1";
+
+  onOfferPendingRef.current = onOfferPending;
+  onOfferCloseRef.current = onOfferClose;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || (suppressed && !preview)) return;
+    if (hasOpenedRef.current || isOfferCoolingDownNow(preview)) return;
+
+    onOfferPendingRef.current?.();
 
     const openOffer = () => {
+      if (dialog.open || hasOpenedRef.current || isOfferCoolingDownNow(preview)) return;
+
       const now = Date.now();
-      if (
-        dialog.open ||
-        (lastOpenedFirstOrderOfferThisPageLoad !== null &&
-          now - lastOpenedFirstOrderOfferThisPageLoad < FIRST_ORDER_OFFER_COOLDOWN_MS)
-      ) return;
-
-      if (!preview) {
-        try {
-          if (isFirstOrderOfferCoolingDown(window.localStorage.getItem(FIRST_ORDER_OFFER_LAST_SHOWN_KEY))) return;
-        } catch {
-          // Keep the offer available when browser storage is disabled or unavailable.
-        }
-      }
-
+      hasOpenedRef.current = true;
       dialog.showModal();
       lastOpenedFirstOrderOfferThisPageLoad = now;
       if (!preview) {
@@ -54,41 +106,132 @@ export function FirstOrderOfferPopup({ pricingAreaId, suppressed }: FirstOrderOf
       closeButtonRef.current?.focus({ preventScroll: true });
     };
 
-    if (preview) {
+    if (openImmediately) {
       openOffer();
       return;
     }
 
     const pricingArea = document.getElementById(pricingAreaId);
     if (!pricingArea) return;
-    // The pricing section begins with its heading and controls. Wait until the
-    // visitor can see an actual package before interrupting with the offer.
-    const pricingPackages = pricingArea.querySelector<HTMLElement>(".pack-grid > .pack-card") ?? pricingArea;
+
+    // Wait until the first pricing card is fully visible in the viewport AND
+    // visually settled (after stagger/tab transitions) before opening the offer.
+    const getFirstCard = () => pricingArea.querySelector<HTMLElement>(".pack-grid > .pack-card");
+
+    let isIntersecting = false;
+    let frameId = 0;
+    let settleTimer = 0;
+
+    const cancelPending = () => {
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+      if (settleTimer !== 0) {
+        window.clearTimeout(settleTimer);
+        settleTimer = 0;
+      }
+    };
+
+    const evaluateVisibility = () => {
+      frameId = 0;
+      if (hasOpenedRef.current || dialog.open) {
+        cancelPending();
+        return;
+      }
+
+      const firstCard = getFirstCard();
+      if (!firstCard) {
+        cancelPending();
+        return;
+      }
+
+      const packGrid = firstCard.closest<HTMLElement>(".pack-grid");
+      const fullyInView = isCardFullyVisibleInViewport(firstCard);
+
+      if (!fullyInView) {
+        if (settleTimer !== 0) {
+          window.clearTimeout(settleTimer);
+          settleTimer = 0;
+        }
+        return;
+      }
+
+      const visuallyReady = isElementVisuallyOpaque(packGrid) && isElementVisuallyOpaque(firstCard);
+      if (!visuallyReady) {
+        if (isIntersecting && frameId === 0) {
+          frameId = window.requestAnimationFrame(evaluateVisibility);
+        }
+        return;
+      }
+
+      if (settleTimer === 0) {
+        settleTimer = window.setTimeout(() => {
+          settleTimer = 0;
+          const liveCard = getFirstCard();
+          if (!liveCard) return;
+          const liveGrid = liveCard.closest<HTMLElement>(".pack-grid");
+          if (
+            isCardFullyVisibleInViewport(liveCard) &&
+            isElementVisuallyOpaque(liveGrid) &&
+            isElementVisuallyOpaque(liveCard)
+          ) {
+            openOffer();
+          }
+        }, 220);
+      }
+    };
+
+    const scheduleCheck = () => {
+      if (frameId === 0) {
+        frameId = window.requestAnimationFrame(evaluateVisibility);
+      }
+    };
+
+    const onScrollOrResize = () => {
+      if (!isIntersecting && typeof IntersectionObserver !== "undefined") return;
+      scheduleCheck();
+    };
+
+    const firstCard = getFirstCard();
+    if (!firstCard) return;
 
     if (typeof IntersectionObserver === "undefined") {
-      let wasInsidePricingArea = false;
-      const showWhenVisible = () => {
-        const bounds = pricingPackages.getBoundingClientRect();
-        const isInsidePricingArea = bounds.bottom > 0 && bounds.top < window.innerHeight;
-        if (isInsidePricingArea && !wasInsidePricingArea) openOffer();
-        wasInsidePricingArea = isInsidePricingArea;
+      isIntersecting = true;
+      scheduleCheck();
+      window.addEventListener("scroll", onScrollOrResize, { passive: true });
+      window.addEventListener("resize", onScrollOrResize, { passive: true });
+      return () => {
+        cancelPending();
+        window.removeEventListener("scroll", onScrollOrResize);
+        window.removeEventListener("resize", onScrollOrResize);
       };
-      showWhenVisible();
-      window.addEventListener("scroll", showWhenVisible, { passive: true });
-      return () => window.removeEventListener("scroll", showWhenVisible);
     }
 
-    let wasInsidePricingArea = false;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry) return;
-      const isInsidePricingArea = entry.isIntersecting;
-      if (isInsidePricingArea && !wasInsidePricingArea) openOffer();
-      wasInsidePricingArea = isInsidePricingArea;
-    }, { threshold: 0.01 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        isIntersecting = entry.isIntersecting;
+        if (isIntersecting) {
+          scheduleCheck();
+        } else {
+          cancelPending();
+        }
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 0.9, 0.98, 1] },
+    );
 
-    observer.observe(pricingPackages);
-    return () => observer.disconnect();
-  }, [pricingAreaId, preview, suppressed]);
+    observer.observe(firstCard);
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+
+    return () => {
+      cancelPending();
+      observer.disconnect();
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [openImmediately, pricingAreaId, preview, suppressed, watchKey]);
 
   if (suppressed && !preview) return null;
 
@@ -101,6 +244,7 @@ export function FirstOrderOfferPopup({ pricingAreaId, suppressed }: FirstOrderOf
       ref={dialogRef}
       className="first-order-offer"
       aria-labelledby="first-order-offer-title"
+      onClose={() => onOfferCloseRef.current?.()}
       onClick={(event) => {
         if (event.target === event.currentTarget) closeOffer();
       }}

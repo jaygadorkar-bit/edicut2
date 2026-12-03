@@ -13,6 +13,7 @@ import { HomePricingSection } from "../components/site/PricingPacks";
 import { ServiceBenefitsTicker } from "../components/site/ServiceBenefitsTicker";
 import { HomeServicesSection } from "../components/site/HomeServicesSection";
 import { WhyHireUsFilm } from "../components/site/WhyHireUsFilm";
+import { HeroPlatformWordmark } from "../components/site/HeroPlatformWordmarks";
 import priceStyles from "../styles/package-prices.css?url";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
@@ -20,7 +21,8 @@ import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pric
 import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server.ts";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { submitContactInquiry } from "../lib/contact-intake.server";
-import { createRouteMeta, DEFAULT_SEO_TITLE } from "../lib/seo";
+import { createBreadcrumbStructuredData, createFaqStructuredData, createHowToStructuredData, createRouteMeta, DEFAULT_SEO_TITLE, isCanonicalIndexableMeta } from "../lib/seo";
+import { faqs, workflow } from "../components/site/data";
 import { SHORT_FORM_PACKAGE_SLUG, formatPackagePrice } from "../lib/subscriptions";
 import pricingStyles from "../styles/pricing.css?url";
 import filmStyles from "../styles/why-hire-us-film.css?url";
@@ -126,19 +128,19 @@ function SparklesIcon({ size = 54 }: { size?: number }) {
 const topRowAudience = [
   ["sports_esports", "Gaming video editing", "YouTube gameplay, stream highlights, reaction videos, and gaming Shorts.", "/services/gaming-video-editing"],
   ["podcasts", "Podcast video editing", "Video podcast episodes, interview highlights, and short-form clips.", "/services/podcast-video-editing"],
-  ["fitness_center", "Fitness video editing", "Workout videos, exercise tutorials, coaching, and wellness content.", "/services"],
+  ["fitness_center", "Fitness video editing", "Workout videos, exercise tutorials, coaching, and wellness content.", "/services/fitness-video-editing"],
 ] as const;
 
 const middleRowAudience = [
   ["home_work", "Real estate video editing", "Property tours, real estate listing videos, and agent social clips.", "/services/real-estate-video-editing"],
-  ["videocam", "YouTube vlog editing", "Travel vlogs, daily vlogs, and creator videos with a clear story.", "/services/youtube-video-editing"],
-  ["sentiment_very_satisfied", "Comedy video editing", "Comedy sketches, reaction videos, captions, and punchier timing.", "/services"],
-  ["self_improvement", "Lifestyle video editing", "Lifestyle videos about travel, beauty, routines, and everyday life.", "/services/youtube-video-editing"],
+  ["videocam", "YouTube vlog editing", "Travel vlogs, daily vlogs, and creator videos with a clear story.", "/services/vlog-video-editing"],
+  ["sentiment_very_satisfied", "Comedy video editing", "Comedy sketches, reaction videos, captions, and punchier timing.", "/services/short-form-video-editing"],
+  ["self_improvement", "Lifestyle video editing", "Lifestyle videos about travel, beauty, routines, and everyday life.", "/services/vlog-video-editing"],
 ] as const;
 
 const bottomRowAudience = [
-  ["school", "Educational video editing", "Educational videos, online course lessons, tutorials, and explainers.", "/services/youtube-video-editing"],
-  ["rate_review", "Product review video editing", "Product reviews with demos, comparisons, and supporting B-roll.", "/services/youtube-video-editing"],
+  ["school", "Educational video editing", "Educational videos, online course lessons, tutorials, and explainers.", "/services/educational-video-editing"],
+  ["rate_review", "Product review video editing", "Product reviews with demos, comparisons, and supporting B-roll.", "/services/product-review-video-editing"],
   ["auto_awesome", "More video editing services", "YouTube Shorts, Reels, TikToks, and custom creator video formats.", "/services/short-form-video-editing"],
 ] as const;
 
@@ -154,16 +156,60 @@ const heroParallax = {
 } as const;
 
 export const meta: MetaFunction<typeof loader> = (args) => {
-  const shortFormPrice = args.loaderData?.packages.find((item) => item.slug === SHORT_FORM_PACKAGE_SLUG)?.basePrice;
+  const packages = args.loaderData?.packages ?? [];
+  const shortFormPrice = packages.find((item) => item.slug === SHORT_FORM_PACKAGE_SLUG)?.basePrice;
   const description = typeof shortFormPrice === "number" && Number.isFinite(shortFormPrice)
     ? `Short-form video editing from ${formatPackagePrice(shortFormPrice)} per video. YouTube and podcast editing, a 48-hour first-cut target, and a 14-day refund guarantee.`
     : "YouTube, Shorts, and podcast video editing with a 48-hour first-cut target and a 14-day refund guarantee.";
 
-  return createRouteMeta(
+  const routeMeta = createRouteMeta(
     args,
     DEFAULT_SEO_TITLE,
     description,
   );
+  if (!isCanonicalIndexableMeta(routeMeta, "/")) return routeMeta;
+
+  const prices = packages.map((item) => item.basePrice).filter((price) => Number.isFinite(price));
+  const homeServiceSchema = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: "YouTube & Short-Form Video Editing Service",
+    serviceType: "Video editing service",
+    description,
+    url: "https://edicut.com/",
+    areaServed: "Worldwide",
+    provider: { "@id": "https://edicut.com/#organization" },
+    ...(prices.length > 0
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            url: "https://edicut.com/pricing",
+            priceCurrency: "USD",
+            lowPrice: Math.min(...prices),
+            highPrice: Math.max(...prices),
+            offerCount: prices.length,
+          },
+        }
+      : {}),
+  };
+  const homeFaqSchema = createFaqStructuredData(
+    faqs.map(([question, answer]) => ({ question, answer })),
+  );
+
+  const homeHowToSchema = createHowToStructuredData({
+    name: "How to get your video edited with EdiCut",
+    description: "Choose a video editing plan, share your raw footage link, and review your first cut within 48 hours.",
+    totalTime: "PT48H",
+    steps: workflow.map(([, name, text]) => ({ name, text })),
+  });
+
+  return [
+    ...routeMeta,
+    { "script:ld+json": homeServiceSchema },
+    { "script:ld+json": homeFaqSchema },
+    { "script:ld+json": homeHowToSchema },
+    { "script:ld+json": createBreadcrumbStructuredData([{ name: "Home", path: "/" }]) },
+  ];
 };
 
 export async function action({ request, context }: ActionFunctionArgs) {
@@ -192,6 +238,8 @@ export default function HomePage() {
   const error = searchParams.get("error");
   const authMode = searchParams.get("auth");
   const heroRef = useRef<HTMLElement>(null);
+  const heroCopyRef = useRef<HTMLDivElement>(null);
+  const heroFilmRef = useRef<HTMLDivElement>(null);
   const contactStatus = sent ? "sent"
     : error === "security" ? "security-error"
       : error === "invalid" ? "invalid-error"
@@ -286,11 +334,204 @@ export default function HomePage() {
     };
   }, []);
 
+  useEffect(() => {
+    const hero = heroRef.current;
+    const heroCopy = heroCopyRef.current;
+    const heroFilm = heroFilmRef.current;
+    if (!hero || !heroCopy || !heroFilm) return;
+
+    let disposed = false;
+    let revertMedia: (() => void) | null = null;
+    let removeLenisListener: (() => void) | null = null;
+    let refreshTimer = 0;
+
+    const setupHeroScrollMotion = async () => {
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([
+        import("gsap"),
+        import("gsap/ScrollTrigger"),
+      ]);
+      if (disposed) return;
+
+      gsap.registerPlugin(ScrollTrigger);
+
+      const attachLenisSync = () => {
+        const lenis = window.__lenis;
+        if (!lenis || removeLenisListener) return;
+        const onLenisScroll = () => ScrollTrigger.update();
+        lenis.on("scroll", onLenisScroll);
+        removeLenisListener = () => lenis.off("scroll", onLenisScroll);
+      };
+
+      attachLenisSync();
+      refreshTimer = window.setTimeout(() => {
+        if (disposed) return;
+        attachLenisSync();
+      }, 300);
+
+      const mm = gsap.matchMedia();
+      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
+        hero.dataset.heroMotion = "active";
+
+        const heroStaggerItems = Array.from(
+          hero.querySelectorAll<HTMLElement>("[data-hero-stagger], .neo-hero-actions > *"),
+        );
+        if (heroStaggerItems.length > 0) {
+          gsap.fromTo(
+            heroStaggerItems,
+            { y: 26, autoAlpha: 0 },
+            {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.45,
+              stagger: 0.14,
+              delay: 0.14,
+              ease: "power3.out",
+              clearProps: "transform,opacity,visibility",
+            },
+          );
+        }
+
+        const heroIcons = Array.from(hero.querySelectorAll<HTMLElement>("[data-home-parallax]"))
+          .filter((el) => el.offsetParent !== null);
+        if (heroIcons.length > 0) {
+          gsap.from(heroIcons, {
+            scale: 0.78,
+            opacity: 0,
+            duration: 0.45,
+            stagger: 0.08,
+            delay: 0.25,
+            ease: "power2.out",
+            clearProps: "opacity,transform",
+          });
+        }
+
+        gsap.set(heroCopy, {
+          scale: 1,
+          y: 0,
+          autoAlpha: 1,
+          transformOrigin: "center center",
+        });
+
+        gsap.set(heroFilm, {
+          scale: 0.68,
+          yPercent: 28,
+          autoAlpha: 0,
+          transformOrigin: "center center",
+        });
+
+        const heroTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: hero,
+            start: "top top",
+            end: "+=170%",
+            pin: true,
+            scrub: 0.55,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+          },
+        });
+
+        // 1. Hero copy shrinks and disappears completely before the video appears (zero overlap).
+        heroTl
+          .to(
+            heroCopy,
+            {
+              scale: 0.78,
+              y: -56,
+              autoAlpha: 0,
+              duration: 0.28,
+              ease: "power2.in",
+            },
+            0,
+          )
+          // 2. Once hero is gone, video animates up and grows to max size (75% height or width).
+          .to(
+            heroFilm,
+            {
+              scale: 1,
+              yPercent: 0,
+              autoAlpha: 1,
+              duration: 0.34,
+              ease: "power2.out",
+            },
+            0.3,
+          )
+          // 3. Hold at max size so the video and bottom info strip are framed cleanly.
+          .to(heroFilm, { scale: 1, yPercent: 0, autoAlpha: 1, duration: 0.14, ease: "none" })
+          // 4. As user scrolls past, video shrinks back down smoothly.
+          .to(heroFilm, {
+            scale: 0.74,
+            yPercent: -10,
+            autoAlpha: 0.35,
+            duration: 0.22,
+            ease: "power2.in",
+          });
+
+        return () => {
+          delete hero.dataset.heroMotion;
+        };
+      });
+
+      mm.add("(max-width: 767px) and (prefers-reduced-motion: no-preference)", () => {
+        hero.dataset.heroMotion = "mobile";
+
+        const heroStaggerItems = Array.from(
+          hero.querySelectorAll<HTMLElement>("[data-hero-stagger], .neo-hero-actions > *"),
+        );
+        if (heroStaggerItems.length > 0) {
+          gsap.fromTo(
+            heroStaggerItems,
+            { y: 14, autoAlpha: 0 },
+            {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.36,
+              stagger: 0.07,
+              delay: 0.04,
+              ease: "power2.out",
+              clearProps: "transform,opacity,visibility",
+            },
+          );
+        }
+
+        gsap.fromTo(
+          heroFilm,
+          { y: 16, autoAlpha: 0 },
+          {
+            y: 0,
+            autoAlpha: 1,
+            duration: 0.42,
+            delay: 0.18,
+            ease: "power2.out",
+            clearProps: "transform,opacity,visibility",
+          },
+        );
+
+        return () => {
+          delete hero.dataset.heroMotion;
+        };
+      });
+
+      revertMedia = () => mm.revert();
+      ScrollTrigger.refresh();
+    };
+
+    void setupHeroScrollMotion();
+
+    return () => {
+      disposed = true;
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      removeLenisListener?.();
+      revertMedia?.();
+      delete hero.dataset.heroMotion;
+    };
+  }, []);
+
   return (
     <PageShell className="neo-homepage-shell">
       <div className="neo-home neo-homepage">
         {/* Merged Hero with Editorial Copy, Narrated Studio Film, and Floating Video Icons */}
-        <section ref={heroRef} data-analytics-region="hero" className="neo-homepage-hero relative overflow-hidden border-b neo-line px-4 pb-20 pt-10 sm:px-6 sm:pb-24 sm:pt-14 lg:pb-28 lg:pt-16">
+        <section ref={heroRef} data-analytics-region="hero" className="neo-homepage-hero relative overflow-hidden border-b neo-line px-4 sm:px-6">
           {/* Ambient Glows */}
           <div className="neo-hero-glow neo-hero-glow--left pointer-events-none absolute -left-20 top-10 h-80 w-80 rounded-full bg-[#cbdbe8]/50 blur-3xl" />
           <div className="neo-hero-glow neo-hero-glow--right pointer-events-none absolute -right-20 top-10 h-80 w-80 rounded-full bg-[#e2c9ce]/40 blur-3xl" />
@@ -301,10 +542,10 @@ export default function HomePage() {
             {/* 1. Clapperboard (Top Left) */}
             <div
               data-home-parallax="clapperboard"
-              className="neo-floating-icon-1 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-1 absolute hidden lg:block opacity-75"
               style={{
                 top: "9%",
-                left: "2%",
+                left: "4%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -314,10 +555,10 @@ export default function HomePage() {
             {/* 2. Cinema Video Camera (Mid Left) */}
             <div
               data-home-parallax="videoCamera"
-              className="neo-floating-icon-2 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-2 absolute hidden lg:block opacity-75"
               style={{
-                top: "46%",
-                left: "1.5%",
+                top: "44%",
+                left: "3%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -327,10 +568,10 @@ export default function HomePage() {
             {/* 3. Editing Scissors (Bottom Left) */}
             <div
               data-home-parallax="scissors"
-              className="neo-floating-icon-3 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-3 absolute hidden lg:block opacity-75"
               style={{
                 top: "74%",
-                left: "3%",
+                left: "6%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -340,10 +581,10 @@ export default function HomePage() {
             {/* 4. Circle Play Button (Top Right) */}
             <div
               data-home-parallax="playCircle"
-              className="neo-floating-icon-2 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-2 absolute hidden lg:block opacity-75"
               style={{
                 top: "11%",
-                right: "2%",
+                right: "4%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -353,10 +594,10 @@ export default function HomePage() {
             {/* 5. 35mm Film Reel (Mid Right) */}
             <div
               data-home-parallax="filmReel"
-              className="neo-floating-icon-1 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-1 absolute hidden lg:block opacity-75"
               style={{
-                top: "48%",
-                right: "1.5%",
+                top: "46%",
+                right: "3%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -366,36 +607,36 @@ export default function HomePage() {
             {/* 6. DSLR Camera (Bottom Right) */}
             <div
               data-home-parallax="camera"
-              className="neo-floating-icon-3 absolute hidden 2xl:block opacity-75"
+              className="neo-floating-icon-3 absolute hidden lg:block opacity-75"
               style={{
                 top: "74%",
-                right: "3%",
+                right: "6%",
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
               <CameraIcon size={72} />
             </div>
 
-            {/* 7. Studio Microphone (Top Center-Left) */}
+            {/* 7. Studio Microphone (Upper Left Flank) */}
             <div
               data-home-parallax="microphone"
-              className="neo-floating-icon-1 absolute hidden xl:block opacity-50"
+              className="neo-floating-icon-1 absolute hidden xl:block opacity-55"
               style={{
-                top: "4%",
-                left: "40%",
+                top: "26%",
+                left: "13%",
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >
               <MicIcon size={54} />
             </div>
 
-            {/* 8. Sparkles (Top Center-Right) */}
+            {/* 8. Sparkles (Upper Right Flank) */}
             <div
               data-home-parallax="sparkles"
-              className="neo-floating-icon-2 absolute hidden xl:block opacity-50"
+              className="neo-floating-icon-2 absolute hidden xl:block opacity-55"
               style={{
-                top: "6%",
-                right: "42%",
+                top: "28%",
+                right: "13%",
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >
@@ -404,37 +645,52 @@ export default function HomePage() {
           </div>
 
           {/* Merged Editorial Core + Studio Film (Foreground with higher z-index) */}
-          <div className="neo-hero-grid relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-7 sm:gap-9 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10 xl:gap-14">
-            <div className="neo-hero-copy mx-auto max-w-2xl text-center lg:mx-0 lg:max-w-xl lg:text-left">
+          <div className="neo-hero-grid relative z-10 mx-auto grid max-w-5xl grid-cols-1 place-items-center">
+            <div ref={heroCopyRef} className="neo-hero-copy mx-auto w-full max-w-4xl text-center">
               {/* Section Eyebrow Pill */}
-              <div className="neo-pill inline-flex max-w-full items-center justify-center gap-2 rounded-full px-3 py-2 yt-tag neo-section-label sm:px-4">
+              <div data-hero-stagger="" className="neo-pill inline-flex max-w-full items-center justify-center gap-2 rounded-full px-3 py-2 yt-tag neo-section-label sm:px-4">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-90">
                   <rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="currentColor" />
                   <path d="M10 8.5v7l5.5-3.5L10 8.5Z" fill="white" />
                 </svg>
-                <span className="hidden leading-tight sm:inline">Video editing service for YouTubers</span>
-                <span className="leading-tight sm:hidden">YouTube video editing</span>
+                <span className="leading-tight">Video editing services</span>
               </div>
 
               {/* Main Hero Headline */}
-              <h1 className="neo-hero-title mt-5 tracking-tight neo-ink sm:mt-6">
+              <h1 data-hero-stagger="" className="neo-hero-title mt-5 tracking-tight neo-ink sm:mt-6">
                 <span className="sr-only">Need a video editor for YouTube, Instagram, TikTok, or Facebook?</span>
                 <span className="block" aria-hidden="true">Need a video editor</span>
                 <span className="neo-home-hero-platforms" aria-hidden="true">
-                  <span>for YouTube?</span>
-                  <span>for Instagram?</span>
-                  <span>for TikTok?</span>
-                  <span>for Facebook?</span>
+                  <span className="neo-home-hero-platform-item">
+                    <span>for</span>
+                    <HeroPlatformWordmark platform="youtube" />
+                    <span className="neo-hero-platform-q">?</span>
+                  </span>
+                  <span className="neo-home-hero-platform-item">
+                    <span>for</span>
+                    <HeroPlatformWordmark platform="instagram" />
+                    <span className="neo-hero-platform-q">?</span>
+                  </span>
+                  <span className="neo-home-hero-platform-item">
+                    <span>for</span>
+                    <HeroPlatformWordmark platform="tiktok" />
+                    <span className="neo-hero-platform-q">?</span>
+                  </span>
+                  <span className="neo-home-hero-platform-item">
+                    <span>for</span>
+                    <HeroPlatformWordmark platform="facebook" />
+                    <span className="neo-hero-platform-q">?</span>
+                  </span>
                 </span>
               </h1>
 
               {/* Subtitle */}
-              <p className="neo-hero-subtitle yt-subtitle mx-auto mt-4 max-w-xl leading-7 neo-muted sm:mt-5 sm:leading-8 lg:mx-0">
+              <p data-hero-stagger="" className="neo-hero-subtitle yt-subtitle mx-auto mt-4 max-w-2xl leading-7 neo-muted sm:mt-5 sm:leading-8">
                 One-stop content creation solution: video editing, VFX, thumbnail design, content writing, trend research, and more.
               </p>
 
               {/* Primary video editing CTAs */}
-              <div className="neo-hero-actions mt-6 flex flex-col items-center justify-center gap-3 sm:mt-7 sm:flex-row sm:gap-3.5 lg:justify-start">
+              <div className="neo-hero-actions mt-6 flex flex-col items-center justify-center gap-3 sm:mt-7 sm:flex-row sm:gap-3.5">
                 <ButtonLink to="/pricing">
                   Video editing plans
                 </ButtonLink>
@@ -444,7 +700,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div id="why-hire-us" className="neo-hero-film mx-auto w-full min-w-0">
+            <div ref={heroFilmRef} id="why-hire-us" className="neo-hero-film mx-auto w-full min-w-0">
               <WhyHireUsFilm showPlanButton={false} showCopy={false} />
             </div>
           </div>
@@ -452,16 +708,16 @@ export default function HomePage() {
         </section>
 
         {/* Center-Aligned "Who EdiCut Is For" Section with 3 - 4 - 3 Grid */}
-        <section id="creators" data-analytics-region="audience" className="border-b neo-line px-5 py-16 sm:px-6 lg:py-24">
+        <section id="creators" data-stagger-delay="0.07" data-analytics-region="audience" className="border-b neo-line px-5 py-16 sm:px-6 lg:py-24">
           <div className="mx-auto max-w-7xl text-center">
             {/* Center Header */}
             <div className="mx-auto max-w-2xl">
-              <p className="yt-tag neo-section-label">
+              <p data-stagger-item="" className="yt-tag neo-section-label">
                 <UsersRound size={16} aria-hidden="true" />
-                <span className="hidden sm:inline">Video editing by content type</span>
-                <span className="sm:hidden">Video editing services</span>
+                <span className="hidden sm:inline">Video editing service for YouTubers</span>
+                <span className="sm:hidden">YouTube video editing</span>
               </p>
-              <h2 className="site-section-title mt-3 neo-ink">
+              <h2 data-stagger-item="" className="site-section-title mt-3 neo-ink">
                 Video editing services for every creator format
               </h2>
             </div>
@@ -471,7 +727,7 @@ export default function HomePage() {
               {/* Top Row: 3 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
                 {topRowAudience.map(([icon, title, description, href]) => (
-                  <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
+                  <article key={title} data-stagger-item="" className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>
@@ -486,7 +742,7 @@ export default function HomePage() {
               {/* Middle Row: 4 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
                 {middleRowAudience.map(([icon, title, description, href]) => (
-                  <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
+                  <article key={title} data-stagger-item="" className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>
@@ -501,7 +757,7 @@ export default function HomePage() {
               {/* Bottom Row: 3 items */}
               <div className="neo-audience-row grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-5">
                 {bottomRowAudience.map(([icon, title, description, href]) => (
-                  <article key={title} className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
+                  <article key={title} data-stagger-item="" className="neo-card group flex w-full max-w-none flex-col items-center rounded-2xl p-4 text-center sm:max-w-[260px] sm:p-5">
                     <span className="neo-icon-badge flex h-11 w-11 items-center justify-center rounded-xl transition-colors">
                       <span className="material-symbols-outlined text-[22px]">{icon}</span>
                     </span>

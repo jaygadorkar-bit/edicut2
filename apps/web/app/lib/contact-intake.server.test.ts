@@ -38,6 +38,7 @@ vi.mock("./telegram-notifications.server", () => ({
 }));
 
 import { submitContactInquiry } from "./contact-intake.server";
+import { CONTACT_LEAD_RECEIPT_FIELD } from "./contact-lead-receipt";
 
 function contactRequest(path = "/contact", values: Record<string, string> = {}) {
   const formData = new FormData();
@@ -48,7 +49,7 @@ function contactRequest(path = "/contact", values: Record<string, string> = {}) 
     ...values,
   })) formData.set(key, value);
 
-  return new Request(`http://localhost:3002${path}`, { method: "POST", body: formData });
+  return new Request(new URL(path, "http://localhost:3002"), { method: "POST", body: formData });
 }
 
 function getRedirectLocation(response: Response) {
@@ -121,6 +122,28 @@ describe("contact inquiry delivery", () => {
 
     expect(getRedirectLocation(response)).toContain("/?sent=1#contact");
     expect(mocks.queueTelegramContactInquiryNotice).toHaveBeenCalledOnce();
+  });
+
+  it("returns an anonymous receipt on a successful HTTPS inquiry with a valid receipt request", async () => {
+    const receipt = "6dcecef8593e40eba4eaf30974c00cac";
+    const request = contactRequest("https://edicut.com/contact", { [CONTACT_LEAD_RECEIPT_FIELD]: receipt });
+    const response = await submitContactInquiry({ request, context: {}, returnTo: "/contact" });
+
+    expect(getRedirectLocation(response)).toBe("/contact?sent=1#contact");
+    expect(response.headers.get("Set-Cookie")).toBe(`__Host-edicut-contact-${receipt}=1; Path=/; Secure; SameSite=Strict; Max-Age=120`);
+    expect(mocks.values).toHaveBeenCalledWith(expect.not.objectContaining({ [CONTACT_LEAD_RECEIPT_FIELD]: receipt }));
+  });
+
+  it("never issues a receipt when an inquiry fails or the receipt request is malformed", async () => {
+    mocks.verifyRecaptchaToken.mockResolvedValueOnce({ success: false, error: "Verification failed" });
+    const failedRequest = contactRequest("https://edicut.com/contact", { [CONTACT_LEAD_RECEIPT_FIELD]: "6dcecef8593e40eba4eaf30974c00cac" });
+    const malformedRequest = contactRequest("https://edicut.com/contact", { [CONTACT_LEAD_RECEIPT_FIELD]: "unexpected; Path=/" });
+
+    const denied = await submitContactInquiry({ request: failedRequest, context: {}, returnTo: "/contact" });
+    const accepted = await submitContactInquiry({ request: malformedRequest, context: {}, returnTo: "/contact" });
+    expect(denied.headers.get("Set-Cookie")).toBeNull();
+    expect(accepted.headers.get("Set-Cookie")).toBeNull();
+    expect(getRedirectLocation(accepted)).toBe("/contact?sent=1#contact");
   });
 
   it("rejects invalid details before touching the inbox or Telegram", async () => {

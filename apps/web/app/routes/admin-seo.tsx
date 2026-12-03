@@ -1,6 +1,15 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useActionData, useLoaderData, useNavigation } from "react-router";
-import { SeoManagerPanel, type SeoHealthFinding, type SeoInternalLinkSuggestion, type SeoPageRecord, type SeoRedirectRecord, type SeoManagerFeedback } from "../components/admin/SeoManagerPanel";
+import {
+  SeoManagerPanel,
+  type SeoAiDiscoveryInfo,
+  type SeoHealthFinding,
+  type SeoIndexNowStatus,
+  type SeoInternalLinkSuggestion,
+  type SeoPageRecord,
+  type SeoRedirectRecord,
+  type SeoManagerFeedback,
+} from "../components/admin/SeoManagerPanel";
 import { AdminPanelShell } from "../components/AdminPanelShell";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
@@ -30,6 +39,8 @@ import {
   type SeoRedirectStatus,
 } from "../lib/seo-admin.server";
 import { runSeoTechnicalAudit } from "../lib/seo-audit.server";
+import { ensureIndexNowKey, getIndexNowStatus, submitIndexNowUrls } from "../lib/indexnow.server";
+import { clearNotFoundRecords, dismissNotFoundPath, getNotFoundRecords } from "../lib/seo-not-found.server";
 
 const MAX_SEO_ACTION_BYTES = 32 * 1024;
 const CANONICAL_ORIGIN = new URL(DEFAULT_PUBLIC_SITE_ORIGIN).origin;
@@ -51,11 +62,13 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const db = getDbFromContext(context);
   const adminUser = await requireAdminUser(request, db, context, new URL(request.url).pathname);
   const settingsDb = getSupabaseClient(context) ? null : db;
-  const [seoSettings, siteSettings, pricingPackages, adminSession] = await Promise.all([
+  const [seoSettings, siteSettings, pricingPackages, adminSession, notFoundPaths, indexNow] = await Promise.all([
     getSeoAdminSettings(settingsDb, context),
     getSiteSettingsSnapshot(settingsDb, context),
     getPricingPackages(settingsDb, context),
     getAdminSession(request.headers.get("Cookie"), context),
+    getNotFoundRecords(settingsDb, context),
+    getIndexNowStatus(settingsDb, context),
   ]);
   const appUrl = resolveWebEnv(context).APP_URL;
   const pageDefaults = getPageDefaults(publicPricingPackages(pricingPackages));
@@ -94,12 +107,22 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     enabled: item.enabled,
   }));
 
+  const aiDiscovery: SeoAiDiscoveryInfo = {
+    llmsTxtUrl: `${CANONICAL_ORIGIN}/llms.txt`,
+    llmsFullTxtUrl: `${CANONICAL_ORIGIN}/llms-full.txt`,
+    serviceCount: SERVICE_PAGES.length,
+    blogCount: BLOG_POSTS.length,
+    packageCount: configuredPublicEditingPackages(publicPricingPackages(pricingPackages)).length,
+  };
+
   return data({
     adminUser: toPublicAdminUser(adminUser),
     pages,
     redirects,
     searchConsole: { status: "not-connected" as const, propertyUrl: "sc-domain:edicut.com" },
-    notFoundPaths: [],
+    notFoundPaths,
+    indexNow: indexNow as SeoIndexNowStatus,
+    aiDiscovery,
     globalSettings: {
       ...seoSettings.globalMetadata,
       allowIndexing: siteSettings.searchCrawlingEnabled,
@@ -170,6 +193,15 @@ export async function action({ request, context }: ActionFunctionArgs) {
         socialImageUrl: readField(form, "socialImageUrl", 2048),
       };
       await saveSeoPageOverride(settingsDb, override, context);
+      const indexNowStatus = await getIndexNowStatus(settingsDb, context);
+      if (indexNowStatus.key && override.indexable !== false) {
+        await submitIndexNowUrls({
+          db: settingsDb,
+          context,
+          key: indexNowStatus.key,
+          urls: [getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, path)],
+        }).catch(() => {});
+      }
       return { feedback: successFeedback(`Metadata for ${path} saved.`) };
     }
 
@@ -201,6 +233,36 @@ export async function action({ request, context }: ActionFunctionArgs) {
       const from = readField(form, "redirectId", 512);
       await deleteSeoRedirect(settingsDb, from, context);
       return { feedback: successFeedback(`Redirect from ${from} deleted.`) };
+    }
+
+    if (intent === "dismiss-404") {
+      const path = readField(form, "path", 512);
+      await dismissNotFoundPath(settingsDb, path, context);
+      return { feedback: successFeedback(`Dismissed 404 entry for ${path}.`) };
+    }
+
+    if (intent === "clear-404s") {
+      await clearNotFoundRecords(settingsDb, context);
+      return { feedback: successFeedback("Cleared all recorded 404 requests.") };
+    }
+
+    if (intent === "generate-indexnow-key") {
+      const key = await ensureIndexNowKey(settingsDb, context);
+      return { feedback: successFeedback(`IndexNow key saved (${key.slice(0, 8)}…). Verification file live at /indexnow-key.txt.`) };
+    }
+
+    if (intent === "ping-indexnow") {
+      const status = await getIndexNowStatus(settingsDb, context);
+      const key = status.key ?? await ensureIndexNowKey(settingsDb, context);
+      const packages = await getPricingPackages(settingsDb, context).then(publicPricingPackages);
+      const urls = [
+        ...PUBLIC_PAGE_PATHS.map((path) => getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, path)),
+        ...packages.map((pkg) => getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, `/pricing/${pkg.slug}`)),
+      ];
+      const result = await submitIndexNowUrls({ db: settingsDb, context, key, urls });
+      return result.ok
+        ? { feedback: successFeedback(`Submitted ${result.submittedCount} canonical URLs to IndexNow (HTTP ${result.status}).`) }
+        : { feedback: errorFeedback(result.error ?? `IndexNow submission failed (HTTP ${result.status}).`) };
     }
 
     return { feedback: errorFeedback("Choose a supported SEO action.") };
@@ -287,6 +349,10 @@ function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackage
       add({ path, label: "Home", title: DEFAULT_SEO_TITLE, description: DEFAULT_SEO_DESCRIPTION, focusKeyword: "video editor for YouTube creators" });
     } else if (path === "/why-hire-us") {
       add({ path, label: "Why hire EdiCut", title: "Why Hire a YouTube Video Editor? | EdiCut", description: "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.", focusKeyword: "hire a YouTube video editor" });
+    } else if (path === "/compare/edicut-vs-freelancer") {
+      add({ path, label: "EdiCut vs. Freelancer", title: "EdiCut vs. Freelance Video Editor: Full Comparison | EdiCut", description: "Compare hiring a freelance video editor vs. EdiCut's managed studio team: cost, 48-hour turnaround, backup coverage, QA review, and revisions.", focusKeyword: "video editing studio vs freelancer" });
+    } else if (path === "/youtube-video-editing-cost") {
+      add({ path, label: "Video Editing Cost Guide", title: "YouTube Video Editing Cost Guide & Estimator | EdiCut", description: "How much does YouTube and Shorts video editing cost? Compare per-video rates, monthly plans, and estimate your monthly budget.", focusKeyword: "YouTube video editing cost" });
     } else if (path === "/services") {
       add({ path, label: "Services", title: "Video Editing Services for YouTube & Podcasts | EdiCut", description: "Compare video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. See each service's scope and choose support for your next upload.", focusKeyword: "video editing services" });
     } else if (path === "/pricing") {
@@ -349,7 +415,7 @@ function getPackageSeoDescription(editingPackage: EditingPackage) {
 }
 
 export default function AdminSeoRoute() {
-  const { adminUser, pages, redirects, searchConsole, notFoundPaths, globalSettings } = useLoaderData<typeof loader>();
+  const { adminUser, pages, redirects, searchConsole, notFoundPaths, indexNow, aiDiscovery, globalSettings } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
 
@@ -362,6 +428,8 @@ export default function AdminSeoRoute() {
         notFoundPaths={notFoundPaths}
         searchConsole={searchConsole}
         internalLinkSuggestions={actionData?.internalLinkSuggestions ?? []}
+        indexNow={indexNow}
+        aiDiscovery={aiDiscovery}
         globalSettings={globalSettings}
         lastAuditAt={actionData?.lastAuditAt}
         feedback={actionData?.feedback}

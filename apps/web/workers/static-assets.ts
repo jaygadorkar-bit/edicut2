@@ -22,6 +22,8 @@ export function hasLivePricingContent(pathname: string) {
   return normalizedPath === "/"
     || normalizedPath === "/pricing"
     || normalizedPath.startsWith("/pricing/")
+    || normalizedPath === "/services"
+    || normalizedPath.startsWith("/services/")
     || normalizedPath === "/portfolio";
 }
 
