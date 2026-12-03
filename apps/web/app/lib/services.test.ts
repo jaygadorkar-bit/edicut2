@@ -34,17 +34,19 @@ describe("public service content", () => {
 
     expect(youtube).toMatchObject({
       heading: "Hire a YouTube video editor for your channel",
-      metaTitle: "YouTube Video Editor for Creators | EdiCut",
+      metaTitle: "Hire a YouTube Video Editor for Your Channel | EdiCut",
     });
-    expect(youtube?.description).toMatch(/video editor for your YouTube channel/i);
+    expect(youtube?.description).toMatch(/YouTube video editor/i);
     expect(youtube?.questions.some((item) => /editing app or a service/i.test(item.question))).toBe(true);
     expect(youtube?.questions.some((item) => /compare before hiring/i.test(item.question))).toBe(true);
   });
 
-  it("answers Instagram Reels hiring intent on the existing short-form service", () => {
+  it("answers short-form hiring intent without cannibalizing Instagram Reels service", () => {
     const shortForm = getServiceBySlug("short-form-video-editing");
+    const reels = getServiceBySlug("instagram-reels-editing");
 
-    expect(shortForm?.metaTitle).toBe("Instagram Reels Editor & Short-Form Video Editing | EdiCut");
+    expect(shortForm?.metaTitle).toBe("Short-Form Video Editing Service | YouTube Shorts | EdiCut");
+    expect(reels?.metaTitle).toBe("Hire an Instagram Reels Video Editor | 9:16 Edits | EdiCut");
     expect(shortForm?.heading).toMatch(/^Instagram Reels editor & short-form video editing$/i);
     expect(shortForm?.summary).toMatch(/hire an Instagram Reels editor/i);
     expect(shortForm?.questions.some(({ question, answer }) => /single video/i.test(question) && /price.*revisions/i.test(answer))).toBe(true);
@@ -55,7 +57,7 @@ describe("public service content", () => {
 
     expect(realEstate).toMatchObject({
       heading: "Real estate video editing for property tours",
-      metaTitle: "Real Estate Video Editing for Property Tours | EdiCut",
+      metaTitle: "Real Estate Video Editing Service | Property Tours | EdiCut",
       format: "Property tours and listing videos",
     });
     expect(realEstate?.description.length).toBeLessThanOrEqual(180);

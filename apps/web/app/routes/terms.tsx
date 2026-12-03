@@ -2,12 +2,13 @@ import type { MetaFunction } from "react-router";
 import { Link } from "react-router";
 import { FileText } from "lucide-react";
 import { PageShell, TrustStrip } from "../components/site/Marketing.js";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { createRouteMeta } from "../lib/seo";
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Terms of Service | EdiCut",
-  "Review EdiCut service scope, video editing plans, estimates, project billing, revisions, refunds, and cancellation terms.",
-);
+export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/terms"];
+  return createRouteMeta(args, pageMeta.title, pageMeta.description);
+};
 
 const sections = [
   {

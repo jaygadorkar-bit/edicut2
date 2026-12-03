@@ -3,20 +3,31 @@ import { getCanonicalSiteOrigin } from "./seo";
 import { formatPackagePrice, formatVideoRange, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "./subscriptions";
 
 export function getPackageSeoTitle(pack: EditingPackage) {
-  if (pack.slug === SHORT_FORM_PACKAGE_SLUG) return "Short-Form Video Editing | Reels, TikTok & Shorts | EdiCut";
+  if (pack.slug === SHORT_FORM_PACKAGE_SLUG) {
+    return `Short-Form Video Editing Package from ${formatPackagePrice(pack.basePrice)} | EdiCut`;
+  }
   return pack.packageType === "monthly"
-    ? `${pack.name} Monthly Video Editing Package | EdiCut`
-    : `${pack.name} Editing Package | EdiCut`;
+    ? `${pack.name} Monthly Video Editing Plan (${pack.editingHoursPerMonth}h/mo) | EdiCut`
+    : `${pack.name} Editing Package from ${formatPackagePrice(pack.basePrice)} | EdiCut`;
+}
+
+export function getPackageFocusKeyword(pack: EditingPackage) {
+  if (pack.slug === SHORT_FORM_PACKAGE_SLUG) return "short-form video editing package";
+  const normalizedName = pack.name.toLocaleLowerCase();
+  if (pack.packageType === "monthly") return `${normalizedName} monthly video editing plan`;
+  return normalizedName.endsWith("video")
+    ? `${normalizedName} editing package`
+    : `${normalizedName} video editing package`;
 }
 
 export function getPackageSeoDescription(pack: EditingPackage) {
   if (pack.packageType === "monthly") {
-    return `${pack.name}: ${pack.editingHoursPerMonth} editing hours per month for ${formatVideoRange(pack.estimatedVideosPerMonth)} estimated videos, from ${formatPackagePrice(pack.basePrice)}/month. Compare scope, revisions, and included thumbnails.`;
+    return `${pack.name} monthly video editing plan: ${pack.editingHoursPerMonth} editing hours (${formatVideoRange(pack.estimatedVideosPerMonth)} videos) from ${formatPackagePrice(pack.basePrice)}/month, with dedicated editors and thumbnails.`;
   }
   if (pack.slug === SHORT_FORM_PACKAGE_SLUG) {
-    return `Get a captioned video edit for Reels, TikTok, or YouTube Shorts from ${formatPackagePrice(pack.basePrice)}. Includes up to 60 seconds, a thumbnail, and ${pack.revisionRounds} revision rounds.`;
+    return `Order a single short-form video edit for Reels, TikTok, or Shorts from ${formatPackagePrice(pack.basePrice)}. Up to 60 seconds, captions, free thumbnail, and ${pack.revisionRounds} revisions.`;
   }
-  return `${pack.name}: ${pack.finishedLength.toLowerCase()} finished video from ${pack.rawFootageLimit.toLowerCase()} of footage, from ${formatPackagePrice(pack.basePrice)}. Includes ${pack.revisionRounds} revision rounds and a thumbnail.`;
+  return `Book the ${pack.name} editing package (${pack.finishedLength.toLowerCase()} cut from ${pack.rawFootageLimit.toLowerCase()} footage) from ${formatPackagePrice(pack.basePrice)}, with ${pack.revisionRounds} revisions and a thumbnail.`;
 }
 
 export function createPromoVideoStructuredData() {

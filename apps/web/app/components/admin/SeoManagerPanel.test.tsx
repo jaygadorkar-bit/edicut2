@@ -62,7 +62,7 @@ async function render(props: SeoManagerPanelProps = baseProps) {
   await act(async () => root.render(createElement(RouterProvider, { router })));
 }
 
-async function openSection(id: "overview" | "pages" | "health" | "redirects" | "search-console" | "internal-links") {
+async function openSection(id: "overview" | "pages" | "health" | "redirects" | "indexing" | "geo" | "search-console" | "internal-links") {
   const tab = host.querySelector<HTMLButtonElement>(`#seo-tab-${id}`);
   if (!tab) throw new Error(`Missing ${id} tab`);
   await act(async () => tab.click());
@@ -79,13 +79,45 @@ describe("SeoManagerPanel", () => {
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
   });
 
-  it("edits only saved page overrides and previews inherited catalog defaults", async () => {
+  it("shows health coverage and filters findings by severity and affected path", async () => {
+    await render({
+      ...baseProps,
+      lastAuditAt: "2026-12-04T08:00:00Z",
+      healthCoverage: { requestedPageCount: 4, auditedPageCount: 3, truncatedHtmlPages: 0, extraLinkChecks: 2, uncheckedLinkTargets: 1, totalFindings: 2 },
+      findings: [
+        { id: "broken", severity: "error", title: "Broken internal link", detail: "Linked from /services.", pagePath: "/blog/missing" },
+        { id: "duplicate", severity: "warning", title: "Duplicate title", detail: "Shared by / and /pricing.", pagePath: "/pricing" },
+      ],
+    });
+    await openSection("health");
+    expect(host.textContent).toContain("Scanned 3 of 4 public pages. Additional link targets checked: 2. Link targets outside the scan limit: 1.");
+    const severity = host.querySelector<HTMLSelectElement>("select");
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!severity || !search) throw new Error("Missing health filters");
+    await act(async () => {
+      severity.value = "error";
+      severity.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("Showing 1 of 2 findings.");
+    expect(host.textContent).toContain("Broken internal link");
+    expect(host.textContent).not.toContain("Duplicate title");
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "/pricing");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("No findings match these filters.");
+  });
+
+  it("pre-populates active page metadata and previews search and social cards", async () => {
     await render();
     await openSection("pages");
 
     expect(host.querySelector<HTMLInputElement>('input[name="title"]')?.value).toBe("Video editing services | EdiCut");
-    expect(host.querySelector<HTMLTextAreaElement>('textarea[name="description"]')?.value).toBe("");
-    expect(host.textContent).toContain("Leave blank to use the page’s current description: Professional video editing for creators and businesses.");
+    expect(host.querySelector<HTMLTextAreaElement>('textarea[name="description"]')?.value).toBe(
+      "Professional video editing for creators and businesses.",
+    );
+    expect(host.textContent).toContain("Custom override");
     expect(host.textContent).toContain("Video editing services | EdiCut");
     expect(host.textContent).toContain("Professional video editing for creators and businesses.");
     const socialPreview = host.querySelector("#seo-social-preview-title")?.closest("section");
@@ -163,6 +195,64 @@ describe("SeoManagerPanel", () => {
     expect(host.querySelector('a[href="/pricing"]')?.textContent).toContain("Target");
     expect(host.textContent).toContain("Review only");
     expect(host.querySelector('form input[name="intent"][value="apply-internal-link"]')).toBeNull();
+  });
+
+  it("renders the GEO section with AI crawler controls, brand entity profile, citability inspector, and live audit trigger", async () => {
+    await render();
+    await openSection("geo");
+
+    expect(host.textContent).toContain("Generative Engine Optimization (GEO) Live Audit");
+    expect(host.textContent).toContain("AI Crawler Access Matrix");
+    expect(host.textContent).toContain("Brand Entity & Answer Capsule Profile");
+    expect(host.textContent).toContain("Page GEO Citability Inspector");
+    expect(host.textContent).toContain("Target Prompt Coverage Mapper");
+    expect(host.querySelector('form input[name="intent"][value="run-geo-audit"]')).not.toBeNull();
+    expect(host.querySelector('form input[name="intent"][value="save-geo-crawlers"]')).not.toBeNull();
+    expect(host.querySelector('form input[name="intent"][value="save-geo-entity"]')).not.toBeNull();
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:OAI-SearchBot"]')?.checked).toBe(true);
+
+    const searchOnlyBtn = Array.from(host.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Search & citations only"),
+    );
+    if (!searchOnlyBtn) throw new Error("Missing Search & citations only preset button");
+    await act(async () => searchOnlyBtn.click());
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:GPTBot"]')?.checked).toBe(false);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:OAI-SearchBot"]')?.checked).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:ClaudeBot"]')?.checked).toBe(false);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:Claude-SearchBot"]')?.checked).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:Claude-User"]')?.checked).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:Applebot-Extended"]')?.checked).toBe(false);
+    expect(host.querySelector<HTMLInputElement>('input[name="crawler:Applebot"]')?.checked).toBe(true);
+  });
+
+  it("shows the HTTP result and scope of simulated search crawler requests", async () => {
+    await render({
+      ...baseProps,
+      geoAudit: {
+        origin: "https://edicut.com",
+        auditedAt: "2026-12-04T08:00:00Z",
+        overallScore: 80,
+        pillars: { aiDiscovery: 80, botAccess: 100, structuredData: 80, citability: 60 },
+        llmsTxt: { status: 200, bytes: 100, headingCount: 1, linkCount: 1 },
+        llmsFullTxt: { status: 200, bytes: 200, headingCount: 1, linkCount: 1 },
+        crawlerAccess: [],
+        crawlerProbe: {
+          path: "/services/youtube-video-editing",
+          results: [
+            { id: "OAI-SearchBot", status: 200, outcome: "html" },
+            { id: "Claude-SearchBot", status: 403, outcome: "challenge" },
+          ],
+        },
+        pages: [],
+        findings: [],
+      },
+    });
+    await openSection("geo");
+
+    expect(host.textContent).toContain("Search crawler HTTP checks");
+    expect(host.textContent).toContain("Simulated requests to /services/youtube-video-editing");
+    expect(host.textContent).toContain("HTTP 200 · HTML response");
+    expect(host.textContent).toContain("HTTP 403 · Cloudflare challenge");
   });
 
   it("supports arrow-key navigation between tabs", async () => {

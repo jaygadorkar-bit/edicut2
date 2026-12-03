@@ -21,7 +21,7 @@ import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pric
 import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server.ts";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { submitContactInquiry } from "../lib/contact-intake.server";
-import { createBreadcrumbStructuredData, createFaqStructuredData, createHowToStructuredData, createRouteMeta, DEFAULT_SEO_TITLE, isCanonicalIndexableMeta } from "../lib/seo";
+import { createBreadcrumbStructuredData, createFaqStructuredData, createHowToStructuredData, createRouteMeta, DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE, isCanonicalIndexableMeta } from "../lib/seo";
 import { faqs, workflow } from "../components/site/data";
 import { SHORT_FORM_PACKAGE_SLUG, formatPackagePrice } from "../lib/subscriptions";
 import pricingStyles from "../styles/pricing.css?url";
@@ -159,8 +159,8 @@ export const meta: MetaFunction<typeof loader> = (args) => {
   const packages = args.loaderData?.packages ?? [];
   const shortFormPrice = packages.find((item) => item.slug === SHORT_FORM_PACKAGE_SLUG)?.basePrice;
   const description = typeof shortFormPrice === "number" && Number.isFinite(shortFormPrice)
-    ? `Short-form video editing from ${formatPackagePrice(shortFormPrice)} per video. YouTube and podcast editing, a 48-hour first-cut target, and a 14-day refund guarantee.`
-    : "YouTube, Shorts, and podcast video editing with a 48-hour first-cut target and a 14-day refund guarantee.";
+    ? `Hire a YouTube editor or Instagram Reels & short video editing service from ${formatPackagePrice(shortFormPrice)}/video. Fast editing with a free custom thumbnail.`
+    : DEFAULT_SEO_DESCRIPTION;
 
   const routeMeta = createRouteMeta(
     args,
@@ -413,61 +413,115 @@ export default function HomePage() {
         });
 
         gsap.set(heroFilm, {
-          scale: 0.68,
-          yPercent: 28,
+          scale: 0.86,
+          yPercent: 18,
           autoAlpha: 0,
           transformOrigin: "center center",
         });
 
+        const REVEAL_PROGRESS = 0.66;
         const heroTl = gsap.timeline({
           scrollTrigger: {
             trigger: hero,
             start: "top top",
-            end: "+=170%",
+            end: "+=115%",
             pin: true,
-            scrub: 0.55,
+            scrub: 0.75,
             anticipatePin: 1,
             invalidateOnRefresh: true,
           },
         });
 
-        // 1. Hero copy shrinks and disappears completely before the video appears (zero overlap).
+        // 1. Hero copy recedes smoothly as the video begins gliding in.
         heroTl
           .to(
             heroCopy,
             {
-              scale: 0.78,
-              y: -56,
+              scale: 0.9,
+              y: -44,
               autoAlpha: 0,
-              duration: 0.28,
-              ease: "power2.in",
+              duration: 0.3,
+              ease: "power2.inOut",
             },
             0,
           )
-          // 2. Once hero is gone, video animates up and grows to max size (75% height or width).
+          // 2. Video rises and blooms to full scale with silky inertia.
           .to(
             heroFilm,
             {
               scale: 1,
               yPercent: 0,
               autoAlpha: 1,
-              duration: 0.34,
-              ease: "power2.out",
+              duration: 0.44,
+              ease: "power3.out",
             },
-            0.3,
+            0.18,
           )
-          // 3. Hold at max size so the video and bottom info strip are framed cleanly.
+          // 3. Restful hold at full size with the bottom benefits strip framed cleanly.
           .to(heroFilm, { scale: 1, yPercent: 0, autoAlpha: 1, duration: 0.14, ease: "none" })
-          // 4. As user scrolls past, video shrinks back down smoothly.
+          // 4. Gently recede as the user scrolls past into the next section.
           .to(heroFilm, {
-            scale: 0.74,
-            yPercent: -10,
-            autoAlpha: 0.35,
+            scale: 0.94,
+            yPercent: -6,
+            autoAlpha: 0.55,
             duration: 0.22,
             ease: "power2.in",
           });
 
+        // One-flick inertia glide: a single gentle scroll down from the hero glides
+        // directly to the revealed video instead of requiring continuous scrolling.
+        const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
+        let glideCooldownUntil = 0;
+
+        const glideToScrollY = (targetY: number, duration: number) => {
+          glideCooldownUntil = performance.now() + 850;
+          const lenis = window.__lenis;
+          if (lenis) {
+            lenis.scrollTo(targetY, {
+              duration,
+              easing: easeOutQuint,
+              lock: true,
+            });
+          } else {
+            window.scrollTo({ top: targetY, behavior: "smooth" });
+          }
+        };
+
+        const onHeroWheel = (event: WheelEvent) => {
+          const st = heroTl.scrollTrigger;
+          if (!st || !Number.isFinite(st.start) || !Number.isFinite(st.end)) return;
+          if (document.querySelector("dialog[open]")) return;
+
+          const now = performance.now();
+          if (now < glideCooldownUntil) {
+            // Absorb trailing trackpad/wheel inertia ticks from the same flick so it lands cleanly on the video.
+            if (window.scrollY <= st.end) {
+              event.preventDefault();
+            }
+            return;
+          }
+
+          const progress = st.progress;
+          const revealY = st.start + (st.end - st.start) * REVEAL_PROGRESS;
+
+          // At hero copy state -> single downward flick glides smoothly to reveal the video.
+          if (event.deltaY > 4 && window.scrollY <= st.start + 40 && progress < 0.42) {
+            event.preventDefault();
+            glideToScrollY(revealY, 1.05);
+            return;
+          }
+
+          // At revealed video state -> single upward flick glides smoothly back to top of page.
+          if (event.deltaY < -4 && st.isActive && progress >= 0.42 && progress <= 0.78) {
+            event.preventDefault();
+            glideToScrollY(0, 0.95);
+          }
+        };
+
+        window.addEventListener("wheel", onHeroWheel, { passive: false });
+
         return () => {
+          window.removeEventListener("wheel", onHeroWheel);
           delete hero.dataset.heroMotion;
         };
       });
@@ -695,7 +749,7 @@ export default function HomePage() {
                   Video editing plans
                 </ButtonLink>
                 <ButtonLink to="/portfolio">
-                  Explore portfolio
+                  See real samples
                 </ButtonLink>
               </div>
             </div>

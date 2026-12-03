@@ -7,13 +7,13 @@ const sitemap = `<?xml version="1.0"?><urlset>${[...PUBLIC_PAGE_PATHS, VIDEO_PAT
   .map((path) => `<url><loc>https://edicut.com${path}</loc></url>`)
   .join("")}</urlset>`;
 
-function makeFetch(pageResponse: (url: URL) => Response) {
+function makeFetch(pageResponse: (url: URL) => Response, robots = "User-agent: *\nAllow: /\n") {
   const requests: URL[] = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof URL ? input.toString() : String(input));
     requests.push(url);
     if (url.pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nSitemap: https://edicut.com/sitemap.xml\n", { status: 200 });
+      return new Response(`${robots}Sitemap: https://edicut.com/sitemap.xml\n`, { status: 200 });
     }
     if (url.pathname === "/sitemap.xml") {
       return new Response(sitemap, { status: 200, headers: { "Content-Type": "application/xml" } });
@@ -76,6 +76,66 @@ describe("SEO technical audit", () => {
 
     expect(result.pages[0].issues.map(({ code }) => code)).toContain("unsafe_redirect");
     expect(requests.some((url) => url.hostname === "attacker.example")).toBe(false);
+  });
+
+  it("checks unlisted public links, resolves them relative to their source, and reports duplicates and unlinked sitemap pages", async () => {
+    const { fetchImpl, requests } = makeFetch((url) => {
+      const path = url.pathname;
+      if (path === "/blog/removed-guide") return new Response(null, { status: 410 });
+      if (path === "/blog/old-guide") return new Response(null, { status: 301, headers: { Location: "/blog" } });
+      const sharedMetadata = path === "/" || path === "/blog" || path === "/contact";
+      const links = path === "/" ? `
+        <a href="/blog/old-guide">Old guide</a>
+        ` : path === "/blog/video-podcast-editing-checklist" ? `
+        <a href="removed-guide?utm_source=campaign">Removed guide</a>
+        <a href="/site/node-logmin/seo">Private area</a>
+        <a href="https://external.example/blog/removed-guide">External link</a>
+        <script type="application/json">"<a href='/blog/not-a-real-anchor'>"</script>
+        ` : "";
+      return new Response(`<!doctype html><html><head>
+        <title>${sharedMetadata ? "EdiCut editing resources" : `EdiCut ${path}`}</title>
+        <meta name="description" content="${sharedMetadata ? "A shared description" : `Description of ${path}`}">
+        <link rel="canonical" href="https://edicut.com${path}">
+        </head><body><h1>EdiCut</h1>${links}</body></html>`, {
+        status: 200,
+        headers: path === "/contact" ? { "X-Robots-Tag": "Googlebot: noindex" } : undefined,
+      });
+    });
+
+    const result = await runSeoTechnicalAudit({ fetchImpl });
+    expect(result.limits).toMatchObject({ extraLinkChecks: 2, uncheckedLinkTargets: 0 });
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "internal_link_broken", path: "/blog/removed-guide", message: expect.stringContaining("Linked from /blog/video-podcast-editing-checklist.") }),
+      expect.objectContaining({ code: "internal_link_redirect", path: "/blog/old-guide", message: expect.stringContaining("to https://edicut.com/blog") }),
+      expect.objectContaining({ code: "duplicate_title", message: "2 pages share the same title. /, /blog." }),
+      expect.objectContaining({ code: "duplicate_meta_description", message: "2 pages share the same meta description. /, /blog." }),
+      expect.objectContaining({ code: "sitemap_page_without_internal_links", path: "/faq" }),
+    ]));
+    expect(result.issues).not.toContainEqual(expect.objectContaining({ code: "sitemap_page_without_internal_links", path: "/blog" }));
+    expect(requests).toContainEqual(new URL("https://edicut.com/blog/removed-guide"));
+    expect(requests.some((url) => url.pathname.includes("node-logmin") || url.pathname.includes("not-a-real-anchor") || url.hostname === "external.example")).toBe(false);
+  });
+
+  it("reports meta and HTTP indexing directives and respects crawler-specific rules", async () => {
+    const { fetchImpl } = makeFetch((url) => new Response(`<!doctype html><head>
+      <title>Page on the EdiCut website</title><link rel="canonical" href="${url.href}">
+      ${url.pathname === "/" ? '<meta name="robots" content="follow"><meta name="googlebot" content="none">' : ""}
+      </head><h1>EdiCut</h1><img src="/decoration.svg" alt="">`, {
+      headers: { "X-Robots-Tag": url.pathname === "/" ? "max-snippet: 120, noindex" : "otherbot: nofollow, noindex" },
+    }), "User-agent: *\nAllow: /\nUser-agent: ClaudeBot\nDisallow: /\n");
+
+    const result = await runSeoTechnicalAudit({ fetchImpl, maxPages: 2 });
+    expect(result.robots.disallowsAll).toBe(false);
+    expect(result.issues.filter(({ code }) => code === "page_noindex")).toEqual([
+      expect.objectContaining({ path: "/", severity: "error", message: expect.stringContaining("Googlebot meta tag and X-Robots-Tag header") }),
+    ]);
+    expect(result.pages[0].imagesMissingAlt).toBe(0);
+    expect(result.issues.some(({ code }) => code === "sitemap_page_without_internal_links")).toBe(false);
+
+    const blocked = makeFetch(() => new Response(null, { status: 404 }), "User-agent: *\nDisallow: /*\nUser-agent: ClaudeBot\nAllow: /\n");
+    const blockedResult = await runSeoTechnicalAudit({ fetchImpl: blocked.fetchImpl, maxPages: 1 });
+    expect(blockedResult.robots.disallowsAll).toBe(true);
+    expect(blockedResult.issues).toContainEqual(expect.objectContaining({ code: "robots_blocks_all" }));
   });
 
   it("creates repeatable contextual suggestions and prioritizes orphaned target pages", () => {

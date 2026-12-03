@@ -1,10 +1,12 @@
 import { PUBLIC_PAGE_PATHS } from "./public-pages";
 import { isPortfolioVideoSeoPath, PORTFOLIO_VIDEO_SEO_IDS } from "./portfolio-video-seo";
 import { DEFAULT_PUBLIC_SITE_ORIGIN } from "./seo";
+import { parseRobotsGroups } from "./robots-txt.server";
 
 const SITE_ORIGIN = new URL(DEFAULT_PUBLIC_SITE_ORIGIN);
 const OWNED_HOSTNAMES = new Set(["edicut.com", "www.edicut.com"]);
-const MAX_AUDIT_PAGES = 60;
+const MAX_AUDIT_PAGES = 200;
+const MAX_LINK_PROBES = 32;
 const MAX_HTML_BYTES = 512_000;
 const MAX_ROBOTS_BYTES = 32_000;
 const MAX_SITEMAP_BYTES = 2_000_000;
@@ -69,6 +71,8 @@ export type SeoTechnicalAudit = {
     requestedPageCount: number;
     auditedPageCount: number;
     truncatedHtmlPages: number;
+    extraLinkChecks: number;
+    uncheckedLinkTargets: number;
   };
 };
 
@@ -77,7 +81,7 @@ export type SeoAuditFetch = (input: RequestInfo | URL, init?: RequestInit) => Pr
 export type RunSeoTechnicalAuditOptions = {
   /** Override fetch for the runtime or tests. All requested URLs remain on the EdiCut host. */
   fetchImpl?: SeoAuditFetch;
-  /** Maximum number of public pages to inspect (1–60). */
+  /** URL budget for full page audits and extra internal-link checks (1–200). */
   maxPages?: number;
   /** Maximum number of page requests running at once (1–8). */
   concurrency?: number;
@@ -90,10 +94,11 @@ type FetchTextResult = {
   finalUrl: string | null;
   text: string;
   truncated: boolean;
+  xRobotsTag?: string | null;
   failure?: "timeout" | "network" | "redirect" | "too-large";
 };
 
-type ParsedPage = Omit<SeoAuditedPage, "issues"> & { issues: SeoAuditIssue[]; titleTokens: Set<string> };
+type ParsedPage = SeoAuditedPage & { noindexSources: string[] };
 
 const STOP_WORDS = new Set([
   "about", "and", "are", "for", "from", "into", "our", "the", "this", "with", "your",
@@ -101,8 +106,7 @@ const STOP_WORDS = new Set([
 ]);
 
 /**
- * Crawl a bounded set of known public EdiCut pages and check their HTTP/meta output plus
- * sitemap/robots coverage. This intentionally does not query Search Console or claim rankings.
+ * Audit the public page catalog and sitemap, then check linked marketing routes within the remaining URL budget.
  */
 export async function runSeoTechnicalAudit(
   options: RunSeoTechnicalAuditOptions = {},
@@ -117,26 +121,45 @@ export async function runSeoTechnicalAudit(
     fetchBoundedText(new URL("/robots.txt", SITE_ORIGIN), fetchImpl, timeoutMs, MAX_ROBOTS_BYTES),
     fetchBoundedText(new URL("/sitemap.xml", SITE_ORIGIN), fetchImpl, timeoutMs, MAX_SITEMAP_BYTES),
   ]);
+  const robots = summarizeRobots(robotsResult);
 
   const sitemapLocations = sitemapResult.status === 200 ? extractSitemapUrls(sitemapResult.text) : [];
   const sitemapPaths = sitemapLocations
     .map((location) => toAllowedPublicPath(location))
     .filter((path): path is string => path !== null);
+  const sitemapPathsSet = new Set(sitemapPaths);
   const availablePaths = uniquePaths([...PUBLIC_PAGE_PATHS, ...sitemapPaths]);
   const auditPaths = availablePaths.slice(0, maxPages);
   const parsedPages = await mapWithConcurrency(auditPaths, concurrency, async (path) =>
-    auditPage(path, fetchImpl, timeoutMs),
+    auditPage(path, sitemapPathsSet.has(path), fetchImpl, timeoutMs),
   );
 
+  const directPages = parsedPages.filter((page) => page.status === 200 && !page.issues.some(({ code }) => code === "page_redirected"));
+  const incomingLinks = collectIncomingLinks(directPages);
+  const auditedByPath = new Map(parsedPages.map((page) => [page.path, page]));
+  const unauditedTargets = [...incomingLinks.keys()].filter((path) => !auditedByPath.has(path));
+  const extraTargets = unauditedTargets.slice(0, Math.min(MAX_LINK_PROBES, maxPages - auditPaths.length));
+  const linkProbes = await mapWithConcurrency(extraTargets, concurrency, async (path) => {
+    const { status, finalUrl } = await fetchBoundedText(new URL(path, SITE_ORIGIN), fetchImpl, timeoutMs, 0);
+    return { path, status, finalUrl };
+  });
+  const linkIssues = findLinkIssues(incomingLinks, [...parsedPages, ...linkProbes]);
+  const indexablePages = directPages.filter((page) => !page.noindexSources.length && canonicalMatches(page.canonical, page.path));
   const pageIssues = parsedPages.flatMap(({ issues }) => issues);
-  const sitemapPathsSet = new Set(sitemapPaths);
   const missingPublicPaths = PUBLIC_PAGE_PATHS.filter((path) => !sitemapPathsSet.has(path));
+  const hasCompleteLinkCoverage = parsedPages.length === availablePaths.length
+    && parsedPages.every((page) => !page.htmlTruncated && page.status === 200)
+    && linkProbes.length === unauditedTargets.length;
+  const sitemapPages = indexablePages.filter((page) => sitemapPathsSet.has(page.path));
   const issues: SeoAuditIssue[] = [
     ...pageIssues,
-    ...getCrawlerIssues(robotsResult, sitemapResult, sitemapLocations, missingPublicPaths),
+    ...getCrawlerIssues(robots, sitemapResult, sitemapLocations, missingPublicPaths),
+    ...linkIssues,
+    ...findDuplicateMetadata(indexablePages),
+    ...(hasCompleteLinkCoverage ? findPagesWithoutLinks(sitemapPages, incomingLinks, [...parsedPages, ...linkProbes]) : []),
   ];
-  const pages = parsedPages.map(({ titleTokens: _titleTokens, ...page }) => page);
-  const suggestions = findInternalLinkSuggestions(parsedPages);
+  const pages = parsedPages.map(({ noindexSources: _noindexSources, htmlTruncated: _htmlTruncated, ...page }) => page);
+  const suggestions = findInternalLinkSuggestions(directPages.filter((page) => !page.noindexSources.length));
 
   return {
     origin: SITE_ORIGIN.origin,
@@ -149,15 +172,13 @@ export async function runSeoTechnicalAudit(
       urlCount: sitemapLocations.length,
       missingPublicPaths,
     },
-    robots: {
-      status: robotsResult.status,
-      hasSitemapReference: /(?:^|\n)\s*sitemap:\s*https?:\/\/edicut\.com\/sitemap\.xml\s*(?:\n|$)/i.test(robotsResult.text),
-      disallowsAll: /user-agent:\s*\*[^]*?disallow:\s*\/\s*(?:\n|$)/i.test(robotsResult.text),
-    },
+    robots,
     limits: {
       requestedPageCount: availablePaths.length,
       auditedPageCount: pages.length,
       truncatedHtmlPages: parsedPages.filter((page) => page.htmlTruncated).length,
+      extraLinkChecks: linkProbes.length,
+      uncheckedLinkTargets: unauditedTargets.length - linkProbes.length,
     },
   };
 }
@@ -217,11 +238,84 @@ export function findInternalLinkSuggestions(
 
 type ParsedAuditPage = ParsedPage & { htmlTruncated: boolean };
 
-async function auditPage(path: string, fetchImpl: SeoAuditFetch, timeoutMs: number): Promise<ParsedAuditPage> {
+function collectIncomingLinks(pages: readonly SeoAuditedPage[]) {
+  const links = new Map<string, string[]>();
+  for (const { path, internalLinks } of pages) {
+    for (const target of internalLinks) {
+      if (path === target) continue;
+      const sources = links.get(target) ?? [];
+      sources.push(path);
+      links.set(target, sources);
+    }
+  }
+  return links;
+}
+
+function findLinkIssues(incoming: ReadonlyMap<string, string[]>, targets: ReadonlyArray<Pick<SeoAuditedPage, "path" | "status" | "finalUrl">>) {
+  const issues: SeoAuditIssue[] = [];
+  for (const { path, status, finalUrl } of targets) {
+    const sources = incoming.get(path);
+    if (!sources?.length) continue;
+    const where = `Linked from ${describePaths(sources)}.`;
+    if (status === 404 || status === 410) {
+      issues.push(makeIssue(path, "internal_link_broken", "error", `${path} returned HTTP ${status}. ${where}`, "Update or remove the links on the source pages."));
+    } else if (status === null || status >= 400) {
+      const response = status === null ? "did not respond" : `returned HTTP ${status}`;
+      issues.push(makeIssue(path, "internal_link_unavailable", "warning", `${path} ${response} during the scan. ${where}`, "Check the destination and repeat the scan to confirm the response."));
+    } else if ((finalUrl && finalUrl !== new URL(path, SITE_ORIGIN).href) || (status !== null && isRedirectStatus(status))) {
+      const destination = finalUrl ? ` to ${finalUrl}` : " without a verified destination";
+      issues.push(makeIssue(path, "internal_link_redirect", "warning", `${path} redirects${destination}. ${where}`, "Point internal links directly to the live canonical destination."));
+    }
+  }
+  return issues;
+}
+
+function findDuplicateMetadata(pages: readonly SeoAuditedPage[]) {
+  const issues: SeoAuditIssue[] = [];
+  for (const field of ["title", "description"] as const) {
+    const groups = new Map<string, string[]>();
+    for (const page of pages) {
+      const value = page[field]?.toLowerCase();
+      if (!value) continue;
+      const paths = groups.get(value) ?? [];
+      paths.push(page.path);
+      groups.set(value, paths);
+    }
+    for (const paths of groups.values()) {
+      if (paths.length < 2) continue;
+      const label = field === "description" ? "meta description" : "title";
+      const code = field === "description" ? "duplicate_meta_description" : "duplicate_title";
+      issues.push(makeIssue(paths[0], code, "warning", `${paths.length} pages share the same ${label}. ${describePaths(paths)}.`, `Write a distinct ${label} that reflects each page's purpose.`));
+    }
+  }
+  return issues;
+}
+
+function findPagesWithoutLinks(pages: readonly SeoAuditedPage[], incoming: ReadonlyMap<string, string[]>, targets: ReadonlyArray<Pick<SeoAuditedPage, "path" | "finalUrl">>) {
+  const linkedPaths = new Set(incoming.keys());
+  for (const target of targets) {
+    if (!target.finalUrl) continue;
+    const finalPath = normalizePath(new URL(target.finalUrl).pathname);
+    if (incoming.get(target.path)?.some((source) => source !== finalPath)) linkedPaths.add(finalPath);
+  }
+  return pages.filter(({ path }) => path !== "/" && !linkedPaths.has(path)).map(({ path }) =>
+    makeIssue(path, "sitemap_page_without_internal_links", "warning", "No internal links to this sitemap page were found in the scanned HTML.", "Add a descriptive link from a relevant public page or navigation section."),
+  );
+}
+
+function describePaths(paths: readonly string[]) {
+  const visiblePaths = paths.slice(0, 5).join(", ");
+  return paths.length > 5 ? `${visiblePaths} and ${paths.length - 5} more` : visiblePaths;
+}
+
+async function auditPage(path: string, inSitemap: boolean, fetchImpl: SeoAuditFetch, timeoutMs: number): Promise<ParsedAuditPage> {
   const url = new URL(path, SITE_ORIGIN);
   const result = await fetchBoundedText(url, fetchImpl, timeoutMs, MAX_HTML_BYTES);
   const pageIssues: SeoAuditIssue[] = [];
-  const parsed = result.status === 200 ? parsePageHtml(result.text, path) : emptyParsedPage(path);
+  const parsed = result.status === 200 ? parsePageHtml(result.text, path, result.finalUrl ?? url.href) : emptyParsedPage(path);
+  const redirected = result.finalUrl !== null && result.finalUrl !== url.href;
+  const noindexSources = [...parsed.noindexSources];
+  if (result.status === 200 && headerBlocksGoogleIndexing(result.xRobotsTag)) noindexSources.push("X-Robots-Tag header");
 
   if (result.status === null) {
     pageIssues.push(makeIssue(path, "page_unreachable", "error", "Page could not be fetched.", "Check the site's availability and try the audit again."));
@@ -240,16 +334,20 @@ async function auditPage(path: string, fetchImpl: SeoAuditFetch, timeoutMs: numb
   if (result.failure === "too-large") {
     pageIssues.push(makeIssue(path, "html_truncated", "info", "Page HTML exceeded the audit read limit.", "The audit checks only the first 512 KB of HTML; verify remaining markup separately."));
   }
-  if (result.finalUrl && (new URL(result.finalUrl).origin !== SITE_ORIGIN.origin || normalizePath(new URL(result.finalUrl).pathname) !== path)) {
+  if (redirected) {
     pageIssues.push(makeIssue(path, "page_redirected", "warning", "Page redirects to a different URL.", "Update sitemap and internal links to point directly to the preferred canonical URL."));
   }
 
   if (result.status === 200 && (!result.truncated || result.text.length > 0)) {
     pageIssues.push(...checkPageMeta(path, parsed));
   }
+  if (noindexSources.length && !redirected) {
+    pageIssues.push(makeIssue(path, "page_noindex", inSitemap ? "error" : "warning", `${inSitemap ? "Sitemap URL" : "Public page"} has a noindex directive in ${noindexSources.join(" and ")}.`, "Remove the directive if this page should appear in search, or omit the page from the sitemap."));
+  }
 
   return {
     ...parsed,
+    noindexSources,
     status: result.status,
     finalUrl: result.finalUrl,
     issues: pageIssues,
@@ -257,21 +355,23 @@ async function auditPage(path: string, fetchImpl: SeoAuditFetch, timeoutMs: numb
   };
 }
 
-function parsePageHtml(html: string, path: string): Omit<ParsedAuditPage, "status" | "finalUrl" | "issues" | "htmlTruncated"> {
-  const titleTags = [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/gi)];
-  const descriptionValues = getMetaValues(html, "name", "description");
-  const canonicalValues = getLinkValues(html, "canonical");
-  const robotsValues = getMetaValues(html, "name", "robots");
-  const h1Count = [...html.matchAll(/<h1\b[^>]*>/gi)].length;
-  const images = [...html.matchAll(/<img\b[^>]*>/gi)];
-  const imagesMissingAlt = images.filter((match) => {
-    const attrs = parseAttributes(match[0]);
-    return !Object.hasOwn(attrs, "alt") || !attrs.alt.trim();
-  }).length;
-  const internalLinks = extractInternalLinks(html);
+function parsePageHtml(html: string, path: string, location: string): Omit<ParsedAuditPage, "status" | "finalUrl" | "issues" | "htmlTruncated"> {
+  const markup = html.replace(/<!--[\s\S]*?(?:-->|$)|<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+  const head = /<head\b[^>]*>([\s\S]*?)(?:<\/head\s*>|<body\b|$)/i.exec(markup)?.[1] ?? markup;
+  const titleTags = [...head.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/gi)];
+  const descriptionValues = getMetaValues(head, "name", "description");
+  const canonicalValues = getLinkValues(head, "canonical");
+  const robotsValues = getMetaValues(markup, "name", "robots");
+  const googlebotValues = getMetaValues(markup, "name", "googlebot");
+  const noindexSources = [];
+  if (robotsValues.some(hasNoindex)) noindexSources.push("robots meta tag");
+  if (googlebotValues.some(hasNoindex)) noindexSources.push("Googlebot meta tag");
+  const h1Count = [...markup.matchAll(/<h1\b[^>]*>/gi)].length;
+  const images = [...markup.matchAll(/<img\b[^>]*>/gi)];
+  const imagesMissingAlt = images.filter((match) => !Object.hasOwn(parseAttributes(match[0]), "alt")).length;
+  const internalLinks = extractInternalLinks(markup, location);
   const title = titleTags.length > 0 ? cleanText(titleTags[0][1]) : null;
   const description = descriptionValues.length > 0 ? descriptionValues[0] : null;
-  const tokens = getPageTokens(path, `${title ?? ""} ${description ?? ""} ${collectHeadingText(html)}`);
 
   return {
     path,
@@ -280,6 +380,7 @@ function parsePageHtml(html: string, path: string): Omit<ParsedAuditPage, "statu
     description,
     canonical: canonicalValues[0] ?? null,
     robots: robotsValues[0] ?? null,
+    noindexSources,
     titleTagCount: titleTags.length,
     descriptionTagCount: descriptionValues.length,
     canonicalTagCount: canonicalValues.length,
@@ -287,7 +388,6 @@ function parsePageHtml(html: string, path: string): Omit<ParsedAuditPage, "statu
     imageCount: images.length,
     imagesMissingAlt,
     internalLinks,
-    titleTokens: tokens,
   };
 }
 
@@ -306,11 +406,11 @@ function emptyParsedPage(path: string): Omit<ParsedAuditPage, "status" | "finalU
     imageCount: 0,
     imagesMissingAlt: 0,
     internalLinks: [],
-    titleTokens: getPageTokens(path, ""),
+    noindexSources: [],
   };
 }
 
-function checkPageMeta(path: string, page: Pick<ParsedPage, "title" | "description" | "canonical" | "robots" | "titleTagCount" | "descriptionTagCount" | "canonicalTagCount" | "h1Count" | "imageCount" | "imagesMissingAlt">) {
+function checkPageMeta(path: string, page: Pick<ParsedPage, "title" | "description" | "canonical" | "titleTagCount" | "descriptionTagCount" | "canonicalTagCount" | "h1Count" | "imageCount" | "imagesMissingAlt">) {
   const issues: SeoAuditIssue[] = [];
   if (!page.title) issues.push(makeIssue(path, "title_missing", "error", "Page title is missing.", "Add a unique, descriptive title for this page."));
   else if (page.title.length > 60) issues.push(makeIssue(path, "title_long", "warning", `Page title is ${page.title.length} characters.`, "Consider shortening the title while keeping its main topic clear."));
@@ -326,9 +426,7 @@ function checkPageMeta(path: string, page: Pick<ParsedPage, "title" | "descripti
     issues.push(makeIssue(path, "canonical_missing", "error", "Canonical URL is missing.", "Add a canonical URL pointing to this page's preferred EdiCut URL."));
   } else {
     try {
-      const canonical = new URL(page.canonical, SITE_ORIGIN);
-      const expected = new URL(path, SITE_ORIGIN);
-      if (canonical.origin !== SITE_ORIGIN.origin || normalizePath(canonical.pathname) !== normalizePath(expected.pathname) || canonical.search || canonical.hash) {
+      if (!isSelfCanonical(new URL(page.canonical, SITE_ORIGIN), path)) {
         issues.push(makeIssue(path, "canonical_mismatch", "warning", "Canonical URL points to a different URL.", "Use this page's preferred HTTPS EdiCut URL as its canonical."));
       }
     } catch {
@@ -337,29 +435,35 @@ function checkPageMeta(path: string, page: Pick<ParsedPage, "title" | "descripti
   }
   if (page.canonicalTagCount > 1) issues.push(makeIssue(path, "canonical_multiple", "warning", `Page has ${page.canonicalTagCount} canonical links.`, "Keep one canonical URL in the document head."));
 
-  if (page.robots && /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(page.robots)) {
-    issues.push(makeIssue(path, "page_noindex", "warning", "Public page includes a noindex directive.", "Remove noindex if this page should appear in search results."));
-  }
   if (page.h1Count === 0) issues.push(makeIssue(path, "h1_missing", "warning", "Page has no H1 heading.", "Add one clear main heading that describes the page."));
   if (page.h1Count > 1) issues.push(makeIssue(path, "h1_multiple", "info", `Page has ${page.h1Count} H1 headings.`, "Review headings so the page has one clear primary heading."));
-  if (page.imagesMissingAlt > 0) issues.push(makeIssue(path, "image_alt_missing", "warning", `${page.imagesMissingAlt} of ${page.imageCount} checked images have missing or empty alt text.`, "Add concise alt text to informative images; use empty alt only for decorative images."));
+  if (page.imagesMissingAlt > 0) issues.push(makeIssue(path, "image_alt_missing", "warning", `${page.imagesMissingAlt} of ${page.imageCount} checked images lack an alt attribute.`, "Describe informative images and use an empty alt attribute for decorative images."));
 
   return issues;
 }
 
+function summarizeRobots({ status, text }: FetchTextResult): SeoTechnicalAudit["robots"] {
+  const wildcard = status === 200 ? parseRobotsGroups(text).get("*") : undefined;
+  return {
+    status,
+    hasSitemapReference: status === 200 && /(?:^|\n)\s*sitemap:\s*https?:\/\/edicut\.com\/sitemap\.xml[ \t]*(?:#[^\r\n]*)?\r?(?:\n|$)/i.test(text),
+    disallowsAll: Boolean(wildcard?.disallow.some((value) => /^\/\**$/.test(value)) && !wildcard.allow.some(Boolean)),
+  };
+}
+
 function getCrawlerIssues(
-  robots: FetchTextResult,
+  robots: SeoTechnicalAudit["robots"],
   sitemap: FetchTextResult,
   sitemapLocations: string[],
   missingPublicPaths: string[],
 ) {
   const issues: SeoAuditIssue[] = [];
   if (robots.status !== 200) issues.push(makeIssue("/robots.txt", "robots_unavailable", "error", `robots.txt returned ${robots.status === null ? "no response" : `HTTP ${robots.status}`}.`, "Restore the robots.txt endpoint and allow crawlers to read it."));
-  if (robots.status === 200 && !/(?:^|\n)\s*sitemap:\s*https?:\/\/edicut\.com\/sitemap\.xml\s*(?:\n|$)/i.test(robots.text)) {
+  if (robots.status === 200 && !robots.hasSitemapReference) {
     issues.push(makeIssue("/robots.txt", "robots_sitemap_missing", "warning", "robots.txt does not reference the canonical sitemap.", "Add Sitemap: https://edicut.com/sitemap.xml to robots.txt."));
   }
-  if (robots.status === 200 && /user-agent:\s*\*[^]*?disallow:\s*\/\s*(?:\n|$)/i.test(robots.text)) {
-    issues.push(makeIssue("/robots.txt", "robots_blocks_all", "error", "robots.txt disallows crawling for all user agents.", "Remove the sitewide disallow rule when the public site is ready to be crawled."));
+  if (robots.disallowsAll) {
+    issues.push(makeIssue("/robots.txt", "robots_blocks_all", "error", "The wildcard robots.txt group blocks every path.", "Review the sitewide disallow rule if the public site should be crawlable."));
   }
 
   if (sitemap.status !== 200) issues.push(makeIssue("/sitemap.xml", "sitemap_unavailable", "error", `Sitemap returned ${sitemap.status === null ? "no response" : `HTTP ${sitemap.status}`}.`, "Restore the XML sitemap endpoint."));
@@ -374,16 +478,16 @@ function getCrawlerIssues(
   return issues;
 }
 
-function extractInternalLinks(html: string) {
+function extractInternalLinks(html: string, location: string) {
   const links = new Set<string>();
   for (const match of html.matchAll(/<a\b[^>]*>/gi)) {
     const href = parseAttributes(match[0]).href;
-    if (!href) continue;
+    if (!href || href.startsWith("#")) continue;
     try {
-      const url = new URL(decodeHtmlEntities(href), SITE_ORIGIN);
+      const url = new URL(href, location);
       if (!isOwnedUrl(url)) continue;
       const path = normalizePath(url.pathname);
-      if (isKnownPublicPath(path)) links.add(path);
+      if (isLinkAuditPath(path)) links.add(path);
     } catch {
       // Ignore malformed or non-URL href values.
     }
@@ -409,7 +513,7 @@ function toAllowedPublicPath(value: string): string | null {
 }
 
 function isOwnedUrl(url: URL) {
-  return url.protocol === "https:" && OWNED_HOSTNAMES.has(url.hostname.toLowerCase()) && !url.port;
+  return url.protocol === "https:" && OWNED_HOSTNAMES.has(url.hostname.toLowerCase()) && !url.port && !url.username && !url.password;
 }
 
 function isAbsoluteExternalUrl(value: string) {
@@ -424,6 +528,43 @@ function isKnownPublicPath(path: string) {
   return PUBLIC_PAGE_PATHS.includes(path)
     || isPortfolioVideoSeoPath(path)
     || /^\/pricing\/[a-z0-9-]{1,100}$/.test(path);
+}
+
+function isLinkAuditPath(path: string) {
+  return isKnownPublicPath(path)
+    || /^\/(?:blog|services)\/[a-z0-9-]{1,100}$/.test(path)
+    || /^\/portfolio\/video\/[A-Za-z0-9_-]{11}$/.test(path);
+}
+
+function hasNoindex(value: string) {
+  return /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(value);
+}
+
+function headerBlocksGoogleIndexing(value?: string | null) {
+  let agent = "";
+  for (let rule of (value ?? "").toLowerCase().split(",")) {
+    rule = rule.trim();
+    const scoped = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/.exec(rule);
+    if (scoped && !["max-snippet", "max-image-preview", "max-video-preview", "unavailable_after", "indexifembedded"].includes(scoped[1])) {
+      agent = scoped[1];
+      rule = scoped[2];
+    }
+    if ((!agent || agent === "googlebot") && /^(?:noindex|none)$/.test(rule)) return true;
+  }
+  return false;
+}
+
+function isSelfCanonical(url: URL, path: string) {
+  return url.origin === SITE_ORIGIN.origin && normalizePath(url.pathname) === path && !url.search && !url.hash && !url.username && !url.password;
+}
+
+function canonicalMatches(canonical: string | null, path: string) {
+  if (!canonical) return false;
+  try {
+    return isSelfCanonical(new URL(canonical, SITE_ORIGIN), path);
+  } catch {
+    return false;
+  }
 }
 
 async function fetchBoundedText(url: URL, fetchImpl: SeoAuditFetch, timeoutMs: number, maxBytes: number): Promise<FetchTextResult> {
@@ -484,11 +625,18 @@ async function fetchBoundedText(url: URL, fetchImpl: SeoAuditFetch, timeoutMs: n
       }
     }
 
+    const xRobotsTag = response.headers.get("x-robots-tag");
+    if (maxBytes === 0) {
+      clearTimeout(timeout);
+      await cancelBody(response);
+      return { status: response.status, finalUrl: currentUrl.href, text: "", truncated: false, xRobotsTag };
+    }
+
     const contentLength = Number(response.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {
       clearTimeout(timeout);
       await cancelBody(response);
-      return { status: response.status, finalUrl: currentUrl.toString(), text: "", truncated: true, failure: "too-large" };
+      return { status: response.status, finalUrl: currentUrl.toString(), text: "", truncated: true, failure: "too-large", xRobotsTag };
     }
     const read = await readResponseText(response, maxBytes);
     clearTimeout(timeout);
@@ -497,6 +645,7 @@ async function fetchBoundedText(url: URL, fetchImpl: SeoAuditFetch, timeoutMs: n
       finalUrl: currentUrl.toString(),
       text: read.text,
       truncated: read.truncated,
+      xRobotsTag,
       failure: controller.signal.aborted ? "timeout" : read.truncated ? "too-large" : undefined,
     };
   }
@@ -547,11 +696,11 @@ async function cancelBody(response: Response) {
 
 function isKnownAuditEndpoint(path: string) {
   const normalized = normalizePath(path);
-  return normalized === "/robots.txt" || normalized === "/sitemap.xml" || isKnownPublicPath(normalized);
+  return normalized === "/robots.txt" || normalized === "/sitemap.xml" || isLinkAuditPath(normalized);
 }
 
 function isRedirectStatus(status: number) {
-  return status >= 300 && status < 400;
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
 function getMetaValues(html: string, attribute: string, value: string) {
@@ -617,12 +766,6 @@ function decodeHtmlEntities(value: string) {
 
 function decodeXmlEntities(value: string) {
   return decodeHtmlEntities(value).replace(/&apos;/gi, "'");
-}
-
-function collectHeadingText(html: string) {
-  return [...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]\s*>/gi)]
-    .map((match) => cleanText(match[1]))
-    .join(" ");
 }
 
 function getPageTokens(path: string, text: string) {

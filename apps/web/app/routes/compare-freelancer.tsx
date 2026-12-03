@@ -9,6 +9,7 @@ import {
   createRouteMeta,
   isCanonicalIndexableMeta,
 } from "../lib/seo";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import "../styles/services.css";
 
 const comparisonFaqs = [
@@ -31,10 +32,11 @@ const comparisonFaqs = [
 ];
 
 export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/compare/edicut-vs-freelancer"];
   const routeMeta = createRouteMeta(
     args,
-    "EdiCut vs. Freelance Video Editor: Full Comparison | EdiCut",
-    "Compare hiring a freelance video editor vs. EdiCut's managed studio team: cost, 48-hour turnaround, backup coverage, QA review, and revisions.",
+    pageMeta.title,
+    pageMeta.description,
   );
   if (!isCanonicalIndexableMeta(routeMeta, "/compare/edicut-vs-freelancer")) return routeMeta;
   return [

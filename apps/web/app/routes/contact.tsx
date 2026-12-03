@@ -3,14 +3,16 @@ import { useLoaderData, useSearchParams } from "react-router";
 import { ContactSection, PageShell } from "../components/site/Marketing.js";
 import { DEFAULT_CONTACT_EMAIL, getConfiguredContactEmail } from "../lib/contact-email";
 import { submitContactInquiry } from "../lib/contact-intake.server";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { createBreadcrumbStructuredData, createRouteMeta, isCanonicalIndexableMeta } from "../lib/seo";
 import { MessageCircle } from "lucide-react";
 import "../styles/contact.css";
 
 export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/contact"];
   const routeMeta = createRouteMeta(args,
-    "Contact Our Video Editing Team | EdiCut",
-    "Tell EdiCut about your next YouTube, podcast, Shorts, or gaming video. Share your footage, format, and schedule to discuss a suitable editing service and package.",
+    pageMeta.title,
+    pageMeta.description,
   );
   if (!isCanonicalIndexableMeta(routeMeta, "/contact")) return routeMeta;
   return [

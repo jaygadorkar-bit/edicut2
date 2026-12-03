@@ -6,6 +6,7 @@ import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { createBreadcrumbStructuredData, createRouteMeta, getCanonicalSiteOrigin, isCanonicalIndexableMeta } from "../lib/seo";
 import type { SingleVideoPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
@@ -14,9 +15,10 @@ import "../styles/package-prices.css";
 import "../styles/portfolio.css";
 
 export const meta: MetaFunction<typeof loader> = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/portfolio"];
   const routeMeta = createRouteMeta(args,
-    "Video Editing Portfolio & Samples | EdiCut",
-    "See videos edited by EdiCut Team, including talking head, Reels, Shorts, real estate, podcasts, and daily vlogs.",
+    pageMeta.title,
+    pageMeta.description,
   );
   if (!isCanonicalIndexableMeta(routeMeta, "/portfolio")) return routeMeta;
   const origin = getCanonicalSiteOrigin();

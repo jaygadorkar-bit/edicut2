@@ -11,14 +11,15 @@ import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server";
 import { loadServicePackages } from "../lib/service-packages.server";
 import { SERVICE_PAGES } from "../lib/services";
 import { createPromoVideoStructuredData } from "../lib/package-seo";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { createBreadcrumbStructuredData, createFaqStructuredData, createRouteMeta, getCanonicalSiteOrigin, serializeJsonLd } from "../lib/seo";
 import promoVideoStyles from "../styles/promo-video.css?url";
 import "../styles/services.css";
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Video Editing Services for Creators | EdiCut",
-  "Explore EdiCut video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. Compare formats and find the service that fits your next upload.",
-);
+export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/services"];
+  return createRouteMeta(args, pageMeta.title, pageMeta.description);
+};
 
 const heroOrnaments = [
   { Icon: Clapperboard, className: "neo-floating-icon-1 hidden sm:block", style: { top: "15%", left: "9%" }, size: 72 },

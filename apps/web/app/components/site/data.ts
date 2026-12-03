@@ -29,9 +29,9 @@ export const workflow = [
 ];
 
 export const faqs = [
-  ["How does onboarding work?", "We collect your channel style, references, brand assets, and delivery preferences before the first edit starts."],
+  ["How fast can you deliver my edited videos?", "Your very first edit takes up to 48 hours while we dial in your channel’s style and pacing. After that, we deliver first drafts for standard long-form videos—and finished short-form edits—within 24 hours."],
   ["What content types do you edit?", "Talking-head videos, podcasts, gaming, education, vlogs, product reviews, Shorts, Reels, and TikToks."],
   ["What is your revision policy?", "Single-video packages include the listed revision rounds. Monthly editing and revisions use your reserved editing hours. We agree the scope before production starts."],
   ["Can I change my editing package?", "Contact us to discuss a different package for your next project or billing period. We confirm any changes to scope, price, and timing before you pay."],
-  ["Which payment methods can I use?", "Checkout uses Cryptomus for cryptocurrency payments. Choose a supported coin and network on its hosted payment page. Credit cards, debit cards, Apple Pay, and Google Pay are not currently offered at EdiCut checkout."],
+  ["Do I get a dedicated video editor and project manager?", "Yes—you’re paired with a dedicated editor who learns your style, plus a dedicated project manager who takes the workload off your plate by supervising every video end to end so you don’t have to. If your primary editor is ever unavailable, a trained studio backup editor steps in seamlessly so your schedule never stalls."],
 ];

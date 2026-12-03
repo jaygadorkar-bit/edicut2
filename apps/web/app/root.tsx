@@ -30,6 +30,7 @@ import { getDbFromContext } from "./lib/db.server";
 import { getSiteSettingsSnapshot } from "./lib/site-settings.server";
 import { findSeoPageOverride, getSeoAdminSettings } from "./lib/seo-admin.server";
 import type { SeoAdminSettings } from "./lib/seo-admin.server";
+import { getGeoSettings } from "./lib/geo-settings.server";
 import { getAdminToolbarAccess, type AdminToolbarAccess } from "./lib/admin-toolbar-access.server";
 import { getRecaptchaSiteKey } from "./lib/recaptcha.server";
 import { getSupabaseClient } from "./integrations/supabase/client.server";
@@ -154,7 +155,7 @@ async function loadRoot({
     pageOverrides: [],
     redirects: [],
   };
-  const [adminProfile, { pendingOrderCount, unreadEnquiryCount }, siteSettings, seoSettings] = await Promise.all([
+  const [adminProfile, { pendingOrderCount, unreadEnquiryCount }, siteSettings, seoSettings, geoSettings] = await Promise.all([
     isAdminSignedIn && (isAdminPanelPath || url.pathname === "/dashboard/messages")
       ? getAdminProfileImage(getRootDb(), adminUserId || userAdminUserId).then(profile => profile
         ?? (typeof storedAdminImage === "string" && storedAdminImage.startsWith("https://") && storedAdminImage.length <= 2048 && typeof storedAdminEmail === "string"
@@ -187,6 +188,9 @@ async function loadRoot({
           return defaultSeoSettings;
         })
       : defaultSeoSettings,
+    shouldLoadSeoSettings
+      ? getGeoSettings(getSupabaseClient(context) ? null : getRootDb(), context).catch(() => null)
+      : null,
   ]);
 
   const redirectPath = url.pathname.replace(/\/+$/, "") || "/";
@@ -249,6 +253,7 @@ async function loadRoot({
     seoTitleTemplate: seoSettings.globalMetadata.titleTemplate,
     seoDefaultDescription: seoSettings.globalMetadata.defaultDescription,
     seoPageOverride,
+    geoEntity: geoSettings?.entity ?? null,
     promoBarSettings,
     recaptchaSiteKey: getRecaptchaSiteKey(context),
     debugEnabled: isAdminSignedIn && errorDiagnosticsEnabled,
@@ -363,7 +368,7 @@ export default function AppRoot() {
     maintenanceModeEnabled: data.maintenanceModeEnabled,
     appUrl: data.appUrl,
   });
-  const structuredData = serializeJsonLd(createSiteStructuredData(data.appUrl));
+  const structuredData = serializeJsonLd(createSiteStructuredData(data.appUrl, data.geoEntity));
   const useSiteMotion = shouldEnableSiteMotion(location.pathname);
   const navigationKey = navigation.state === "idle"
     ? ""

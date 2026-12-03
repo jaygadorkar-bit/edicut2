@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { PageShell, TrustStrip } from "../components/site/Marketing.js";
 import type { materialSymbolNames } from "../lib/material-symbols";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { createRouteMeta } from "../lib/seo";
 
-export const meta: MetaFunction = (args) => createRouteMeta(args,
-  "Privacy Policy | EdiCut",
-  "Read how EdiCut handles account details, creator project data, source-footage links, billing information, and confidential materials.",
-);
+export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/privacy"];
+  return createRouteMeta(args, pageMeta.title, pageMeta.description);
+};
 
 const sections = [
   {

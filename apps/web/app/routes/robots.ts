@@ -3,16 +3,24 @@ import { getDbFromContext } from "../lib/db.server";
 import { getSiteSettingsSnapshot } from "../lib/site-settings.server";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { resolveWebEnv } from "../lib/context.server";
-import { getCanonicalSiteOrigin, isProductionSiteUrl } from "../lib/seo";
+import { isProductionSiteUrl } from "../lib/seo";
+import { buildRobotsTxtWithGeo } from "../lib/geo";
+import { getGeoSettings } from "../lib/geo-settings.server";
 
 export async function loader({ context }: LoaderFunctionArgs) {
   const db = getSupabaseClient(context) ? null : getDbFromContext(context ?? {});
-  const { searchCrawlingEnabled, maintenanceModeEnabled } = await getSiteSettingsSnapshot(db, context);
+  const [{ searchCrawlingEnabled, maintenanceModeEnabled }, geoSettings] = await Promise.all([
+    getSiteSettingsSnapshot(db, context),
+    getGeoSettings(db, context).catch(() => undefined),
+  ]);
   const appUrl = resolveWebEnv(context).APP_URL;
   const disallowCrawling = !searchCrawlingEnabled || maintenanceModeEnabled || !isProductionSiteUrl(appUrl);
-  const body = disallowCrawling
-    ? "User-agent: *\nDisallow: /\n"
-    : `User-agent: *\nAllow: /\nSitemap: ${getCanonicalSiteOrigin(appUrl)}/sitemap.xml\n`;
+  const body = buildRobotsTxtWithGeo({
+    crawlingEnabled: searchCrawlingEnabled,
+    maintenanceModeEnabled,
+    appUrl,
+    geoSettings,
+  });
 
   return new Response(body, {
     headers: {

@@ -185,6 +185,65 @@ export async function signUpload(params: Record<string, string | number>, apiSec
   return sha1Hex(`${signatureBase}${apiSecret}`);
 }
 
+export async function uploadOgImageToCloudinary(file: File, pagePath: string, context?: CloudinaryEnv) {
+  const env = await requireCloudinaryEnv(context, "image");
+
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    throw new Error("OG preview images must be PNG, JPEG, or WebP.");
+  }
+  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    throw new Error("OG preview image must be between 1 byte and 5 MB.");
+  }
+
+  const normalizedSlug = pagePath === "/"
+    ? "home"
+    : pagePath
+      .replace(/^\/+|\/+$/g, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "--")
+      .slice(0, 100) || "page";
+
+  const timestamp = Math.round(Date.now() / 1000);
+  const uploadParams = {
+    folder: "edicut/seo/og",
+    invalidate: "true",
+    overwrite: "true",
+    public_id: normalizedSlug,
+    timestamp,
+  };
+  const signature = await signUpload(uploadParams, env.apiSecret);
+  const formData = new FormData();
+
+  formData.set("file", file);
+  formData.set("api_key", env.apiKey);
+  formData.set("folder", uploadParams.folder);
+  formData.set("invalidate", uploadParams.invalidate);
+  formData.set("overwrite", uploadParams.overwrite);
+  formData.set("public_id", uploadParams.public_id);
+  formData.set("timestamp", String(timestamp));
+  formData.set("signature", signature);
+
+  const response = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${env.cloudName}/image/upload`, {
+    method: "POST",
+    body: formData,
+  }, UPLOAD_FETCH_TIMEOUT_MS);
+
+  const result = await response.json() as Partial<CloudinaryImageResource> & { error?: { message?: string } };
+
+  if (!response.ok || !result.secure_url || !result.public_id) {
+    throw new Error(result.error?.message || "Cloudinary OG image upload failed.");
+  }
+
+  return {
+    public_id: result.public_id,
+    secure_url: result.secure_url,
+    bytes: result.bytes || file.size,
+    width: result.width,
+    height: result.height,
+    format: result.format || "png",
+    created_at: result.created_at,
+  } satisfies CloudinaryImageResource;
+}
+
 export async function uploadPackageImageToCloudinary(file: File, context?: CloudinaryEnv) {
   const env = await requireCloudinaryEnv(context, "image");
 

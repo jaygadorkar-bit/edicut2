@@ -11,11 +11,11 @@
 .package-price-display--card .package-price-display__regular { font-size: .75rem; }
 .package-price-display--card .package-price-display__unit { font-size: .625rem; }
 .package-price-display--card .package-price-display__badge { padding: .12rem .3rem; font-size: .6rem; }
-.package-price-display--compact { gap: .25rem; }
-.package-price-display--compact .package-price-display__current { font-size: .95rem; }
-.package-price-display--compact .package-price-display__regular { font-size: .72rem; }
-.package-price-display--compact .package-price-display__unit { font-size: .6875rem; }
-.package-price-display--compact .package-price-display__badge { padding: .1rem .35rem; font-size: .625rem; }
+.package-price-display--compact { flex-wrap: nowrap; align-items: center; gap: .35rem; }
+.package-price-display--compact .package-price-display__current { font-size: 1.75rem; line-height: .95; }
+.package-price-display--compact .package-price-display__regular { font-size: .75rem; line-height: 1.1; }
+.package-price-display--compact .package-price-display__unit { font-size: .72rem; line-height: 1.15; }
+.package-price-display--compact .package-price-display__badge { padding: .14rem .38rem; font-size: .625rem; }
 .package-price-display--summary { justify-content: flex-end; text-align: right; }
 .package-price-display--summary .package-price-display__current { font-size: 1.8rem; }
 .package-price-display--portfolio { gap: .65rem; }

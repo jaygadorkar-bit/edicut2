@@ -13,6 +13,7 @@ import {
   createRouteMeta,
   isCanonicalIndexableMeta,
 } from "../lib/seo";
+import { getYoutubeCostGuideDescription, PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { formatPackagePrice, SHORT_FORM_PACKAGE_SLUG } from "../lib/subscriptions";
 import "../styles/services.css";
 
@@ -45,10 +46,11 @@ export const meta: MetaFunction<typeof loader> = (args) => {
   const packages = args.loaderData?.packages ?? [];
   const shortForm = packages.find((item) => item.slug === SHORT_FORM_PACKAGE_SLUG);
   const startLabel = shortForm ? formatPackagePrice(shortForm.basePrice) : "$40";
+  const pageMeta = PUBLIC_PAGE_META["/youtube-video-editing-cost"];
   const routeMeta = createRouteMeta(
     args,
-    "YouTube Video Editing Cost Guide & Estimator | EdiCut",
-    `How much does YouTube and Shorts video editing cost? Compare per-video rates starting from ${startLabel}, monthly plans, and estimate your budget.`,
+    pageMeta.title,
+    getYoutubeCostGuideDescription(startLabel),
   );
   if (!isCanonicalIndexableMeta(routeMeta, "/youtube-video-editing-cost")) return routeMeta;
   return [

@@ -1,8 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Form, Link } from "react-router";
+import { Form, Link, useFetcher } from "react-router";
 import { Select } from "../Select";
+import { SeoGeoSection } from "./SeoGeoSection";
+import { capturePageOgPng } from "../../lib/og-capture.client";
 import { evaluateSeoContentScore } from "../../lib/seo-content-score";
+import type { GeoSettings } from "../../lib/geo";
+import type { GeoTechnicalAuditResult } from "../../lib/geo-audit.server";
+import type { SeoTechnicalAudit } from "../../lib/seo-audit.server";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -131,6 +136,7 @@ export type SeoAiDiscoveryInfo = {
 /** Route action intent values accepted by this panel's React Router Forms. */
 export type SeoManagerActionIntent =
   | "run-audit"
+  | "run-geo-audit"
   | "save-global-settings"
   | "save-page-metadata"
   | "delete-page-metadata"
@@ -140,7 +146,9 @@ export type SeoManagerActionIntent =
   | "dismiss-404"
   | "clear-404s"
   | "generate-indexnow-key"
-  | "ping-indexnow";
+  | "ping-indexnow"
+  | "save-geo-crawlers"
+  | "save-geo-entity";
 
 /** Form fields posted by save-page-metadata. Values arrive as strings in FormData. */
 export type SaveSeoPageMetadataPayload = {
@@ -193,12 +201,15 @@ export type SeoManagerPanelProps = {
   indexNow?: SeoIndexNowStatus;
   aiDiscovery?: SeoAiDiscoveryInfo;
   globalSettings?: SeoGlobalSettings;
+  geoSettings?: GeoSettings;
+  geoAudit?: GeoTechnicalAuditResult | null;
   lastAuditAt?: string;
+  healthCoverage?: SeoTechnicalAudit["limits"] & { totalFindings: number };
   feedback?: SeoManagerFeedback;
   isSubmitting?: boolean;
 };
 
-type Section = "overview" | "pages" | "health" | "redirects" | "indexing" | "search-console" | "internal-links";
+type Section = "overview" | "pages" | "health" | "redirects" | "indexing" | "geo" | "search-console" | "internal-links";
 
 const sections: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: "overview", label: "Overview", icon: Gauge },
@@ -206,6 +217,7 @@ const sections: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: "health", label: "Health checks", icon: ListChecks },
   { id: "redirects", label: "Redirects / 404s", icon: ArrowUpRight },
   { id: "indexing", label: "AI & Indexing", icon: Zap },
+  { id: "geo", label: "GEO", icon: Sparkles },
   { id: "search-console", label: "Search Console", icon: BarChart3 },
   { id: "internal-links", label: "Internal links", icon: Link2 },
 ];
@@ -228,6 +240,19 @@ function dateLabel(value: string | undefined) {
 
 function safeInternalPath(value: string) {
   return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/";
+}
+
+function resolveSocialPreviewSrc(value: string | undefined) {
+  if (!value) return "";
+  try {
+    const url = new URL(value, "https://edicut.com/");
+    if ((url.hostname === "edicut.com" || url.hostname === "www.edicut.com") && url.pathname.startsWith("/images/")) {
+      return `${url.pathname}${url.search}`;
+    }
+  } catch {
+    // Fall through to raw value
+  }
+  return value;
 }
 
 function MetricCard({ label, value, previous, icon: Icon }: {
@@ -267,25 +292,46 @@ export function SeoManagerPanel({
   indexNow,
   aiDiscovery,
   globalSettings,
+  geoSettings,
+  geoAudit,
   lastAuditAt,
+  healthCoverage,
   feedback,
   isSubmitting = false,
 }: SeoManagerPanelProps) {
   const [section, setSection] = useState<Section>("overview");
+  const [healthQuery, setHealthQuery] = useState("");
+  const [healthSeverity, setHealthSeverity] = useState("all");
   const [redirectSourcePath, setRedirectSourcePath] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [selectedPageId, setSelectedPageId] = useState(pages[0]?.id ?? "");
   const page = pages.find((item) => item.id === selectedPageId) ?? pages[0];
-  const effectivePage = page ? {
+  const savedEffectivePage = page ? {
     title: page.overrides.title ?? page.defaults.title,
     description: page.overrides.description ?? page.defaults.description,
     canonicalUrl: page.overrides.canonicalUrl ?? page.defaults.canonicalUrl,
     indexable: page.overrides.indexable ?? page.defaults.indexable,
-    focusKeyword: page.overrides.focusKeyword ?? page.defaults.focusKeyword,
+    focusKeyword: page.overrides.focusKeyword ?? page.defaults.focusKeyword ?? "",
     socialTitle: page.overrides.socialTitle ?? page.overrides.title ?? page.defaults.socialTitle ?? page.defaults.title,
     socialDescription: page.overrides.socialDescription ?? page.overrides.description ?? page.defaults.socialDescription ?? page.defaults.description,
-    socialImageUrl: page.overrides.socialImageUrl ?? page.defaults.socialImageUrl,
+    socialImageUrl: page.overrides.socialImageUrl ?? page.defaults.socialImageUrl ?? "",
   } : undefined;
+  const pageDraftSignature = page && savedEffectivePage
+    ? JSON.stringify([page.id, savedEffectivePage])
+    : "";
+  const [draft, setDraft] = useState(savedEffectivePage);
+  const lastSyncedSignatureRef = useRef(pageDraftSignature);
+  if (lastSyncedSignatureRef.current !== pageDraftSignature) {
+    lastSyncedSignatureRef.current = pageDraftSignature;
+    setDraft(savedEffectivePage);
+  }
+  useEffect(() => {
+    setDraft(savedEffectivePage);
+    // Sync when selected page or persisted loader data updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageDraftSignature]);
+  const effectivePage = draft ?? savedEffectivePage;
+  const hasSavedOverride = Boolean(page && Object.keys(page.overrides).length > 0);
   const contentScore = page && effectivePage
     ? evaluateSeoContentScore({
         path: page.path,
@@ -299,10 +345,80 @@ export function SeoManagerPanel({
         socialImageUrl: effectivePage.socialImageUrl,
       })
     : null;
+  const ogFetcher = useFetcher<{
+    feedback?: SeoManagerFeedback;
+    regeneratedPageId?: string;
+    regeneratedSocialImageUrl?: string;
+  }>();
+  const [ogPhase, setOgPhase] = useState<"idle" | "capturing" | "uploading">("idle");
+  const [ogClientError, setOgClientError] = useState<string | null>(null);
+  const [ogLocalPreview, setOgLocalPreview] = useState<{ pageId: string; url: string } | null>(null);
+  const ogFetcherWasBusyRef = useRef(false);
+
+  useEffect(() => () => {
+    if (ogLocalPreview?.url) URL.revokeObjectURL(ogLocalPreview.url);
+  }, [ogLocalPreview]);
+
+  useEffect(() => {
+    if (ogFetcher.state !== "idle") {
+      ogFetcherWasBusyRef.current = true;
+      return;
+    }
+    if (ogFetcherWasBusyRef.current) {
+      ogFetcherWasBusyRef.current = false;
+      setOgPhase("idle");
+      if (ogFetcher.data?.regeneratedSocialImageUrl && ogFetcher.data.regeneratedPageId === page?.id) {
+        const freshUrl = ogFetcher.data.regeneratedSocialImageUrl;
+        setDraft((current) => current ? { ...current, socialImageUrl: freshUrl } : current);
+        setOgLocalPreview((current) => {
+          if (current?.url) URL.revokeObjectURL(current.url);
+          return null;
+        });
+      }
+    }
+  }, [ogFetcher.state, ogFetcher.data, page?.id]);
+
+  const isRegeneratingOg = ogPhase !== "idle" || ogFetcher.state !== "idle";
+
+  const handleRegenerateOgImage = async () => {
+    if (!page || isRegeneratingOg || isSubmitting) return;
+    setOgClientError(null);
+    setOgPhase("capturing");
+    try {
+      const file = await capturePageOgPng(page.path);
+      const blobUrl = URL.createObjectURL(file);
+      setOgLocalPreview((previous) => {
+        if (previous?.url) URL.revokeObjectURL(previous.url);
+        return { pageId: page.id, url: blobUrl };
+      });
+      const formData = new FormData();
+      formData.set("intent", "regenerate-og-image");
+      formData.set("pageId", page.id);
+      formData.set("ogImage", file);
+      setOgPhase("uploading");
+      ogFetcher.submit(formData, { method: "post", encType: "multipart/form-data" });
+    } catch (error) {
+      setOgPhase("idle");
+      setOgClientError(error instanceof Error ? error.message : "Could not capture the latest page view.");
+    }
+  };
+
+  const activeFeedback: SeoManagerFeedback | undefined = ogClientError
+    ? { kind: "error", message: ogClientError }
+    : ogFetcher.data?.feedback ?? feedback;
+  const previewImageSrc = ogLocalPreview?.pageId === page?.id
+    ? ogLocalPreview.url
+    : resolveSocialPreviewSrc(effectivePage?.socialImageUrl);
+
   const errors = findings.filter((item) => item.severity === "error").length;
   const warnings = findings.filter((item) => item.severity === "warning").length;
   const notices = findings.filter((item) => item.severity === "notice").length;
   const hasAudit = Boolean(lastAuditAt);
+  const healthSearch = healthQuery.trim().toLowerCase();
+  const visibleFindings = section === "health" ? findings.filter((finding) =>
+    (healthSeverity === "all" || finding.severity === healthSeverity)
+    && (!healthSearch || [finding.title, finding.detail, finding.pagePath].some((value) => value?.toLowerCase().includes(healthSearch))),
+  ) : [];
 
   return (
     <div className="seo-manager mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-5 sm:px-6 lg:px-8">
@@ -318,7 +434,7 @@ export function SeoManagerPanel({
         </Form>
       </header>
 
-      {feedback ? <p role={feedback.kind === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${feedback.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{feedback.message}</p> : null}
+      {activeFeedback ? <p role={activeFeedback.kind === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${activeFeedback.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{activeFeedback.message}</p> : null}
 
       <nav aria-label="SEO sections" className="rounded-2xl border border-[#e2e8ef] bg-white p-1.5 shadow-sm">
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="SEO tools">
@@ -383,24 +499,55 @@ export function SeoManagerPanel({
           {!page ? <section className={cardClass}><h2 className="text-lg font-black text-[#172838]">Page metadata</h2><div className="mt-4"><EmptyState>No pages are available to edit yet.</EmptyState></div></section> : <>
             <div className={cardClass}>
               <label className="block max-w-xl text-sm font-bold text-[#34495d]" htmlFor="seo-page-select">Choose a page</label>
-              <Select id="seo-page-select" className={fieldClass} value={page.id} onChange={(event) => setSelectedPageId(event.currentTarget.value)}>
-                {pages.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.path}</option>)}
-              </Select>
+              <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <Select id="seo-page-select" className={`${fieldClass} mt-0 max-w-xl flex-1`} value={page.id} onChange={(event) => setSelectedPageId(event.currentTarget.value)}>
+                  {pages.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.path}</option>)}
+                </Select>
+                <a
+                  href={safeInternalPath(page.path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${secondaryButtonClass} shrink-0`}
+                >
+                  Visit page <ExternalLink size={15} aria-hidden="true" />
+                </a>
+              </div>
             </div>
             <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,.75fr)]">
               <section className={cardClass} aria-labelledby="seo-page-editor-title">
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="seo-page-editor-title" className="text-lg font-black text-[#172838]">Search metadata</h2><p className="mt-1 text-sm text-[#687583]">Edit what search engines and social platforms receive for this page.</p></div><code className="rounded-lg bg-[#f1f5f8] px-2.5 py-1.5 text-xs text-[#40566a]">{page.path}</code></div>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 id="seo-page-editor-title" className="text-lg font-black text-[#172838]">Search metadata</h2>
+                    <p className="mt-1 text-sm text-[#687583]">Showing the current active metadata for this page. Edit any field and save to update it.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${hasSavedOverride ? "bg-indigo-50 text-indigo-800" : "bg-[#f1f5f8] text-[#5f6f7f]"}`}>
+                      {hasSavedOverride ? "Custom override" : "Page default"}
+                    </span>
+                    <code className="rounded-lg bg-[#f1f5f8] px-2.5 py-1.5 text-xs text-[#40566a]">{page.path}</code>
+                  </div>
+                </div>
                 <Form key={page.id} method="post" className="mt-5 space-y-4">
                   <input type="hidden" name="intent" value="save-page-metadata" /><input type="hidden" name="pageId" value={page.id} />
-                  <label className="block text-sm font-bold text-[#34495d]">SEO title<input className={fieldClass} name="title" defaultValue={page.overrides.title ?? ""} maxLength={70} aria-describedby="seo-title-guidance" disabled={isSubmitting} /><span id="seo-title-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{page.overrides.title?.length ?? 0} of 70 characters · Leave blank to use the page’s current title{page.defaults.title ? `: ${page.defaults.title}` : ""}.</span></label>
-                  <label className="block text-sm font-bold text-[#34495d]">Meta description<textarea className={fieldClass} name="description" defaultValue={page.overrides.description ?? ""} rows={3} maxLength={320} aria-describedby="seo-description-guidance" disabled={isSubmitting} /><span id="seo-description-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{page.overrides.description?.length ?? 0} of 320 characters · Leave blank to use the page’s current description{page.defaults.description ? `: ${page.defaults.description}` : ""}.</span></label>
-                  <label className="block text-sm font-bold text-[#34495d]">Canonical URL<input className={fieldClass} type="url" name="canonicalUrl" defaultValue={page.overrides.canonicalUrl ?? ""} maxLength={2048} aria-describedby="seo-canonical-guidance" disabled={isSubmitting} /><span id="seo-canonical-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Leave blank to use the page’s current canonical URL{page.defaults.canonicalUrl ? `: ${page.defaults.canonicalUrl}` : ""}.</span></label>
-                  <label className="block text-sm font-bold text-[#34495d]">Focus keyword<input className={fieldClass} name="focusKeyword" defaultValue={page.overrides.focusKeyword ?? ""} maxLength={100} aria-describedby="seo-keyword-guidance" disabled={isSubmitting} /><span id="seo-keyword-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Leave blank to use the page’s current value{page.defaults.focusKeyword ? `: ${page.defaults.focusKeyword}` : ""}.</span></label>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-[#f6f8fa] p-3 text-sm font-bold text-[#34495d]"><input type="checkbox" name="indexable" defaultChecked={effectivePage?.indexable ?? false} className="h-4 w-4 accent-[#6557d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7161df]" disabled={isSubmitting} />Allow this page to appear in search results</label>
+                  <label className="block text-sm font-bold text-[#34495d]">SEO title<input className={fieldClass} name="title" value={effectivePage?.title ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, title: value } : current); }} maxLength={70} aria-describedby="seo-title-guidance" disabled={isSubmitting} /><span id="seo-title-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{effectivePage?.title.length ?? 0} of 70 characters (30–60 ideal for Google SERPs).</span></label>
+                  <label className="block text-sm font-bold text-[#34495d]">Meta description<textarea className={fieldClass} name="description" value={effectivePage?.description ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, description: value } : current); }} rows={3} maxLength={320} aria-describedby="seo-description-guidance" disabled={isSubmitting} /><span id="seo-description-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{effectivePage?.description.length ?? 0} of 320 characters (110–160 optimal snippet length).</span></label>
+                  <label className="block text-sm font-bold text-[#34495d]">Canonical URL<input className={fieldClass} type="url" name="canonicalUrl" value={effectivePage?.canonicalUrl ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, canonicalUrl: value } : current); }} maxLength={2048} aria-describedby="seo-canonical-guidance" disabled={isSubmitting} /><span id="seo-canonical-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Preferred HTTPS URL on edicut.com for search engines.</span></label>
+                  <label className="block text-sm font-bold text-[#34495d]">Focus keyword<input className={fieldClass} name="focusKeyword" value={effectivePage?.focusKeyword ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, focusKeyword: value } : current); }} maxLength={100} aria-describedby="seo-keyword-guidance" disabled={isSubmitting} /><span id="seo-keyword-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Primary keyword evaluated by the Content SEO score above.</span></label>
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-[#f6f8fa] p-3 text-sm font-bold text-[#34495d]"><input type="checkbox" name="indexable" checked={effectivePage?.indexable ?? false} onChange={(event) => { const checked = event.currentTarget.checked; setDraft((current) => current ? { ...current, indexable: checked } : current); }} className="h-4 w-4 accent-[#6557d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7161df]" disabled={isSubmitting} />Allow this page to appear in search results</label>
                   <fieldset className="space-y-4 rounded-xl border border-[#e4eaf0] p-4"><legend className="px-1 text-sm font-black text-[#24384b]">Social sharing metadata</legend>
-                    <label className="block text-sm font-bold text-[#34495d]">Social title<input className={fieldClass} name="socialTitle" defaultValue={page.overrides.socialTitle ?? ""} maxLength={120} aria-describedby="seo-social-title-guidance" disabled={isSubmitting} /><span id="seo-social-title-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Leave blank to use the page’s current social title.</span></label>
-                    <label className="block text-sm font-bold text-[#34495d]">Social description<textarea className={fieldClass} name="socialDescription" defaultValue={page.overrides.socialDescription ?? ""} rows={2} maxLength={320} aria-describedby="seo-social-description-guidance" disabled={isSubmitting} /><span id="seo-social-description-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Leave blank to use the page’s current social description.</span></label>
-                    <label className="block text-sm font-bold text-[#34495d]">Social image URL<input className={fieldClass} type="url" name="socialImageUrl" defaultValue={page.overrides.socialImageUrl ?? ""} maxLength={2048} aria-describedby="seo-social-image-guidance" disabled={isSubmitting} /><span id="seo-social-image-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Leave blank to use the page’s current social image.</span></label>
+                    <label className="block text-sm font-bold text-[#34495d]">Social title<input className={fieldClass} name="socialTitle" value={effectivePage?.socialTitle ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, socialTitle: value } : current); }} maxLength={70} aria-describedby="seo-social-title-guidance" disabled={isSubmitting} /><span id="seo-social-title-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{effectivePage?.socialTitle.length ?? 0} of 70 characters · Used in Open Graph and X/Twitter cards.</span></label>
+                    <label className="block text-sm font-bold text-[#34495d]">Social description<textarea className={fieldClass} name="socialDescription" value={effectivePage?.socialDescription ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, socialDescription: value } : current); }} rows={2} maxLength={200} aria-describedby="seo-social-description-guidance" disabled={isSubmitting} /><span id="seo-social-description-guidance" className="mt-1 block text-xs font-normal text-[#687583]">{effectivePage?.socialDescription.length ?? 0} of 200 characters · Shown in social link previews.</span></label>
+                    <div className="block text-sm font-bold text-[#34495d]">
+                      <label htmlFor="seo-social-image-url">Social image URL</label>
+                      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input id="seo-social-image-url" className={`${fieldClass} mt-0 flex-1`} type="url" name="socialImageUrl" value={effectivePage?.socialImageUrl ?? ""} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => current ? { ...current, socialImageUrl: value } : current); }} maxLength={2048} aria-describedby="seo-social-image-guidance" disabled={isSubmitting || isRegeneratingOg} />
+                        <button type="button" className={`${secondaryButtonClass} shrink-0`} onClick={handleRegenerateOgImage} disabled={isSubmitting || isRegeneratingOg}>
+                          <RefreshCw size={15} className={isRegeneratingOg ? "animate-spin" : ""} aria-hidden="true" />
+                          {ogPhase === "capturing" ? "Capturing view…" : ogPhase === "uploading" || ogFetcher.state !== "idle" ? "Uploading…" : "Regenerate OG image"}
+                        </button>
+                      </div>
+                      <span id="seo-social-image-guidance" className="mt-1 block text-xs font-normal text-[#687583]">Captures a fresh 1200×630 PNG of this page’s latest public view, uploads it to Cloudinary, and updates the social preview.</span>
+                    </div>
                   </fieldset>
                   <div className="flex flex-wrap gap-2"><button className={primaryButtonClass} disabled={isSubmitting}><Check size={15} aria-hidden="true" />Save page metadata</button></div>
                 </Form>
@@ -450,13 +597,78 @@ export function SeoManagerPanel({
                   </section>
                 ) : null}
                 <section className={cardClass} aria-labelledby="seo-search-preview-title"><div className="flex items-center gap-2"><Search size={17} className="text-[#6557d8]" aria-hidden="true" /><h2 id="seo-search-preview-title" className="text-base font-black text-[#172838]">Search preview</h2></div><div className="mt-4 rounded-xl border border-[#e2e8ef] bg-white p-4"><p className="truncate text-xs text-[#51723f]">{effectivePage?.canonicalUrl || `Current page URL · ${page.path}`}</p><p className="mt-1 line-clamp-2 text-lg leading-6 text-[#1a0dab]">{effectivePage?.title || "Uses the page’s current title"}</p><p className="mt-1 line-clamp-3 text-sm leading-5 text-[#4d5156]">{effectivePage?.description || "Uses the page’s current description"}</p></div></section>
-                <section className={cardClass} aria-labelledby="seo-social-preview-title"><div className="flex items-center gap-2"><ExternalLink size={17} className="text-[#6557d8]" aria-hidden="true" /><h2 id="seo-social-preview-title" className="text-base font-black text-[#172838]">Social preview</h2></div><div className="mt-4 overflow-hidden rounded-xl border border-[#e2e8ef] bg-white"><div className="flex aspect-[1.91/1] items-center justify-center bg-[#f2f5f8] text-sm text-[#7a8794]">{effectivePage?.socialImageUrl ? <img src={effectivePage.socialImageUrl} alt="Social sharing preview" className="h-full w-full object-cover" /> : "Uses the page’s current social image"}</div><div className="p-3"><p className="text-xs uppercase tracking-wide text-[#718090]">{effectivePage?.canonicalUrl || `Current page URL · ${page.path}`}</p><p className="mt-1 line-clamp-2 text-sm font-bold text-[#24384b]">{effectivePage?.socialTitle || "Uses the page’s current social title"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-[#687583]">{effectivePage?.socialDescription || "Uses the page’s current social description"}</p></div></div></section>
+                <section className={cardClass} aria-labelledby="seo-social-preview-title">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2"><ExternalLink size={17} className="text-[#6557d8]" aria-hidden="true" /><h2 id="seo-social-preview-title" className="text-base font-black text-[#172838]">Social preview</h2></div>
+                    <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#d9e2eb] bg-white px-2.5 py-1 text-xs font-bold text-[#34495d] transition hover:bg-[#f5f7fa] disabled:cursor-not-allowed disabled:opacity-60" onClick={handleRegenerateOgImage} disabled={isSubmitting || isRegeneratingOg}>
+                      <RefreshCw size={13} className={isRegeneratingOg ? "animate-spin" : ""} aria-hidden="true" />
+                      {isRegeneratingOg ? "Refreshing…" : "Refresh OG"}
+                    </button>
+                  </div>
+                  <div className="mt-4 overflow-hidden rounded-xl border border-[#e2e8ef] bg-white"><div className="flex aspect-[1.91/1] items-center justify-center bg-[#f2f5f8] text-sm text-[#7a8794]">{previewImageSrc ? <img src={previewImageSrc} alt="Social sharing preview" className="h-full w-full object-cover" /> : "Uses the page’s current social image"}</div><div className="p-3"><p className="text-xs uppercase tracking-wide text-[#718090]">{effectivePage?.canonicalUrl || `Current page URL · ${page.path}`}</p><p className="mt-1 line-clamp-2 text-sm font-bold text-[#24384b]">{effectivePage?.socialTitle || "Uses the page’s current social title"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-[#687583]">{effectivePage?.socialDescription || "Uses the page’s current social description"}</p></div></div>
+                </section>
               </div>
             </div>
           </>}
         </section> : null}
 
-        {section === "health" ? <section className={cardClass} aria-label="SEO health checks"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-black text-[#172838]">Health checks</h2><p className="mt-1 text-sm text-[#687583]">Review crawlability and metadata findings from the latest scan.</p></div><span className="rounded-full bg-[#f1f5f8] px-3 py-1 text-xs font-bold text-[#5f6f7f]">{findings.length} findings</span></div><div className="mt-4">{findings.length ? <ul className="divide-y divide-[#e8edf2]">{findings.map((finding) => <li key={finding.id} className="grid gap-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start"><span className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg ${finding.severity === "error" ? "bg-red-50 text-red-700" : finding.severity === "warning" ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-blue-800"}`} aria-hidden="true"><CircleAlert size={17} /></span><div className="min-w-0"><h3 className="text-sm font-black text-[#24384b]">{finding.title}</h3><p className="mt-1 text-sm leading-6 text-[#687583]">{finding.detail}</p>{finding.recommendation ? <p className="mt-2 text-sm leading-6 text-[#34495d]"><strong>Recommended:</strong> {finding.recommendation}</p> : null}</div><span className="text-xs font-bold capitalize text-[#657384]">{finding.pagePath ? `${finding.severity} · ${finding.pagePath}` : finding.severity}</span></li>)}</ul> : <EmptyState>No health findings are available. Run a health check to review pages.</EmptyState>}</div></section> : null}
+        {section === "health" ? (
+          <section className={cardClass} aria-labelledby="seo-health-title">
+            <h2 id="seo-health-title" className="text-lg font-black text-[#172838]">Health checks</h2>
+            {healthCoverage ? (
+              <p className="mt-1 text-sm leading-6 text-[#687583]">
+                Scanned {healthCoverage.auditedPageCount} of {healthCoverage.requestedPageCount} public pages.
+                {healthCoverage.extraLinkChecks > 0 ? ` Additional link targets checked: ${healthCoverage.extraLinkChecks}.` : ""}
+                {healthCoverage.uncheckedLinkTargets > 0 ? ` Link targets outside the scan limit: ${healthCoverage.uncheckedLinkTargets}.` : ""}
+                {healthCoverage.truncatedHtmlPages > 0 ? ` Pages exceeding the HTML read limit: ${healthCoverage.truncatedHtmlPages}.` : ""}
+              </p>
+            ) : null}
+            {findings.length > 0 ? (
+              <>
+                <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                  <label className="text-sm font-bold text-[#34495d]">
+                    Search findings
+                    <input type="search" className={fieldClass} value={healthQuery} onChange={(event) => setHealthQuery(event.currentTarget.value)} placeholder="Page path or issue" />
+                  </label>
+                  <label className="text-sm font-bold text-[#34495d]">
+                    Severity
+                    <Select className={fieldClass} value={healthSeverity} onChange={(event) => setHealthSeverity(event.currentTarget.value)}>
+                      <option value="all">All severities</option>
+                      <option value="error">Errors</option>
+                      <option value="warning">Warnings</option>
+                      <option value="notice">Notices</option>
+                    </Select>
+                  </label>
+                </div>
+                <p role="status" className="mt-3 text-sm text-[#34495d]">
+                  Showing {visibleFindings.length} of {findings.length} findings.
+                  {healthCoverage && healthCoverage.totalFindings > findings.length ? ` The scan found ${healthCoverage.totalFindings} total.` : ""}
+                </p>
+              </>
+            ) : null}
+            <div className="mt-4">
+              {visibleFindings.length > 0 ? (
+                <ul className="divide-y divide-[#e8edf2]">
+                  {visibleFindings.map((finding) => (
+                    <li key={finding.id} className="grid gap-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
+                      <span className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg ${finding.severity === "error" ? "bg-red-50 text-red-700" : finding.severity === "warning" ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-blue-800"}`} aria-hidden="true"><CircleAlert size={17} /></span>
+                      <div className="min-w-0">
+                        <p className="break-words text-xs font-bold text-[#657384]"><span className="capitalize">{finding.severity}</span>{finding.pagePath ? ` · ${finding.pagePath}` : ""}</p>
+                        <h3 className="mt-1 text-sm font-black text-[#24384b]">{finding.title}</h3>
+                        <p className="mt-1 break-words text-sm leading-6 text-[#687583]">{finding.detail}</p>
+                        {finding.recommendation ? <p className="mt-2 text-sm leading-6 text-[#34495d]">{finding.recommendation}</p> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : findings.length > 0 ? (
+                <EmptyState>No findings match these filters. Try a different search or severity.</EmptyState>
+              ) : (
+                <EmptyState>{hasAudit ? "The latest scan found no SEO issues." : "Run a health check to review the live site."}</EmptyState>
+              )}
+            </div>
+          </section>
+        ) : null}
 
         {section === "redirects" ? <section className="space-y-5" aria-label="Redirects and not-found requests">
           <section className={cardClass} aria-labelledby="seo-add-redirect-title">
@@ -579,6 +791,19 @@ export function SeoManagerPanel({
             </div>
           </section>
         </section> : null}
+
+        {section === "geo" ? (
+          <SeoGeoSection
+            key={geoSettings ? JSON.stringify(geoSettings) : "default-geo"}
+            pages={pages}
+            selectedPageId={selectedPageId}
+            onSelectPageId={setSelectedPageId}
+            geoSettings={geoSettings}
+            geoAudit={geoAudit}
+            allowIndexing={globalSettings?.allowIndexing ?? true}
+            isSubmitting={isSubmitting}
+          />
+        ) : null}
 
         {section === "search-console" ? <section className="space-y-5" aria-label="Search Console">
           {searchConsole.status === "connected" ? <>

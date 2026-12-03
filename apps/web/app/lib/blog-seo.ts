@@ -1,5 +1,6 @@
 import type { MetaDescriptor } from "react-router";
 import type { BlogPost } from "./blog";
+import { PUBLIC_PAGE_META } from "./public-page-meta";
 import { createFaqStructuredData, createPageMeta, createSiteStructuredData, getCanonicalSiteOrigin, getSafeSocialImageUrl, serializeJsonLd, type SeoMetaPageOverride, type SeoRouteArgs } from "./seo";
 
 type BlogSeoContext = {
@@ -12,9 +13,8 @@ type BlogSeoContext = {
   pageOverride?: SeoMetaPageOverride | null;
 };
 
-const BLOG_TITLE = "Video Editing Guides & Studio Insights | EdiCut Blog";
-const BLOG_DESCRIPTION =
-  "Explore EdiCut’s video editing guides and studio insights: choose an editing partner, plan your brief, repurpose videos, and understand our service.";
+const BLOG_TITLE = PUBLIC_PAGE_META["/blog"].title;
+const BLOG_DESCRIPTION = PUBLIC_PAGE_META["/blog"].description;
 
 function blogMeta(title: string, description: string, imagePath: string, imageAlt: string, context: BlogSeoContext, ogType = "article", publishedAt?: string, socialImagePath = imagePath): MetaDescriptor[] {
   const base = createPageMeta(title, description, {

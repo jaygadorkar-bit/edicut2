@@ -17,12 +17,16 @@ import { toPublicAdminUser } from "../lib/admin-public";
 import { requireAdminUser, getAdminSession, commitAdminSession } from "../lib/session.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import { DEFAULT_PUBLIC_SITE_ORIGIN, DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE, SOCIAL_PREVIEW_IMAGE_PATH, applySeoTitleTemplate, getCanonicalUrl, shouldIndexPage } from "../lib/seo";
+import { uploadOgImageToCloudinary } from "../lib/cloudinary.server";
 import { PUBLIC_PAGE_PATHS } from "../lib/public-pages";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import { SERVICE_PAGES } from "../lib/services";
 import { BLOG_POSTS } from "../lib/blog";
 import { getPricingPackages, publicPricingPackages, configuredEditingPackage, configuredPublicEditingPackages } from "../lib/pricing.server";
+import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
+import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
+import { getPackageFocusKeyword, getPackageSeoDescription, getPackageSeoTitle } from "../lib/package-seo";
 import { getPricingCatalogMeta } from "../lib/pricing-seo";
-import { formatPackagePrice, formatVideoRange, getIncludedEditorCount, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
 import { resolveWebEnv } from "../lib/context.server";
 import { getSiteSettingsSnapshot, saveSearchCrawlingEnabled } from "../lib/site-settings.server";
 import {
@@ -39,10 +43,14 @@ import {
   type SeoRedirectStatus,
 } from "../lib/seo-admin.server";
 import { runSeoTechnicalAudit } from "../lib/seo-audit.server";
+import { GEO_AI_CRAWLERS, type GeoCrawlerPolicies } from "../lib/geo";
+import { runGeoTechnicalAudit } from "../lib/geo-audit.server";
+import { getGeoSettings, saveGeoSettings } from "../lib/geo-settings.server";
 import { ensureIndexNowKey, getIndexNowStatus, submitIndexNowUrls } from "../lib/indexnow.server";
 import { clearNotFoundRecords, dismissNotFoundPath, getNotFoundRecords } from "../lib/seo-not-found.server";
 
 const MAX_SEO_ACTION_BYTES = 32 * 1024;
+const MAX_SEO_OG_UPLOAD_BYTES = 5 * 1024 * 1024;
 const CANONICAL_ORIGIN = new URL(DEFAULT_PUBLIC_SITE_ORIGIN).origin;
 
 export const meta: MetaFunction = () => [
@@ -62,16 +70,18 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const db = getDbFromContext(context);
   const adminUser = await requireAdminUser(request, db, context, new URL(request.url).pathname);
   const settingsDb = getSupabaseClient(context) ? null : db;
-  const [seoSettings, siteSettings, pricingPackages, adminSession, notFoundPaths, indexNow] = await Promise.all([
+  const [seoSettings, siteSettings, geoSettings, pricingPackages, portfolioSections, adminSession, notFoundPaths, indexNow] = await Promise.all([
     getSeoAdminSettings(settingsDb, context),
     getSiteSettingsSnapshot(settingsDb, context),
+    getGeoSettings(settingsDb, context, { failOnError: true }),
     getPricingPackages(settingsDb, context),
+    getPortfolioSections(settingsDb, context),
     getAdminSession(request.headers.get("Cookie"), context),
     getNotFoundRecords(settingsDb, context),
     getIndexNowStatus(settingsDb, context),
   ]);
   const appUrl = resolveWebEnv(context).APP_URL;
-  const pageDefaults = getPageDefaults(publicPricingPackages(pricingPackages));
+  const pageDefaults = getPageDefaults(publicPricingPackages(pricingPackages), publicPortfolioSections(portfolioSections));
   const pages = pageDefaults.map((page): SeoPageRecord => {
     const saved = seoSettings.pageOverrides.find((item) => item.path === page.path);
     const defaultTitle = applySeoTitleTemplate(page.title, seoSettings.globalMetadata.titleTemplate);
@@ -81,14 +91,14 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       canonicalUrl: getCanonicalUrl(appUrl, page.path),
       indexable: shouldIndexPage({
         pathname: page.path,
-        appUrl,
+        appUrl: DEFAULT_PUBLIC_SITE_ORIGIN,
         crawlingEnabled: siteSettings.searchCrawlingEnabled,
         maintenanceModeEnabled: siteSettings.maintenanceModeEnabled,
       }),
       focusKeyword: page.focusKeyword,
       socialTitle: defaultTitle,
       socialDescription: page.description || seoSettings.globalMetadata.defaultDescription || DEFAULT_SEO_DESCRIPTION,
-      socialImageUrl: page.socialImageUrl || `${CANONICAL_ORIGIN}${SOCIAL_PREVIEW_IMAGE_PATH}`,
+      socialImageUrl: normalizeSocialImageUrl(page.socialImageUrl || SOCIAL_PREVIEW_IMAGE_PATH),
     };
     const overrides = saved ? mapPageOverrideToRecord(saved) : {};
     return {
@@ -123,6 +133,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     notFoundPaths,
     indexNow: indexNow as SeoIndexNowStatus,
     aiDiscovery,
+    geoSettings,
     globalSettings: {
       ...seoSettings.globalMetadata,
       allowIndexing: siteSettings.searchCrawlingEnabled,
@@ -136,8 +147,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
 export async function action({ request, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
-  const form = await readMutationForm(request, MAX_SEO_ACTION_BYTES);
-  if (!form) return { feedback: errorFeedback("The request could not be read or exceeds the SEO settings limit.") };
+  const contentType = request.headers.get("Content-Type")?.toLowerCase() || "";
+  const isMultipart = contentType.startsWith("multipart/form-data");
+  const form = await readMutationForm(request, isMultipart ? MAX_SEO_OG_UPLOAD_BYTES : MAX_SEO_ACTION_BYTES);
+  if (!form) return { feedback: errorFeedback("The request could not be read or exceeds the SEO upload limit.") };
 
   const db = getDbFromContext(context);
   const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
@@ -147,8 +160,11 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
   try {
     if (intent === "run-audit") {
-      const audit = await runSeoTechnicalAudit({ maxPages: 40, concurrency: 8, timeoutMs: 3_000 });
-      const findings: SeoHealthFinding[] = audit.issues.slice(0, 400).map((issue) => ({
+      const audit = await runSeoTechnicalAudit({ maxPages: 150, concurrency: 8, timeoutMs: 4_000 });
+      const priority = { error: 0, warning: 1, info: 2 };
+      const findings: SeoHealthFinding[] = [...audit.issues]
+        .sort((left, right) => priority[left.severity] - priority[right.severity])
+        .slice(0, 400).map((issue) => ({
         id: issue.id,
         severity: issue.severity === "info" ? "notice" : issue.severity,
         title: issue.code.replaceAll("_", " "),
@@ -168,7 +184,60 @@ export async function action({ request, context }: ActionFunctionArgs) {
         findings,
         internalLinkSuggestions,
         lastAuditAt: audit.auditedAt,
+        healthCoverage: { ...audit.limits, totalFindings: audit.issues.length },
       };
+    }
+
+    if (intent === "run-geo-audit") {
+      const geoAudit = await runGeoTechnicalAudit({ maxPages: 24, concurrency: 6, timeoutMs: 4_000 });
+      return {
+        feedback: successFeedback(`GEO audit completed (${geoAudit.overallScore}/100 across ${geoAudit.pages.length} pages).`),
+        geoAudit,
+      };
+    }
+
+    if (intent === "save-geo-crawlers") {
+      const current = await getGeoSettings(settingsDb, context, { failOnError: true });
+      const nextCrawlers = { ...current.crawlers } as GeoCrawlerPolicies;
+      for (const crawler of GEO_AI_CRAWLERS) {
+        nextCrawlers[crawler.id] = form.get(`crawler:${crawler.id}`) === "on";
+      }
+      await saveGeoSettings(
+        settingsDb,
+        {
+          ...current,
+          crawlers: nextCrawlers,
+          includeLlmsDirectiveInRobots: form.get("includeLlmsDirectiveInRobots") === "on",
+        },
+        context,
+      );
+      return { feedback: successFeedback("AI crawler access policy saved for /robots.txt.") };
+    }
+
+    if (intent === "save-geo-entity") {
+      const current = await getGeoSettings(settingsDb, context, { failOnError: true });
+      const brandSummary = readField(form, "brandSummary", 420);
+      const areaServed = readField(form, "areaServed", 100);
+      const keyFacts = splitLinesField(form, "keyFacts", 2_500);
+      const knowsAbout = splitListField(form, "knowsAbout", 1_500);
+      const sameAs = splitLinesField(form, "sameAs", 3_000);
+      const targetPrompts = splitLinesField(form, "targetPrompts", 3_000);
+      await saveGeoSettings(
+        settingsDb,
+        {
+          ...current,
+          entity: {
+            brandSummary,
+            keyFacts,
+            knowsAbout,
+            areaServed,
+            sameAs,
+            targetPrompts,
+          },
+        },
+        context,
+      );
+      return { feedback: successFeedback("Brand entity & llms.txt profile saved.") };
     }
 
     if (intent === "save-global-settings") {
@@ -203,6 +272,37 @@ export async function action({ request, context }: ActionFunctionArgs) {
         }).catch(() => {});
       }
       return { feedback: successFeedback(`Metadata for ${path} saved.`) };
+    }
+
+    if (intent === "regenerate-og-image") {
+      const path = validatePublicPagePath(readField(form, "pageId", 512));
+      const ogFile = form.get("ogImage");
+      if (!(ogFile instanceof File) || ogFile.size === 0) {
+        return { feedback: errorFeedback("No captured OG image was received. Try regenerating again.") };
+      }
+      const uploaded = await uploadOgImageToCloudinary(ogFile, path, context);
+      const currentSettings = await getSeoAdminSettings(settingsDb, context);
+      const existing = currentSettings.pageOverrides.find((item) => item.path === path);
+      const nextOverride: SeoPageOverride = {
+        ...(existing ?? {}),
+        path,
+        socialImageUrl: uploaded.secure_url,
+      };
+      await saveSeoPageOverride(settingsDb, nextOverride, context);
+      const indexNowStatus = await getIndexNowStatus(settingsDb, context);
+      if (indexNowStatus.key && nextOverride.indexable !== false) {
+        await submitIndexNowUrls({
+          db: settingsDb,
+          context,
+          key: indexNowStatus.key,
+          urls: [getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, path)],
+        }).catch(() => {});
+      }
+      return {
+        feedback: successFeedback(`Regenerated OG image for ${path} from the latest live page view.`),
+        regeneratedPageId: path,
+        regeneratedSocialImageUrl: uploaded.secure_url,
+      };
     }
 
     if (intent === "delete-page-metadata") {
@@ -254,10 +354,20 @@ export async function action({ request, context }: ActionFunctionArgs) {
     if (intent === "ping-indexnow") {
       const status = await getIndexNowStatus(settingsDb, context);
       const key = status.key ?? await ensureIndexNowKey(settingsDb, context);
-      const packages = await getPricingPackages(settingsDb, context).then(publicPricingPackages);
+      const [packages, portfolioSections] = await Promise.all([
+        getPricingPackages(settingsDb, context).then(publicPricingPackages),
+        getPortfolioSections(settingsDb, context).then(publicPortfolioSections),
+      ]);
+      const portfolioVideoPaths = portfolioSections.flatMap((section) =>
+        section.videos.flatMap((video) => {
+          const seo = getPortfolioVideoSeo(video, section);
+          return seo ? [seo.path] : [];
+        }),
+      );
       const urls = [
         ...PUBLIC_PAGE_PATHS.map((path) => getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, path)),
         ...packages.map((pkg) => getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, `/pricing/${pkg.slug}`)),
+        ...portfolioVideoPaths.map((path) => getCanonicalUrl(DEFAULT_PUBLIC_SITE_ORIGIN, path)),
       ];
       const result = await submitIndexNowUrls({ db: settingsDb, context, key, urls });
       return result.ok
@@ -322,6 +432,20 @@ function readField(form: FormData, key: string, maxLength: number) {
   return trimmed;
 }
 
+function splitLinesField(form: FormData, key: string, maxLength: number) {
+  return readField(form, key, maxLength)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function splitListField(form: FormData, key: string, maxLength: number) {
+  return readField(form, key, maxLength)
+    .split(/[,\r\n]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 function errorFeedback(message: string): SeoManagerFeedback {
   return { kind: "error", message };
 }
@@ -330,7 +454,10 @@ function successFeedback(message: string): SeoManagerFeedback {
   return { kind: "success", message };
 }
 
-function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackages>) {
+function getPageDefaults(
+  pricingPackages: ReturnType<typeof publicPricingPackages>,
+  portfolioSections: ReturnType<typeof publicPortfolioSections> = [],
+) {
   const pages: Array<{ path: string; label: string; title: string; description: string; focusKeyword?: string; socialTitle?: string; socialDescription?: string; socialImageUrl?: string }> = [];
   const byPath = new Map<string, typeof pages[number]>();
   const editingPackages = configuredPublicEditingPackages(pricingPackages);
@@ -341,38 +468,19 @@ function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackage
   for (const path of PUBLIC_PAGE_PATHS) {
     const service = servicesByPath.get(path);
     const post = blogPostsByPath.get(path);
+    const staticMeta = PUBLIC_PAGE_META[path as keyof typeof PUBLIC_PAGE_META];
     if (service) {
-      add({ path, label: service.title, title: service.metaTitle, description: service.description, focusKeyword: service.title.toLocaleLowerCase() });
+      add({ path, label: service.title, title: service.metaTitle, description: service.description, focusKeyword: service.focusKeyword ?? service.title.toLocaleLowerCase() });
     } else if (post) {
       add({ path, label: post.title, title: post.seoTitle, description: post.description, focusKeyword: post.primaryKeyword, socialTitle: post.seoTitle, socialImageUrl: post.socialImage });
-    } else if (path === "/") {
-      add({ path, label: "Home", title: DEFAULT_SEO_TITLE, description: DEFAULT_SEO_DESCRIPTION, focusKeyword: "video editor for YouTube creators" });
-    } else if (path === "/why-hire-us") {
-      add({ path, label: "Why hire EdiCut", title: "Why Hire a YouTube Video Editor? | EdiCut", description: "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.", focusKeyword: "hire a YouTube video editor" });
-    } else if (path === "/compare/edicut-vs-freelancer") {
-      add({ path, label: "EdiCut vs. Freelancer", title: "EdiCut vs. Freelance Video Editor: Full Comparison | EdiCut", description: "Compare hiring a freelance video editor vs. EdiCut's managed studio team: cost, 48-hour turnaround, backup coverage, QA review, and revisions.", focusKeyword: "video editing studio vs freelancer" });
-    } else if (path === "/youtube-video-editing-cost") {
-      add({ path, label: "Video Editing Cost Guide", title: "YouTube Video Editing Cost Guide & Estimator | EdiCut", description: "How much does YouTube and Shorts video editing cost? Compare per-video rates, monthly plans, and estimate your monthly budget.", focusKeyword: "YouTube video editing cost" });
-    } else if (path === "/services") {
-      add({ path, label: "Services", title: "Video Editing Services for YouTube & Podcasts | EdiCut", description: "Compare video editing services for YouTube, podcasts, Shorts, gaming, and thumbnails. See each service's scope and choose support for your next upload.", focusKeyword: "video editing services" });
+    } else if (staticMeta) {
+      add({ path, ...staticMeta });
     } else if (path === "/pricing") {
       const metadata = getPricingCatalogMeta(editingPackages, "single");
       add({ path, label: "Pricing", ...metadata, focusKeyword: "video editing pricing" });
     } else if (path === "/pricing/monthly-packages") {
       const metadata = getPricingCatalogMeta(editingPackages, "monthly");
-      add({ path, label: "Monthly packages", ...metadata, focusKeyword: "monthly video editing packages" });
-    } else if (path === "/portfolio") {
-      add({ path, label: "Portfolio", title: "Video Editing Examples for YouTube & Podcasts | EdiCut", description: "Explore credited video editing references for YouTube, podcasts, gaming, and commercial formats. Use the examples to plan a style for your next edit.", focusKeyword: "video editing examples" });
-    } else if (path === "/faq") {
-      add({ path, label: "FAQs", title: "Video Editing FAQs: Pricing & Process | EdiCut", description: "Find answers about video editing packages, footage, revisions, turnaround, and delivery for YouTube videos, Shorts, podcasts, and gaming.", focusKeyword: "video editing FAQs" });
-    } else if (path === "/contact") {
-      add({ path, label: "Contact", title: "Contact a Video Editor for YouTube | EdiCut", description: "Tell EdiCut about your YouTube, podcast, Shorts, or gaming video. We will recommend a video editing service and package for your footage and schedule.", focusKeyword: "video editor for YouTube" });
-    } else if (path === "/privacy") {
-      add({ path, label: "Privacy policy", title: "Privacy Policy | EdiCut", description: "Read how EdiCut handles account details, creator project data, source-footage links, billing information, and confidential materials." });
-    } else if (path === "/terms") {
-      add({ path, label: "Terms of service", title: "Terms of Service | EdiCut", description: "Review EdiCut service scope, video editing plans, estimates, project billing, revisions, and cancellation terms." });
-    } else if (path === "/blog") {
-      add({ path, label: "Blog", title: "Video Editing Guides & Studio Insights | EdiCut Blog", description: "Explore EdiCut’s video editing guides and studio insights: choose an editing partner, plan your brief, repurpose videos, and understand our service.", socialImageUrl: "/images/blog/choose-editing-partner.webp" });
+      add({ path, label: "Monthly packages", ...metadata, focusKeyword: "monthly video editing retainer" });
     } else {
       const label = path.split("/").filter(Boolean).at(-1)?.replaceAll("-", " ") ?? path;
       add({ path, label, title: `${label.replace(/\b\w/g, (letter) => letter.toUpperCase())} | EdiCut`, description: DEFAULT_SEO_DESCRIPTION });
@@ -385,12 +493,27 @@ function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackage
     add({
       path: `/pricing/${editingPackage.slug}`,
       label: `${editingPackage.name} package`,
-      title: editingPackage.slug === SHORT_FORM_PACKAGE_SLUG
-        ? "Short-Form Video Editing | Reels, TikTok & Shorts | EdiCut"
-        : `${editingPackage.name} ${editingPackage.packageType === "monthly" ? "Monthly Video Editing Package" : "Editing Package"} | EdiCut`,
+      title: getPackageSeoTitle(editingPackage),
       description: getPackageSeoDescription(editingPackage),
-      focusKeyword: `${editingPackage.name.toLocaleLowerCase()} video editing package`,
+      focusKeyword: getPackageFocusKeyword(editingPackage),
     });
+  }
+
+  for (const section of portfolioSections) {
+    for (const video of section.videos) {
+      const seo = getPortfolioVideoSeo(video, section);
+      if (!seo) continue;
+      add({
+        path: seo.path,
+        label: `${video.title} (${seo.category} video)`,
+        title: seo.title,
+        description: seo.description,
+        focusKeyword: seo.keyword,
+        socialTitle: seo.title,
+        socialDescription: seo.description,
+        socialImageUrl: seo.thumbnailUrl,
+      });
+    }
   }
 
   for (const path of PUBLIC_PAGE_PATHS) {
@@ -403,19 +526,8 @@ function getPageDefaults(pricingPackages: ReturnType<typeof publicPricingPackage
   return [...byPath.values()];
 }
 
-function getPackageSeoDescription(editingPackage: EditingPackage) {
-  if (editingPackage.slug === SHORT_FORM_PACKAGE_SLUG) {
-    return `Order a ${formatPackagePrice(editingPackage.basePrice)} short-form video edit for TikTok, Instagram Reels, or YouTube Shorts. One vertical, captioned edit up to 60 seconds, with at least ${editingPackage.revisionRounds} revision rounds included.`;
-  }
-  if (editingPackage.packageType === "monthly") {
-    const editorCount = getIncludedEditorCount(editingPackage);
-    return `${editingPackage.editingHoursPerMonth} editing hours per month for an estimated ${formatVideoRange(editingPackage.estimatedVideosPerMonth)} videos, at ${editingPackage.editingHoursPerWorkday} hours per workday across ${editingPackage.workingDaysPerMonth} working days, with ${editorCount} dedicated ${editorCount === 1 ? "editor" : "editors"}. ${editingPackage.bestFor}`;
-  }
-  return `${editingPackage.videoFormat}, ${editingPackage.finishedLength.toLowerCase()} finished from ${editingPackage.rawFootageLimit.toLowerCase()} of footage, with ${editingPackage.revisionRounds} ${editingPackage.revisionRounds === 1 ? "revision" : "revisions"}. See the current scope and price.`;
-}
-
 export default function AdminSeoRoute() {
-  const { adminUser, pages, redirects, searchConsole, notFoundPaths, indexNow, aiDiscovery, globalSettings } = useLoaderData<typeof loader>();
+  const { adminUser, pages, redirects, searchConsole, notFoundPaths, indexNow, aiDiscovery, geoSettings, globalSettings } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
 
@@ -430,8 +542,11 @@ export default function AdminSeoRoute() {
         internalLinkSuggestions={actionData?.internalLinkSuggestions ?? []}
         indexNow={indexNow}
         aiDiscovery={aiDiscovery}
+        geoSettings={geoSettings}
+        geoAudit={actionData?.geoAudit ?? null}
         globalSettings={globalSettings}
         lastAuditAt={actionData?.lastAuditAt}
+        healthCoverage={actionData?.healthCoverage}
         feedback={actionData?.feedback}
         isSubmitting={navigation.state !== "idle"}
       /></div>

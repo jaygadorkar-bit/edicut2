@@ -23,6 +23,12 @@ function renderAdminProfile(profile: { email: string; imageUrl: string }) {
 }
 
 describe("workspace shell header", () => {
+  it("links Marketing Time from the admin navigation", () => {
+    const html = render(<AdminPanelShell title="Marketing Time" activeTab="marketing-time" account={account}>Clock</AdminPanelShell>);
+    expect(html).toContain('href="/site/node-logmin/marketing-time"');
+    expect(html).toContain("Marketing Time");
+  });
+
   it("places a client dashboard link beside the admin panel link in the admin toolbar", () => {
     const html = render(<AdminToolbar />);
     expect(html.indexOf("Admin panel")).toBeLessThan(html.indexOf("Client dashboard"));

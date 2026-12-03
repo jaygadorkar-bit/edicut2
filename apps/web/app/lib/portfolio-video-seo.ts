@@ -23,12 +23,12 @@ export const PORTFOLIO_VIDEO_SEO_SOURCE = {
   kQGreQLvNjU: { sectionSlug: "talking-head", category: "Talking Head", keyword: "talking head video editing sample", uploadDate: "2026-07-28T12:22:06-07:00", durationSeconds: 66 },
   TPmMrJ7RGgk: { sectionSlug: "talking-head", category: "Talking Head", keyword: "talking head video editing sample", uploadDate: "2026-07-28T12:22:16-07:00", durationSeconds: 58 },
   "4hXYZVgRuQ4": { sectionSlug: "talking-head", category: "Talking Head", keyword: "talking head video editing sample", uploadDate: "2026-07-29T12:41:36-07:00", durationSeconds: 91 },
-  Vzh50QSR0mw: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:55:59-07:00", durationSeconds: 44 },
-  NsjAGOso25A: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:08-07:00", durationSeconds: 59 },
-  BMtnwYpdOmo: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:20-07:00", durationSeconds: 69 },
-  "-3xB6Kv1WDY": { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:34-07:00", durationSeconds: 54 },
-  sKqS6cBLWLs: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-28T12:18:58-07:00", durationSeconds: 56 },
-  pJlzvpSGtzE: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "vertical Reels and Shorts video editing sample", uploadDate: "2026-07-28T12:19:08-07:00", durationSeconds: 66 },
+  Vzh50QSR0mw: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:55:59-07:00", durationSeconds: 44 },
+  NsjAGOso25A: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:08-07:00", durationSeconds: 59 },
+  BMtnwYpdOmo: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:20-07:00", durationSeconds: 69 },
+  "-3xB6Kv1WDY": { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-27T12:56:34-07:00", durationSeconds: 54 },
+  sKqS6cBLWLs: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-28T12:18:58-07:00", durationSeconds: 56 },
+  pJlzvpSGtzE: { sectionSlug: "reels-shorts", category: "Reels and Shorts", keyword: "Reels and Shorts video editing sample", uploadDate: "2026-07-28T12:19:08-07:00", durationSeconds: 66 },
   yzFd_A7tbg4: { sectionSlug: "real-estate", category: "Real Estate", keyword: "real estate video editing sample", uploadDate: "2026-07-27T10:21:37-07:00", durationSeconds: 60 },
   LiADHenPRRY: { sectionSlug: "real-estate", category: "Real Estate", keyword: "real estate video editing sample", uploadDate: "2026-07-27T10:22:06-07:00", durationSeconds: 61 },
   "3rThsINb_9k": { sectionSlug: "real-estate", category: "Real Estate", keyword: "real estate video editing sample", uploadDate: "2026-07-27T12:50:09-07:00", durationSeconds: 57 },
@@ -71,7 +71,7 @@ export function getPortfolioVideoSeo(video: PortfolioVideo, section: Pick<Portfo
   const path = `/portfolio/video/${video.youtubeId}`;
   const title = `${video.title} | ${source.category} Video Editing | EdiCut`;
   const editor = video.creatorName || EDICUT_TEAM_CREDIT;
-  const description = `Watch ${video.title}, a ${source.keyword} edited by ${editor}.`;
+  const description = `Watch ${video.title}, a ${source.keyword} edited by ${editor}. See pacing, sound, and edits for your next video.`;
   const thumbnailAlt = `${video.title}: ${source.category} video editing sample by ${editor}`;
 
   return {

@@ -287,7 +287,37 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
       </section>
 
       {packs.length > 0 && <section id="pack-comparison" className="pack-comparison pack-container" aria-labelledby="comparison-title">
-        <div className="pack-section-heading"><h2 id="comparison-title" className="site-section-title">{isMonthly ? "Compare monthly YouTube and short-form editing plans" : "Compare YouTube long-form and short-form editing prices"}</h2><p>Pick the option that fits the work you have ready.</p></div>
+        <div className="pack-section-heading pack-comparison-heading">
+          <div>
+            <h2 id="comparison-title" className="site-section-title">{isMonthly ? "Compare monthly YouTube and short-form editing plans" : "Compare YouTube long-form and short-form editing prices"}</h2>
+            <p>Pick the option that fits the work you have ready.</p>
+          </div>
+          {!monthlyLanding ? (
+            <div className="pack-type-switch pack-type-switch--comparison neo-inset" data-kind={packageKind} role="group" aria-label="Choose a pricing comparison option">
+              <span className="pack-type-indicator" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={!isMonthly}
+                onClick={() => {
+                  if (discountStage === "animating") setDiscountStage("discounted");
+                  setPackageKind("single");
+                }}
+              >
+                Single video
+              </button>
+              <button
+                type="button"
+                aria-pressed={isMonthly}
+                onClick={() => {
+                  if (discountStage === "animating") setDiscountStage("discounted");
+                  setPackageKind("monthly");
+                }}
+              >
+                Monthly packages
+              </button>
+            </div>
+          ) : null}
+        </div>
         <p className="pack-table-hint">Scroll to compare all packages on smaller screens.</p>
         <div className="pack-table-scroll neo-surface" role="region" aria-label={`${isMonthly ? "Monthly packages" : "Single-video"} package comparison`} tabIndex={0}>
           <table><caption className="sr-only">{isMonthly ? "Monthly editing hours and prices" : "Single-video scope, turnaround, and prices"}</caption><thead><tr><th scope="col">Package details</th>{packs.map((pack) => <th key={pack.slug} scope="col"><span>{pack.name}</span><PackagePriceDisplay pack={pack} unit={isMonthly ? "/ month" : "/ video"} variant="compact" discountStage={discountStage} /></th>)}</tr></thead>

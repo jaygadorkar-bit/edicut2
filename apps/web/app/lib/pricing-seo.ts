@@ -28,13 +28,13 @@ export function getPricingCatalogMeta(packages: readonly EditingPackage[], kind:
   if (kind === "monthly") {
     return {
       title: `Monthly Video Editing from ${priceLabel}/mo | EdiCut`,
-      description: `Monthly YouTube and short-form video editing from ${priceLabel}/mo. Compare reserved hours, video capacity, editors, free thumbnails, and a 14-day refund.`,
+      description: `Monthly video editing retainers from ${priceLabel}/mo with reserved hours, dedicated editors, free thumbnails, and predictable creator delivery.`,
     };
   }
 
   return {
     title: `Video Editing Pricing from ${priceLabel}/Video | EdiCut`,
-    description: `Reels, TikTok, and YouTube Shorts editing from ${priceLabel}/video, with a free thumbnail, 48-hour first cut, and 14-day refund guarantee.`,
+    description: `Compare per-video editing pricing from ${priceLabel}/video for Reels, TikTok, and YouTube Shorts—with a free thumbnail and 14-day refund.`,
   };
 }
 

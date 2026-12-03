@@ -14,6 +14,7 @@ import { WhyHireUsFilm } from "../components/site/WhyHireUsFilm";
 import { PageShell } from "../components/site/Marketing.js";
 import { TeamArtwork, QualityArtwork, DeliveryArtwork } from "../components/site/WhyHireUsSection";
 import { createBreadcrumbStructuredData, createFaqStructuredData, createHowToStructuredData, createRouteMeta, isCanonicalIndexableMeta } from "../lib/seo";
+import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
 import whyHireStyles from "../styles/why-hire-us.css?url";
 import whyHirePageStyles from "../styles/why-hire-us-page.css?url";
 import filmStyles from "../styles/why-hire-us-film.css?url";
@@ -26,10 +27,11 @@ export const links: LinksFunction = () => [
 ];
 
 export const meta: MetaFunction = (args) => {
+  const pageMeta = PUBLIC_PAGE_META["/why-hire-us"];
   const routeMeta = createRouteMeta(
     args,
-    "Why Hire a YouTube Video Editor? | EdiCut",
-    "Get a dedicated video editor, project manager, and studio review. See how EdiCut supports your YouTube channel from the brief through final delivery.",
+    pageMeta.title,
+    pageMeta.description,
   );
   if (!isCanonicalIndexableMeta(routeMeta, "/why-hire-us")) return routeMeta;
   return [

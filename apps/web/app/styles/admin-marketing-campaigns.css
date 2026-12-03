@@ -1,0 +1,87 @@
+.marketing-campaigns {
+  padding: 0;
+  border-radius: 1rem;
+}
+
+.marketing-campaigns__header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.7rem 1rem;
+  padding: 0.9rem 1rem;
+}
+
+.marketing-campaigns__header h3,
+.marketing-campaigns__month h4,
+.marketing-campaigns__brief h5 { margin: 0; font-weight: 800; }
+.marketing-campaigns__header h3 { font-size: 1.125rem; }
+.marketing-campaigns__header p,
+.marketing-campaigns__meta,
+.marketing-campaigns__date span,
+.marketing-campaigns__feedback { color: var(--marketing-muted); font-size: 0.8125rem; }
+.marketing-campaigns__header p { margin: 0.2rem 0 0; }
+
+.marketing-campaigns__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 23rem);
+}
+
+.marketing-campaigns__month h4 {
+  padding: 0.45rem 1rem;
+  border-top: 1px solid var(--marketing-line);
+  background: #f3f6f8;
+  font-size: 0.875rem;
+}
+
+.marketing-campaigns__events { list-style: none; margin: 0; padding: 0; }
+.marketing-campaigns__event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "date action" "brief brief";
+  align-items: start;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.marketing-campaigns__event + .marketing-campaigns__event { border-top: 1px solid var(--marketing-line); }
+
+.marketing-campaigns__date { grid-area: date; display: grid; gap: 0.15rem; }
+.marketing-campaigns__date time { font-size: 0.875rem; font-weight: 750; }
+.marketing-campaigns__brief { grid-area: brief; }
+.marketing-campaigns__action { grid-area: action; text-align: right; }
+.marketing-campaigns__meta,
+.marketing-campaigns__offer,
+.marketing-campaigns__post p { margin: 0.2rem 0 0; line-height: 1.45; }
+.marketing-campaigns__offer,
+.marketing-campaigns__post p { font-size: 0.875rem; }
+
+.marketing-time .marketing-campaigns__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--marketing-line);
+  border-radius: 0.5rem;
+  background: var(--workspace-surface, #fff);
+  color: var(--marketing-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.marketing-campaigns__copy svg { flex: 0 0 auto; }
+.marketing-campaigns__post summary { cursor: pointer; color: var(--marketing-accent); font-size: 0.8125rem; font-weight: 700; }
+.marketing-campaigns__post summary:focus-visible,
+.marketing-campaigns__copy:focus-visible { outline: 2px solid var(--marketing-accent); outline-offset: 2px; }
+.marketing-campaigns__post { margin-top: 0.3rem; }
+.marketing-campaigns__feedback { max-width: 9rem; margin: 0.2rem 0 0 auto; }
+
+@container marketing-time (min-width: 43rem) {
+  .marketing-campaigns__event {
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    grid-template-areas: "date brief action";
+    gap: 1rem;
+  }
+}

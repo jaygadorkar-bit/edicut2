@@ -42,6 +42,30 @@ function keywordMatchesText(text: string, keyword: string) {
   return matched / tokens.length >= 0.75;
 }
 
+function urlAlignsWithKeyword(path: string, keyword: string) {
+  const normPath = normalizeText(path.replaceAll("/", " ").replaceAll("-", " "));
+  const normKeyword = normalizeText(keyword);
+  if (!normPath || !normKeyword) return false;
+  if (keywordMatchesText(normPath, normKeyword)) return true;
+
+  const pathTokens = normPath.split(" ").filter((token) => token.length >= 3);
+  const kwTokens = normKeyword.split(" ").filter((token) => token.length >= 3);
+  if (pathTokens.length === 0 || kwTokens.length === 0) return false;
+
+  const tokenMatches = (a: string, b: string) =>
+    a === b || (a.length >= 3 && b.startsWith(a)) || (b.length >= 3 && a.startsWith(b));
+
+  const hasDirectOverlap = pathTokens.some((pt) => kwTokens.some((kt) => tokenMatches(pt, kt)));
+  if (hasDirectOverlap) return true;
+
+  // Canonical `/pricing/:slug` package paths align with package/pricing focus keywords.
+  if (path.startsWith("/pricing/") && kwTokens.some((kt) => kt === "package" || kt === "packages" || kt === "pricing")) {
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * Rank Math-inspired on-page SEO scorer (0–100) for title, description, focus keyword,
  * URL slug alignment, canonical/indexability, and social sharing metadata.
@@ -128,7 +152,7 @@ export function evaluateSeoContentScore(input: SeoContentScoreInput): SeoContent
 
   // 6. Focus keyword in URL slug (10 pts)
   const isHome = input.path === "/";
-  const kwInUrl = isHome || (hasKeyword && keywordMatchesText(input.path.replaceAll("-", " "), keyword));
+  const kwInUrl = isHome || (hasKeyword && urlAlignsWithKeyword(input.path, keyword));
   checks.push({
     id: "keyword-in-url",
     label: "URL slug relevance",

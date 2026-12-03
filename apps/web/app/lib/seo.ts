@@ -7,7 +7,7 @@ import { PAYMENT_TEST_PACKAGE_SLUG } from "./subscriptions";
 
 export const DEFAULT_SEO_TITLE = "YouTube & Short-Form Video Editing Service | EdiCut";
 export const DEFAULT_SEO_DESCRIPTION =
-  "Video editing for YouTube, Shorts, and podcasts with a 48-hour first-cut target and a 14-day refund guarantee.";
+  "Hire a YouTube editor, Instagram Reels & short video editing service. Done-for-you video editing with a free thumbnail and 14-day refund guarantee.";
 export const DEFAULT_PUBLIC_SITE_ORIGIN = "https://edicut.com";
 export const SOCIAL_PREVIEW_IMAGE_PATH = "/images/edicut-homepage-share-2026.png";
 
@@ -130,7 +130,7 @@ export function createPageMeta(title: string, description: string, context: SeoP
     { property: "og:image:type", content: "image/png" },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
-    { property: "og:image:alt", content: pageOverride?.socialImageUrl ? "EdiCut social preview image." : "Screenshot of the current EdiCut homepage for YouTube video editing." },
+    { property: "og:image:alt", content: pageOverride?.socialImageUrl ? "EdiCut social preview image." : `${socialTitle} — EdiCut` },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:image", content: socialImageUrl },
     { name: "twitter:title", content: socialTitle },
@@ -185,15 +185,16 @@ export function applySeoTitleTemplate(title: string, template?: string) {
 }
 
 export function getSafeSocialImageUrl(value: string | undefined, appUrl?: string) {
-  if (!value) return `${getCanonicalSiteOrigin(appUrl)}${SOCIAL_PREVIEW_IMAGE_PATH}`;
+  const fallback = `${getCanonicalSiteOrigin(appUrl)}${SOCIAL_PREVIEW_IMAGE_PATH}`;
+  if (!value) return fallback;
   try {
     const url = new URL(value, `${getCanonicalSiteOrigin(appUrl)}/`);
     if (url.protocol !== "https:" || url.username || url.password || url.hash) {
-      return `${getCanonicalSiteOrigin(appUrl)}${SOCIAL_PREVIEW_IMAGE_PATH}`;
+      return fallback;
     }
     return url.toString();
   } catch {
-    return `${getCanonicalSiteOrigin(appUrl)}${SOCIAL_PREVIEW_IMAGE_PATH}`;
+    return fallback;
   }
 }
 
@@ -218,8 +219,30 @@ export function createRouteMeta(args: SeoRouteArgs, title: string, description: 
   });
 }
 
-export function createSiteStructuredData(appUrl?: string) {
+export type GeoStructuredEntityInput = {
+  brandSummary?: string;
+  knowsAbout?: readonly string[];
+  areaServed?: string;
+  sameAs?: readonly string[];
+};
+
+const DEFAULT_ORGANIZATION_SAME_AS = [
+  "https://www.facebook.com/edicut.media",
+  "https://www.tiktok.com/@edicut.studio",
+  "https://www.youtube.com/@EdiCut-studio",
+  "https://www.linkedin.com/company/edicut-studio/",
+] as const;
+
+export function createSiteStructuredData(appUrl?: string, geoEntity?: GeoStructuredEntityInput | null) {
   const origin = getCanonicalSiteOrigin(appUrl);
+  const sameAs = geoEntity?.sameAs && geoEntity.sameAs.length > 0
+    ? [...geoEntity.sameAs]
+    : [...DEFAULT_ORGANIZATION_SAME_AS];
+  const knowsAbout = geoEntity?.knowsAbout && geoEntity.knowsAbout.length > 0
+    ? [...geoEntity.knowsAbout]
+    : undefined;
+  const areaServed = geoEntity?.areaServed?.trim() || undefined;
+  const description = geoEntity?.brandSummary?.trim() || DEFAULT_SEO_DESCRIPTION;
 
   return {
     "@context": "https://schema.org",
@@ -231,14 +254,11 @@ export function createSiteStructuredData(appUrl?: string) {
         alternateName: "edicut.com",
         url: `${origin}/`,
         logo: `${origin}/icons/edicut-logo.svg`,
-        description: DEFAULT_SEO_DESCRIPTION,
+        description,
         email: DEFAULT_CONTACT_EMAIL,
-        sameAs: [
-          "https://www.facebook.com/edicut.media",
-          "https://www.tiktok.com/@edicut.studio",
-          "https://www.youtube.com/@EdiCut-studio",
-          "https://www.linkedin.com/company/edicut-studio/",
-        ],
+        sameAs,
+        ...(knowsAbout ? { knowsAbout } : {}),
+        ...(areaServed ? { areaServed } : {}),
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",

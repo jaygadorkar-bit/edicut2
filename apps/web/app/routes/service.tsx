@@ -27,8 +27,13 @@ import {
 } from "../components/site/ServiceDetailArtworks";
 import { ServiceDirectoryCard, getServiceIcon } from "../components/site/ServiceDirectoryCard";
 import { ServicePackages } from "../components/site/ServicePackages";
+import { InstagramReelsSamplesSection, InstagramReelsShowcase } from "../components/site/InstagramReelsShowcase";
 import { getBlogPost } from "../lib/blog";
 import { shouldSuppressFirstOrderOffer } from "../lib/first-order-offer.server";
+import { getDbFromContext } from "../lib/db.server";
+import { getSupabaseClient } from "../integrations/supabase/client.server";
+import { defaultPortfolioSections } from "../lib/portfolio-demo";
+import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { loadServicePackages } from "../lib/service-packages.server";
 import { getServiceBySlug } from "../lib/services";
 import { createFaqStructuredData, createRouteMeta, getCanonicalSiteOrigin, serializeJsonLd } from "../lib/seo";
@@ -42,11 +47,24 @@ export async function loader({ params, request, context }: LoaderFunctionArgs) {
   const relatedGuides = (serviceGuideSlugs[service.slug] ?? []).map(getBlogPost)
     .filter((post) => post !== undefined)
     .map(({ slug, title, excerpt, category }) => ({ slug, title, excerpt, category }));
-  const [packages, suppressFirstOrderOffer] = await Promise.all([
+  const db = getSupabaseClient(context) ? null : getDbFromContext(context ?? {});
+  const [packages, suppressFirstOrderOffer, savedPortfolioSections] = await Promise.all([
     loadServicePackages(context),
     shouldSuppressFirstOrderOffer(request, context),
+    service.slug === "instagram-reels-editing"
+      ? getPortfolioSections(db, context).catch(() => [])
+      : Promise.resolve([]),
   ]);
-  return { service, relatedGuides, packages, suppressFirstOrderOffer };
+  const reelsSections = service.slug === "instagram-reels-editing"
+    ? (() => {
+        const publicSections = publicPortfolioSections(savedPortfolioSections);
+        const match = publicSections.find((item) => item.slug === "reels-shorts");
+        if (match?.videos.length) return [match];
+        const fallback = defaultPortfolioSections.find((item) => item.slug === "reels-shorts");
+        return fallback ? [fallback] : [];
+      })()
+    : [];
+  return { service, relatedGuides, packages, suppressFirstOrderOffer, reelsSections };
 }
 
 export const meta: MetaFunction<typeof loader> = (args) => createRouteMeta(args,
@@ -86,7 +104,8 @@ const heroOrnaments = [
 const processStages = ["upload", "edit", "review"] as const;
 
 export default function ServicePage() {
-  const { service, relatedGuides, packages, suppressFirstOrderOffer } = useLoaderData<typeof loader>();
+  const { service, relatedGuides, packages, suppressFirstOrderOffer, reelsSections } = useLoaderData<typeof loader>();
+  const isInstagramReelsPage = service.slug === "instagram-reels-editing";
   const serviceName = sentenceCaseServiceTitle(service.title);
   const ServiceIcon = getServiceIcon(service.slug);
   const origin = getCanonicalSiteOrigin();
@@ -149,10 +168,24 @@ export default function ServicePage() {
               <p className="services-lead" data-stagger-item>{service.summary}</p>
               <div className="services-actions" data-stagger-item>
                 <a href="#service-packages" className="neo-button neo-button--primary">
-                  See packages <ChevronDown size={17} aria-hidden="true" />
+                  {isInstagramReelsPage ? "Order Reels package" : "See packages"} <ChevronDown size={17} aria-hidden="true" />
                 </a>
-                <ButtonLink to="/portfolio" variant="secondary">Explore portfolio</ButtonLink>
+                {isInstagramReelsPage ? (
+                  <a href="#instagram-reels-samples" className="neo-button neo-button--secondary">
+                    See real samples <ChevronDown size={17} aria-hidden="true" />
+                  </a>
+                ) : (
+                  <ButtonLink to="/portfolio" variant="secondary">See real samples</ButtonLink>
+                )}
               </div>
+              {isInstagramReelsPage ? (
+                <ul className="ig-trust-strip" aria-label="Instagram video editing highlights" data-stagger-item>
+                  <li><Check size={15} aria-hidden="true" /> From $20 / Reel</li>
+                  <li><Check size={15} aria-hidden="true" /> 48-hour first cut</li>
+                  <li><Check size={15} aria-hidden="true" /> Free custom cover</li>
+                  <li><Check size={15} aria-hidden="true" /> 14-day refund guarantee</li>
+                </ul>
+              ) : null}
             </div>
             <figure className="service-detail-hero__film neo-card" data-stagger-item>
               <PackagePromoVideo preload="none" showTranscript />
@@ -163,7 +196,13 @@ export default function ServicePage() {
             </figure>
           </section>
 
+          {isInstagramReelsPage && reelsSections.length > 0 ? (
+            <InstagramReelsSamplesSection reelsSections={reelsSections} />
+          ) : null}
+
           <ServicePackages packages={packages} suppressFirstOrderOffer={suppressFirstOrderOffer} />
+
+          {isInstagramReelsPage ? <InstagramReelsShowcase /> : null}
 
           <section className="services-section service-detail-approach" aria-labelledby="service-approach-title">
             <header className="service-detail-heading" data-stagger-item>
