@@ -1,6 +1,51 @@
 # Deployment Guide
 
-Last updated: 2026-11-02
+Last updated: 2026-12-04
+
+## Release from GitHub Actions
+
+Open **Actions → Release EdiCut → Run workflow** on `main`. Choose the scope for the release.
+
+| Scope | What runs |
+| --- | --- |
+| `web` (default) | Tests, web type check, production build, Wrangler dry run, Worker deploy, and live site checks. |
+| `databases` | Tests, local migration checks, and production migrations for Drizzle, Supabase CLI, and Cloudflare D1. The pipeline checks the live app after applying them. |
+| `all` | Both sets of checks. The pipeline applies database migrations before deploying the validated web build. |
+
+The workflow runs only when dispatched. Production releases share one concurrency group, and a queued release stops if `main` advances before the deployment job starts. The app and database migration checks use the pnpm version pinned in `package.json`.
+
+Database validation replays the Drizzle journal on disposable PostgreSQL and the Supabase CLI journal on a fresh local Supabase stack. The local Supabase job loads the two legacy marketing table definitions from Drizzle before applying the recorded Supabase migrations. The release uses the existing production journals.
+
+### One-time GitHub setup
+
+1. In **Settings → Environments**, create `production` and restrict deployments to `main`. Add required reviewers if you want a second approval before the job receives production credentials. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+2. Add `CLOUDFLARE_API_TOKEN` as an environment secret. Start with the **Edit Cloudflare Workers** template scoped to the EdiCut account and the `edicut.com` zone, and ensure it has **Account → D1 → Edit** for chat migrations. [Cloudflare Workers CI credentials](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+3. Add `SUPABASE_DATABASE_URL` for database and combined releases. Use the production project's percent-encoded Supavisor **session** connection string on port `5432` with `?sslmode=require`. The direct port `5432` connection also works when the runner can reach it. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
+4. For web and combined releases, add `NODE_API_BASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as environment variables and `SUPABASE_SERVICE_ROLE_KEY` as an environment secret. Use the public Node API address from the existing production build configuration. The protected build reads live pricing and site settings and generates a temporary session key for prerendering. It runs before any production migrations or Worker deploy.
+
+The running Worker uses its Cloudflare-managed settings. The workflow uses the checked-in Wrangler configs and checks the existing Worker, D1 database, and Supabase target before the corresponding writes. The Wrangler profile instructions below apply to local releases.
+
+### Run and audit a release
+
+1. Confirm that `main` contains the intended release commit in `jaygadorkar-bit/edicut2`. Check the active `edicut-web` version in Cloudflare so you have a rollback reference.
+2. Dispatch the workflow from GitHub Actions or run the commands below. Select `web`, `databases`, or `all` explicitly. Use `all` when the application depends on a pending database migration.
+
+   ```bash
+   gh workflow run release.yml --repo jaygadorkar-bit/edicut2 --ref main -f target=all
+   gh run list --repo jaygadorkar-bit/edicut2 --workflow release.yml --branch main --limit 5
+   gh run watch <run-id> --repo jaygadorkar-bit/edicut2 --exit-status
+   ```
+
+3. Check the run's commit, database migration output, Worker version ID, and smoke-test result. Confirm the homepage, pricing page, and `/health` on `https://edicut.com`. The health response should report `ok: true` and `database: connected`. For a database release, confirm that the applied migrations match the preview.
+4. If a job fails, use `gh run view <run-id> --repo jaygadorkar-bit/edicut2 --log-failed`. Fix the cause and dispatch a new release from `main` when the fix changes a tracked file. For a transient failure on the same commit, use **Re-run failed jobs** if that commit is still at the tip of `main`.
+
+The Drizzle preflight requires the production journal to match the checkout. It recognizes the audited historical checksum for `0027_affiliate_program` only while the tracked SQL keeps its verified checksum. The December 4 audit compared all five affiliate tables with a fresh replay. Their columns, constraints, indexes, row-level security, and grants matched. Four `CHECK` expressions used equivalent PostgreSQL cast formatting.
+
+### Resuming or rolling back a release
+
+- GitHub shows the result of each release step. A failed migration stops the Worker deploy. Providers track applied migrations in their own journals, so retrying after fixing the cause skips completed migrations.
+- The three migration commands run separately. If one fails, earlier successful migrations remain applied. Keep database changes compatible with the Worker currently serving traffic, especially during database-only releases.
+- For an urgent web rollback, use the last healthy Worker version from Cloudflare's Deployments history. Database recovery requires a corrective migration or a separately planned restore. The pipeline leaves the migration journals in place.
 
 ## Prerequisites
 

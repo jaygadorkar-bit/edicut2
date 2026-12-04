@@ -1,0 +1,199 @@
+name: Release EdiCut
+run-name: Release ${{ inputs.target }} from ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Components to release to production
+        type: choice
+        required: true
+        default: web
+        options:
+          - web
+          - databases
+          - all
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: edicut-production-release
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  validate:
+    name: Validate release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify release repository, branch and target
+        env:
+          RELEASE_TARGET: ${{ inputs.target }}
+        run: |
+          if [[ "$GITHUB_REPOSITORY" != jaygadorkar-bit/edicut2 || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo '::error::Start releases from main in jaygadorkar-bit/edicut2.'
+            exit 1
+          fi
+          case "$RELEASE_TARGET" in
+            web|databases|all) ;;
+            *) echo '::error::Unknown release target.'; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages for tests
+        run: |
+          pnpm --filter @edicut/shared build
+          pnpm --filter @edicut/db build
+
+      - run: pnpm test
+
+      - name: Check Drizzle migration files
+        if: inputs.target != 'web'
+        run: pnpm --filter @edicut/db exec drizzle-kit check --dialect postgresql --out ./drizzle
+
+      - name: Apply D1 migrations to a disposable local database
+        if: inputs.target != 'web'
+        run: |
+          pnpm --filter @edicut/web exec wrangler d1 migrations apply CHAT_D1 \
+            --config "$GITHUB_WORKSPACE/packages/db/d1/chat/wrangler.production.jsonc" \
+            --local --persist-to "$RUNNER_TEMP/edicut-d1" --force
+
+      - name: Type-check the web Worker
+        if: inputs.target != 'databases'
+        run: pnpm --filter @edicut/web typecheck
+
+  database-tests:
+    if: inputs.target != 'web' && github.repository == 'jaygadorkar-bit/edicut2' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/supabase-tests.yml
+
+  deploy:
+    name: Deploy production
+    needs: [validate, database-tests]
+    if: >-
+      !cancelled() && needs.validate.result == 'success' &&
+      (inputs.target == 'web' || needs.database-tests.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://edicut.com
+    env:
+      CLOUDFLARE_ACCOUNT_ID: f2c46bb116722bcb7dc4be44e500154b
+      D1_CONFIG: ${{ github.workspace }}/packages/db/d1/chat/wrangler.production.jsonc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify this commit is still main
+        run: |
+          current_main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$current_main" != "$GITHUB_SHA" ]]; then
+            echo '::error::main changed after this run was queued. Start a release from current main.'
+            exit 1
+          fi
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the production Worker and prerender the live catalog
+        if: inputs.target != 'databases'
+        env:
+          NODE_API_BASE_URL: ${{ vars.NODE_API_BASE_URL }}
+          SUPABASE_URL: https://uebqtbydqkdpicdskoej.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          : "${NODE_API_BASE_URL:?Set NODE_API_BASE_URL in production environment variables}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY in production environment variables}"
+          : "${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in production environment secrets}"
+          # Anonymous prerender requests can use a temporary signing key.
+          SESSION_SECRET="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')" \
+            pnpm --filter @edicut/web build:cloudflare
+
+      - name: Dry-run Worker deployment
+        if: inputs.target != 'databases'
+        run: pnpm --filter @edicut/web exec wrangler deploy --name edicut-web --config wrangler.jsonc --dry-run
+
+      - name: Verify the production Worker
+        if: inputs.target != 'databases'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in the production environment}"
+          pnpm --filter @edicut/web exec wrangler deployments list --name edicut-web --config wrangler.jsonc --json > /dev/null
+
+      - name: Verify the production D1 database
+        if: inputs.target != 'web'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in the production environment}"
+          database_id=248da0e0-8360-4d6d-9d06-83e1504f332f
+          jq -e --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg id "$database_id" \
+            '.account_id == $account and any(.d1_databases[]; .binding == "CHAT_D1" and .database_id == $id)' \
+            "$D1_CONFIG" > /dev/null
+          curl --fail --silent --show-error --max-time 15 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$database_id" \
+            | jq -e --arg id "$database_id" '.success and .result.uuid == $id and .result.name == "edicut-chat-production"'
+
+      - name: Verify Supabase target and preview PostgreSQL migrations
+        if: inputs.target != 'web'
+        env:
+          SUPABASE_DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+        run: |
+          node scripts/plan-production-drizzle.mjs
+          npx --yes supabase@2.121.0 db push --db-url "$SUPABASE_DATABASE_URL" --skip-vault --dry-run
+
+      - name: Apply Drizzle and Supabase CLI migrations
+        if: inputs.target != 'web'
+        env:
+          SUPABASE_DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+        run: |
+          pnpm --filter @edicut/db db:migrate
+          node scripts/plan-production-drizzle.mjs --verify-applied
+          npx --yes supabase@2.121.0 db push --db-url "$SUPABASE_DATABASE_URL" --skip-vault --yes
+
+      - name: Apply Cloudflare D1 migrations
+        if: inputs.target != 'web'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm --filter @edicut/web exec wrangler d1 migrations apply CHAT_D1 --config "$D1_CONFIG" --remote --force
+
+      - name: Deploy the production Worker
+        if: inputs.target != 'databases'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm --filter @edicut/web exec wrangler deploy --name edicut-web --config wrangler.jsonc
+
+      - name: Smoke-test the public site and PostgreSQL connection
+        run: |
+          options=(--fail --silent --show-error --retry 5 --max-time 15 --user-agent EdiCutReleaseCheck/1.0)
+          curl "${options[@]}" --output /dev/null https://edicut.com/
+          curl "${options[@]}" https://edicut.com/health \
+            | jq -e '.ok == true and .service == "web" and .database == "connected"'

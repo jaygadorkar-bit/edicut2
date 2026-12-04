@@ -1,12 +1,17 @@
 name: Supabase database tests
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: supabase-tests-${{ github.workflow }}-${{ github.ref }}
@@ -17,25 +22,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 10.13.1
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: 22
-          cache: pnpm
+          runtime: node@24
+          cache: true
+          install: false
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Replay Drizzle migrations on disposable PostgreSQL
+        run: |
+          db=$(docker run --detach --rm -e POSTGRES_PASSWORD=edicut-ci-local \
+            -p 127.0.0.1::5432 postgres:17-alpine)
+          trap 'docker stop "$db" >/dev/null' EXIT
+          for attempt in {1..30}; do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+          # Load the initial tables, with hosted Auth and Data API behavior tested by Supabase below.
+          {
+            echo 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+            awk '/^alter table public.users enable row level security;/ {exit} {print}' \
+              supabase/migrations/20260822211748_edicut_initial_schema.sql
+          } | docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres
+          port=$(docker port "$db" 5432/tcp | cut -d: -f2)
+          SUPABASE_DATABASE_URL="postgresql://postgres:edicut-ci-local@127.0.0.1:$port/postgres" \
+            pnpm --filter @edicut/db db:migrate
+
       - name: Start local Supabase
         run: |
-          if ! npx --yes supabase@2.121.0 start > /dev/null 2>&1; then
-            echo "::error::Local Supabase failed to start. Reproduce with 'pnpm supabase:start' to inspect migration errors."
-            exit 1
-          fi
+          # The legacy Supabase affiliate migrations depend on two tables created by Drizzle.
+          # Supply their tracked definitions to the disposable stack before Data API hardening.
+          awk '/^ALTER TABLE "workspace_projects"/ {exit} {print}' \
+            packages/db/drizzle/0004_marketing_coupons_affiliates.sql \
+            > supabase/migrations/20260822211749_ci_marketing_prerequisites.sql
+          npx --yes supabase@2.121.0 start > /dev/null
 
       - name: Lint local database schema
         run: npx --yes supabase@2.121.0 db lint --local --fail-on error
