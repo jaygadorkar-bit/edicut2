@@ -19,7 +19,7 @@ Database validation replays the Drizzle journal on disposable PostgreSQL and the
 ### One-time GitHub setup
 
 1. In **Settings → Environments**, create `production` and restrict deployments to `main`. Add required reviewers if you want a second approval before the job receives production credentials. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
-2. Add `CLOUDFLARE_API_TOKEN` as an environment secret. Start with the **Edit Cloudflare Workers** template scoped to the EdiCut account and the `edicut.com` zone, and ensure it has **Account → D1 → Edit** for chat migrations. [Cloudflare Workers CI credentials](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+2. Add `CLOUDFLARE_API_TOKEN` as an environment secret. The dedicated **EdiCut GitHub Actions Production** token has Account Settings Read, Workers Scripts Read and Write, D1 Metadata Read, D1 Read, and D1 Write on the EdiCut account. It has Zone Read and Workers Routes Read and Write on `edicut.com`. Use the same scopes when rotating it. [Cloudflare Workers CI credentials](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 3. Add `SUPABASE_DATABASE_URL` for database and combined releases. Use the production project's percent-encoded Supavisor **session** connection string on port `5432` with `?sslmode=require`. The direct port `5432` connection also works when the runner can reach it. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
 4. For web and combined releases, add `NODE_API_BASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as environment variables and `SUPABASE_SERVICE_ROLE_KEY` as an environment secret. Use the public Node API address from the existing production build configuration. The protected build reads live pricing and site settings and generates a temporary session key for prerendering. It runs before any production migrations or Worker deploy.
 
@@ -59,11 +59,17 @@ The Drizzle preflight requires the production journal to match the checkout. It 
 
 | Provider | Target | Latest result |
 | --- | --- | --- |
-| GitHub | `https://github.com/jaygadorkar-bit/edicut2` | Push local `main` after validation |
-| Cloudflare Workers | `edicut-web` on `https://edicut.com` and `https://www.edicut.com` | Version `884a2429-8c7e-49c8-9407-f91a7fce1bc7` is serving 100% of traffic (2026-11-02 release). The Supabase-backed app uses `SUPABASE_HYPERDRIVE`; native `CHAT_D1` remains attached. |
+| GitHub | `https://github.com/jaygadorkar-bit/edicut2` | Dispatch **Release EdiCut** from `main` after the intended changes are in the repository. |
+| Cloudflare Workers | `edicut-web` on `https://edicut.com` and `https://www.edicut.com` | Version `535a595f-66f3-438c-bd15-31c8330a18ba` is serving 100% of traffic after the 2026-12-04 release. The app uses `SUPABASE_HYPERDRIVE` and `CHAT_D1`. |
 | Supabase | Auth + PostgreSQL project `uebqtbydqkdpicdskoej` | Hosted `Edicut` project in South Asia (Mumbai); PostgreSQL is the live app database, accessed by Hyperdrive in production and `SUPABASE_DATABASE_URL` locally. |
 | Cloudflare D1 | `edicut-chat-production` (`248da0e0-8360-4d6d-9d06-83e1504f332f`) | Chat/ticket data remains in D1; database ID and audited row counts match the pre-cutover state. |
 | Cloudinary | Managed image delivery and server-signed uploads | Worker secrets configured |
+
+## GitHub Actions release on 2026-12-04
+
+- The combined release from commit `df1b056` completed successfully. It published Worker version `535a595f-66f3-438c-bd15-31c8330a18ba`. The previous version was `9777b1d8-f8da-4c96-9f0e-8e465fc9842c`. [GitHub Actions run](https://github.com/jaygadorkar-bit/edicut2/actions/runs/47277153216)
+- Drizzle applied `0038_admin_sent_emails` and verified that its journal was current. The Supabase CLI and D1 journals were already current. A production schema check confirmed row-level security, the expected indexes, and restricted grants on `admin_sent_emails`.
+- Validation included a clean Worker build, SEO checks for 37 prerendered pages, a Wrangler dry run, database schema lint, 20 pgTAP tests, and Realtime isolation. After the release, the homepage, pricing, portfolio, Why Hire Us, robots, sitemap, and `/health` returned HTTP 200. `www` returned a 308 redirect to `edicut.com`.
 
 ## Web release — 2026-10-22
 
