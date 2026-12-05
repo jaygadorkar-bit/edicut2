@@ -34,16 +34,56 @@
   background: #fff;
   color: #b81732;
   box-shadow: 0 10px 24px rgb(23 40 60 / .18);
+  animation: workflow-stage-play-pulse 2.2s cubic-bezier(.22, 1, .36, 1) infinite;
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1), box-shadow 180ms ease;
 }
 
+.pricing-workflow-film__stage-play-circle::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 2px solid rgb(184 23 50 / .38);
+  pointer-events: none;
+  animation: workflow-stage-play-ring 2.2s cubic-bezier(.22, 1, .36, 1) infinite;
+}
+
 .pricing-workflow-film__stage-play:hover .pricing-workflow-film__stage-play-circle {
-  transform: translate(-50%, -50%) scale(1.06);
+  animation: none;
+  transform: translate(-50%, -50%) scale(1.07);
   box-shadow: 0 14px 30px rgb(23 40 60 / .24);
 }
 
+.pricing-workflow-film__stage-play:hover .pricing-workflow-film__stage-play-circle::after {
+  animation: none;
+  opacity: 0;
+}
+
 .pricing-workflow-film__stage-play:active .pricing-workflow-film__stage-play-circle {
+  animation: none;
   transform: translate(-50%, -50%) scale(.97);
+}
+
+@keyframes workflow-stage-play-pulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 10px 24px rgb(23 40 60 / .18);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06);
+    box-shadow: 0 14px 28px rgb(184 23 50 / .24);
+  }
+}
+
+@keyframes workflow-stage-play-ring {
+  0% {
+    transform: scale(1);
+    opacity: .7;
+  }
+  75%, 100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
 }
 
 .pricing-workflow-film__stage-play:focus-visible {
@@ -217,7 +257,11 @@
 @media (prefers-reduced-motion: reduce) {
   .pricing-workflow-film__layer,
   .workflow-motion,
+  .pricing-workflow-film__stage-play-circle,
+  .pricing-workflow-film__stage-play-circle::after,
   .pricing-workflow-film__play[data-buffering="true"] svg { animation: none !important; }
+
+  .pricing-workflow-film__stage-play-circle::after { display: none; }
 
   .pricing-workflow-film__layer[data-phase="out"],
   .workflow-motion:is([data-motion="pulse"], [data-motion="typing"], [data-motion="burst"]) { display: none; }
