@@ -5,8 +5,10 @@ export type CreatorProfile = {
   /** Retained when reading profiles saved before these optional fields were removed. */
   niche?: string; audience?: string; language?: string; cadence?: string; editingStyle?: string; referenceUrl?: string;
 };
+export const PROJECT_TYPE_OPTIONS = ["Video", "Reel"] as const;
+export type ProjectType = (typeof PROJECT_TYPE_OPTIONS)[number];
 export type ProjectBrief = {
-  title: string; objective: string; videoType: string; finishedMinutes: number;
+  title: string; objective: string; videoType: string; projectType?: ProjectType; finishedMinutes: number;
   /** Read compatibility for older saved briefs; new briefs do not collect this. */
   rawMinutes?: number;
   aspectRatio: string; resolution: string; deadline: string; footageUrl: string;
@@ -97,14 +99,30 @@ export function validateProjectBrief(form: FormData, now = new Date()): IntakeRe
   };
   const deadline = text(form, "deadline");
   if (!deadline || !isValidWorkspaceDate(deadline) || deadline < earliestProjectDeliveryDate(now)) errors.deadline = "Choose a delivery date at least 48 hours from now.";
-  const value = {
+  const uploadedFileIds = form.getAll("uploadedFileIds").filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const rawProjectType = text(form, "projectType");
+  let projectType: ProjectType | undefined;
+  if (rawProjectType) {
+    if (!PROJECT_TYPE_OPTIONS.includes(rawProjectType as ProjectType)) {
+      errors.projectType = "Choose Video or Reel.";
+    } else {
+      projectType = rawProjectType as ProjectType;
+    }
+  }
+  const finishedLengthUnit = text(form, "finishedLengthUnit") === "seconds" ? "seconds" : "minutes";
+  const rawFinished = number("finishedMinutes", finishedLengthUnit === "seconds" ? 36000 : 600);
+  const finishedMinutes = finishedLengthUnit === "seconds" && Number.isFinite(rawFinished)
+    ? Number((rawFinished / 60).toFixed(4))
+    : rawFinished;
+  const value: ProjectBrief = {
     title: required(form, "title", "Project name", errors, 120, 3),
     objective: required(form, "objective", "Video description", errors, 2000, 10),
-    videoType: "Online video",
-    finishedMinutes: number("finishedMinutes", 600),
+    videoType: projectType ?? "Online video",
+    ...(projectType ? { projectType } : {}),
+    finishedMinutes,
     aspectRatio: option(form, "aspectRatio", ["16:9", "9:16", "1:1", "4:5"], errors),
     resolution: option(form, "resolution", ["1080p", "4K"], errors), deadline,
-    footageUrl: link(form, "footageUrl", errors, true), scriptUrl: link(form, "scriptUrl", errors),
+    footageUrl: link(form, "footageUrl", errors, uploadedFileIds.length === 0), scriptUrl: link(form, "scriptUrl", errors),
     referenceUrl: link(form, "referenceUrl", errors),
     instructions: required(form, "instructions", "Editing instructions", errors, 8000, 10),
     captions: option(form, "captions", ["None", "Burned-in", "Subtitle file", "Both"], errors), editingMinutes: 0,
@@ -112,16 +130,22 @@ export function validateProjectBrief(form: FormData, now = new Date()): IntakeRe
   return Object.keys(errors).length ? { errors } : { value };
 }
 
-export function projectBriefNotes(profile: CreatorProfile, brief: ProjectBrief, purchaseType: "monthly" | "single" = "single") {
+export function projectBriefNotes(profile: CreatorProfile | null, brief: ProjectBrief, purchaseType: "monthly" | "single" = "single") {
   const runtimeSeconds = Math.round(brief.finishedMinutes * 60);
   const runtimeLabel = runtimeSeconds >= 60 && runtimeSeconds % 60 === 0
     ? `${runtimeSeconds / 60} minutes`
     : `${runtimeSeconds} seconds`;
   return [
-    `Creator profile: ${profile.channelName} (${profile.platform || inferCreatorPlatform(profile.channelUrl)} · ${profile.channelUrl})`, `Brand assets: ${profile.brandUrl || "None"}`,
+    ...(brief.projectType ? [`Project type: ${brief.projectType}`] : []),
+    ...(profile
+      ? [
+        `Creator profile: ${profile.channelName} (${profile.platform || inferCreatorPlatform(profile.channelUrl)} · ${profile.channelUrl})`,
+        `Brand assets: ${profile.brandUrl || "None"}`,
+      ]
+      : ["Creator profile: Not provided (optional)"]),
     `Goal: ${brief.objective}`, `Format: ${brief.videoType}, ${brief.aspectRatio}, ${brief.resolution}`,
     `Finished runtime: ${runtimeLabel}`,
-    `Target date: ${brief.deadline}`, `Footage: ${brief.footageUrl}`, `Script: ${brief.scriptUrl || "None"}`,
+    `Target date: ${brief.deadline}`, `Footage: ${brief.footageUrl || "Uploaded directly to EdiCut Google Drive"}`, `Script: ${brief.scriptUrl || "None"}`,
     `Project reference: ${brief.referenceUrl || "None"}`, `Captions: ${brief.captions}`,
     brief.editingMinutes ? `Reserved editing time: ${brief.editingMinutes / 60} hours` : purchaseType === "monthly" ? "Editing hours: editor to confirm after reviewing the brief; no hours deducted at submission" : "Uses one purchased video credit",
     `Editing instructions:\n${brief.instructions}`,

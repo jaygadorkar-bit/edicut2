@@ -48,7 +48,7 @@ EdiCut. You create. We handle the edit.
 
 The user downloaded the revised Chrome take and supplied it on 2026-10-08:
 
-`media/audio/Generated Audio October 08, 2026 - 4_38AM.wav`
+`media/audio/why-hire-us/source/Generated Audio October 08, 2026 - 4_38AM.wav`
 
 - Uncompressed 16-bit PCM, 24,000 Hz, mono, 879,360 frames, **36.64 seconds**.
 - SHA-256: `1d94c9f76247ef842d1ef212fadc2770b523048ec786f37512e146382e7e945a`.
@@ -76,14 +76,14 @@ The subsequent request increased the music gain by another **20%**: 0.45–0.60 
 Install `numpy` and `scipy` in your Python environment if needed, then run from the repository root:
 
 ```powershell
-python scripts/compose_why_hire_us_audio.py --narration "media/audio/Generated Audio October 08, 2026 - 4_38AM.wav" --public-dir apps/web/public/audio/why-hire-us --lead-in 1
+python scripts/compose_why_hire_us_audio.py --narration "media/audio/why-hire-us/source/Generated Audio October 08, 2026 - 4_38AM.wav" --public-dir apps/web/public/audio/why-hire-us --lead-in 1
 ```
 
 The script writes:
 
-- `media/audio/edicut-why-hire-us-music.wav`: standalone original instrumental.
-- `media/audio/edicut-why-hire-us-mix.wav`: narration plus ducked music.
-- `media/audio/edicut-why-hire-us-mix-report.json`: settings, hashes and measured levels.
+- `media/audio/why-hire-us/edicut-why-hire-us-music.wav`: standalone original instrumental.
+- `media/audio/why-hire-us/edicut-why-hire-us-mix.wav`: narration plus ducked music.
+- `media/audio/why-hire-us/edicut-why-hire-us-mix-report.json`: settings, hashes and measured levels.
 - `apps/web/public/audio/why-hire-us/edicut-why-hire-us-mix.wav`: stable local public copy.
 - `apps/web/public/audio/why-hire-us/edicut-why-hire-us-mix-f3907247.wav`: immutable hash-named public copy used by the hero film; 3,613,484 bytes, loaded on demand (`preload="none"`).
 

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getForEmail: vi.fn(),
   markEmailed: vi.fn(),
   sendInvoiceEmail: vi.fn(),
+  sendPaymentConfirmationEmail: vi.fn(),
   consumeLimit: vi.fn(),
   notify: vi.fn(),
 }));
@@ -29,6 +30,7 @@ vi.mock("./customer-subscriptions.server", async (original) => ({
 }));
 vi.mock("./order-invoice-email.server", () => ({
   sendOrderInvoiceEmail: mocks.sendInvoiceEmail,
+  sendPaymentReceivedEmail: mocks.sendPaymentConfirmationEmail,
 }));
 vi.mock("./usage-protection.server", () => ({
   consumeUsageLimit: mocks.consumeLimit,
@@ -60,6 +62,7 @@ beforeEach(() => {
   mocks.clearLink.mockResolvedValue(true);
   mocks.markEmailed.mockResolvedValue(true);
   mocks.sendInvoiceEmail.mockResolvedValue({ success: true });
+  mocks.sendPaymentConfirmationEmail.mockResolvedValue({ success: true });
   mocks.consumeLimit.mockResolvedValue("allowed");
   mocks.getForEmail.mockResolvedValue({
     subscription: {
@@ -254,6 +257,75 @@ describe("shared guarded order mutations", () => {
       }),
     );
     expect(mocks.markEmailed).toHaveBeenCalledWith(db, orderId);
+  });
+  it("sends a payment received confirmation email only for paid orders", async () => {
+    const confirmForm = new FormData();
+    confirmForm.set("intent", "send-payment-confirmation-email");
+    confirmForm.set("subscriptionId", orderId);
+    confirmForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+
+    const unpaidResult = await mutateAdminOrder(
+      db,
+      {},
+      admin,
+      confirmForm,
+      request(),
+    );
+    expect(unpaidResult).toHaveProperty(
+      "error",
+      expect.stringContaining("not marked as paid"),
+    );
+    expect(mocks.sendPaymentConfirmationEmail).not.toHaveBeenCalled();
+
+    const paidAt = new Date("2026-10-16T12:00:00.000Z");
+    mocks.getForEmail.mockResolvedValueOnce({
+      subscription: {
+        id: orderId,
+        planName: "Creator Video",
+        purchaseType: "single",
+        addOns: [],
+        subtotalCents: 8000,
+        discountCents: 0,
+        amountCents: 8000,
+        currency: "USD",
+        couponCode: null,
+        status: "paid",
+        paidAt,
+        paymentProvider: null,
+        manualPaymentUrl: null,
+        country: "US",
+        phone: "+15551234567",
+        createdAt: new Date("2026-10-15T00:00:00.000Z"),
+      },
+      name: "Alex Morgan",
+      email: "alex@example.test",
+      billingEmail: "billing@example.test",
+      accountCountry: "United States",
+      accountPhone: "+15551234567",
+      address: "100 Main St",
+      zipCode: "10001",
+    });
+
+    const paidResult = await mutateAdminOrder(
+      db,
+      {},
+      admin,
+      confirmForm,
+      request(),
+    );
+    expect(paidResult).toHaveProperty(
+      "success",
+      expect.stringContaining("billing@example.test"),
+    );
+    expect(mocks.sendPaymentConfirmationEmail).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        orderId,
+        recipientEmail: "billing@example.test",
+        paidAt,
+      }),
+    );
+    expect(mocks.notify).not.toHaveBeenCalled();
   });
   it("restores trashed orders and explains duplicate package conflicts", async () => {
     expect(await submit("restore-purchase")).toHaveProperty(

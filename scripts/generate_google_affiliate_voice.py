@@ -20,6 +20,9 @@ from pathlib import Path
 
 def generate(api_key: str, config_path: Path, output_dir: Path, source_name: str = "affiliate-ludo-source.wav") -> dict:
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    minimum_duration = float(config.get("minimum_duration_seconds", 15))
+    if not 0.2 <= minimum_duration <= 15:
+        raise ValueError("Minimum duration must be between 0.2 and 15 seconds.")
     if Path(source_name).name != source_name or not source_name.lower().endswith(".wav"):
         raise ValueError("Source name must be a WAV filename without directories.")
     source_path = output_dir / source_name
@@ -59,7 +62,7 @@ def generate(api_key: str, config_path: Path, output_dir: Path, source_name: str
         duration = recording.getnframes() / rate
         if recording.getnchannels() != 1 or recording.getsampwidth() != 2 or rate != 24000:
             raise ValueError("Expected mono, 16-bit PCM at 24 kHz.")
-        if not 15 <= duration <= 120:
+        if not minimum_duration <= duration <= 120:
             raise ValueError(f"Unexpected narration length: {duration:.3f} seconds.")
     output_dir.mkdir(parents=True, exist_ok=True)
     # Exclusive creation also protects against two agents choosing the same take.
@@ -82,7 +85,7 @@ def generate(api_key: str, config_path: Path, output_dir: Path, source_name: str
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("scripts/data/affiliate-ludo-voiceover.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-ludo"))
+    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-program/active-ludo"))
     parser.add_argument("--source-name", default="affiliate-ludo-source.wav")
     arguments = parser.parse_args()
     credential = os.environ.get("GEMINI_API_KEY", "")

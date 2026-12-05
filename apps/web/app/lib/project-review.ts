@@ -1,4 +1,9 @@
 import { parseAnnotation, type FrameAnnotation } from "./review-annotations";
+import type {
+  ProjectFileUploadAuditRecord,
+  ProjectSourceUploadRecord,
+} from "./project-source-uploads";
+import type { ClientPurchase } from "./client-workspace.server";
 export type { FrameAnnotation } from "./review-annotations";
 export const REVIEW_MAX_BYTES = 50 * 1024 * 1024;
 export const REVIEW_VOICE_MAX_BYTES = 2 * 1024 * 1024;
@@ -68,9 +73,11 @@ export type ReviewProject = {
   ownerId: string;
   title: string;
   channelName: string;
+  packageSlug?: string | null;
   status: string;
   deadline: string | null;
   notes: string | null;
+  billingStatus?: string | null;
   updatedAt: string | Date;
   reviewRevision?: number;
 };
@@ -89,6 +96,12 @@ export type ReviewData = {
   editorOptions: ReviewEditorOption[];
   storage?: ReviewStorage;
   files: { id: string; fileName: string; shareUrl: string; kind: string }[];
+  sourceUploads?: ProjectSourceUploadRecord[];
+  sourceUploadAudits?: ProjectFileUploadAuditRecord[];
+  activeClientPurchases?: ClientPurchase[];
+  assignedSubscriptionId?: string;
+  projectPaymentConfirmed?: boolean;
+  sourceUploadAllowed?: boolean;
   ready: boolean;
   canUpload: boolean;
   canDecide: boolean;

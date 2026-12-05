@@ -14,7 +14,10 @@ import {
   restoreAdminSubscription,
   saveAdminManualPaymentLink,
 } from "./customer-subscriptions.server";
-import { sendOrderInvoiceEmail } from "./order-invoice-email.server";
+import {
+  sendOrderInvoiceEmail,
+  sendPaymentReceivedEmail,
+} from "./order-invoice-email.server";
 import { consumeUsageLimit } from "./usage-protection.server";
 import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import { isAdminRole } from "./session.server";
@@ -109,13 +112,74 @@ export async function loadAdminOrders(
   };
 }
 
+function resolveOrderEmailContext(
+  order: NonNullable<Awaited<ReturnType<typeof getAdminSubscriptionOrderForInvoiceEmail>>>,
+) {
+  const recipientEmail = (order.billingEmail || order.email || "").trim().toLowerCase();
+  if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    return null;
+  }
+  return {
+    recipientEmail,
+    baseInput: {
+      orderId: order.subscription.id,
+      recipientEmail,
+      customerName: order.name,
+      accountEmail: order.email,
+      billingEmail: order.billingEmail,
+      country: order.subscription.country || order.accountCountry,
+      phone: order.subscription.phone || order.accountPhone,
+      address: order.address,
+      zipCode: order.zipCode,
+      planName: order.subscription.planName,
+      purchaseType: order.subscription.purchaseType,
+      addOns: order.subscription.addOns,
+      subtotalCents: order.subscription.subtotalCents,
+      discountCents: order.subscription.discountCents,
+      amountCents: order.subscription.amountCents,
+      currency: order.subscription.currency,
+      couponCode: order.subscription.couponCode,
+      createdAt: order.subscription.createdAt,
+    },
+  };
+}
+
+async function checkOrderEmailRateLimit(
+  context: LoaderFunctionArgs["context"],
+  adminId: string,
+  request?: Request,
+) {
+  if (!request) return null;
+  const emailLimit = await consumeUsageLimit({
+    context,
+    request,
+    bindingName: "EMAIL_SEND_LIMITER",
+    key: `admin-order-email:${adminId}`,
+    localLimit: 10,
+    localPeriodSeconds: 60,
+  });
+  if (emailLimit !== "allowed") {
+    return {
+      error:
+        emailLimit === "limited"
+          ? "Order emails are limited to ten per minute. Wait a minute and try again."
+          : "Email usage protection is temporarily unavailable. Please try again shortly.",
+    };
+  }
+  return null;
+}
+
+type AdminOrderMutationResult =
+  | { error: string; success?: undefined; warning?: undefined }
+  | { success: string; warning?: string; error?: undefined };
+
 export async function mutateAdminOrder(
   db: DatabaseClient,
   context: LoaderFunctionArgs["context"],
   admin: { id: string; role: string; active: boolean },
   form: FormData,
   request?: Request,
-) {
+): Promise<AdminOrderMutationResult> {
   if (!admin.active || !isAdminRole(admin.role))
     throw new Response("Permission denied", { status: 403 });
   const intent = String(form.get("intent") || ""),
@@ -200,24 +264,8 @@ export async function mutateAdminOrder(
       error =
         "This order changed, uses Cryptomus, or is no longer unpaid. Refresh and check its status.";
     } else if (intent === "send-payment-link-email") {
-      if (request) {
-        const emailLimit = await consumeUsageLimit({
-          context,
-          request,
-          bindingName: "EMAIL_SEND_LIMITER",
-          key: `admin-order-email:${admin.id}`,
-          localLimit: 10,
-          localPeriodSeconds: 60,
-        });
-        if (emailLimit !== "allowed") {
-          return {
-            error:
-              emailLimit === "limited"
-                ? "Invoice emails are limited to ten per minute. Wait a minute and try again."
-                : "Email usage protection is temporarily unavailable. Please try again shortly.",
-          };
-        }
-      }
+      const rateLimitError = await checkOrderEmailRateLimit(context, admin.id, request);
+      if (rateLimitError) return rateLimitError;
 
       const order = await getAdminSubscriptionOrderForInvoiceEmail(db, subscriptionId);
       if (!order || order.subscription.status !== "unpaid" || order.subscription.paymentProvider !== null) {
@@ -237,8 +285,8 @@ export async function mutateAdminOrder(
         return { error: "Paste and save a valid HTTPS payment link before sending the invoice email." };
       }
 
-      const recipientEmail = (order.billingEmail || order.email || "").trim().toLowerCase();
-      if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+      const resolvedEmail = resolveOrderEmailContext(order);
+      if (!resolvedEmail) {
         return { error: "Customer does not have a valid email address on file." };
       }
 
@@ -259,25 +307,8 @@ export async function mutateAdminOrder(
 
       try {
         await sendOrderInvoiceEmail(context, {
-          orderId: order.subscription.id,
-          recipientEmail,
-          customerName: order.name,
-          accountEmail: order.email,
-          billingEmail: order.billingEmail,
-          country: order.subscription.country || order.accountCountry,
-          phone: order.subscription.phone || order.accountPhone,
-          address: order.address,
-          zipCode: order.zipCode,
-          planName: order.subscription.planName,
-          purchaseType: order.subscription.purchaseType,
-          addOns: order.subscription.addOns,
-          subtotalCents: order.subscription.subtotalCents,
-          discountCents: order.subscription.discountCents,
-          amountCents: order.subscription.amountCents,
-          currency: order.subscription.currency,
-          couponCode: order.subscription.couponCode,
+          ...resolvedEmail.baseInput,
           paymentUrl: effectiveUrl,
-          createdAt: order.subscription.createdAt,
         });
       } catch (emailError) {
         console.error("Failed to send order invoice email:", emailError);
@@ -289,9 +320,43 @@ export async function mutateAdminOrder(
       }
 
       updated = await markManualPaymentEmailSent(db, subscriptionId);
-      success = `Invoice with payment link emailed to ${recipientEmail}.`;
+      success = `Invoice with payment link emailed to ${resolvedEmail.recipientEmail}.`;
       error =
         "The invoice email was sent, but the order timestamp could not be updated. Refresh to confirm.";
+    } else if (intent === "send-payment-confirmation-email") {
+      const rateLimitError = await checkOrderEmailRateLimit(context, admin.id, request);
+      if (rateLimitError) return rateLimitError;
+
+      const order = await getAdminSubscriptionOrderForInvoiceEmail(db, subscriptionId);
+      if (!order || order.subscription.status !== "paid") {
+        return {
+          error:
+            "This order could not be found, is in trash, or is not marked as paid yet. Refresh and check its status.",
+        };
+      }
+
+      const resolvedEmail = resolveOrderEmailContext(order);
+      if (!resolvedEmail) {
+        return { error: "Customer does not have a valid email address on file." };
+      }
+
+      try {
+        await sendPaymentReceivedEmail(context, {
+          ...resolvedEmail.baseInput,
+          paidAt: order.subscription.paidAt,
+        });
+      } catch (emailError) {
+        console.error("Failed to send payment confirmation email:", emailError);
+        const detail =
+          emailError instanceof Error ? emailError.message : "Failed to send payment confirmation email.";
+        return {
+          error: `Payment confirmation email could not be sent: ${detail}`,
+        };
+      }
+
+      return {
+        success: `Payment received confirmation emailed to ${resolvedEmail.recipientEmail}.`,
+      };
     } else return { error: "This order action is not available." };
     if (!updated) return { error };
     try {

@@ -44,14 +44,14 @@ Track referred orders, earnings, and payout requests in your affiliate dashboard
 
 Your final rates and payout terms are confirmed after review. EdiCut. Share good editing. Grow together.
 
-The current source is `media/audio/affiliate-ludo/affiliate-ludo-source.wav`,
+The current source is `media/audio/affiliate-program/active-ludo/affiliate-ludo-source.wav`,
 34.52 seconds. Its SHA-256 is
 `ced3badb5e1a8a264ddc5db318a48dd5c7b66d51105b81bd0a99f355aba38b2d`.
 `scripts/data/affiliate-ludo-cues.json` records measured scene and speech
 onset times from this render and binds the cue sheet to that source checksum.
 
 The earlier Google AI Studio/Nika take remains in
-`media/audio/affiliate/affiliate-nika-source.wav` as an unreferenced historical
+`media/audio/affiliate-program/archive/nika/affiliate-nika-source.wav` as an unreferenced historical
 source; the website no longer points to it. The offline Microsoft Mark take is
 also retained locally as a previous version. The active player uses Google Ludo.
 
@@ -83,7 +83,7 @@ The browser receives a 128 kbps stereo AAC/M4A file with faststart metadata:
 `/audio/affiliate/affiliate-program-275a0ee6.m4a`, **593,373 bytes**. It is
 loaded only after the visitor presses Play (`preload="none"`). Source WAV,
 instrumental, mixed WAV, cue sheet, and the complete metrics/hash report remain
-in `media/audio/affiliate-ludo/`. The old public assets are retained but no
+in `media/audio/affiliate-program/active-ludo/`. The old public assets are retained but no
 longer referenced. The hash-named asset prevents stale audio caches.
 
 The mixer emits `affiliate-film-content.ts`; scene and caption points are based

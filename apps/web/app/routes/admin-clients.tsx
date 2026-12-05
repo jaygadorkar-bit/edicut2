@@ -189,6 +189,7 @@ export async function action({
       "save-payment-link",
       "clear-payment-link",
       "send-payment-link-email",
+      "send-payment-confirmation-email",
     ].includes(intent)
   )
     return mutateAdminOrder(db, context, admin, form, request);

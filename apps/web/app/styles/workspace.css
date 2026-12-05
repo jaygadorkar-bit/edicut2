@@ -83,17 +83,15 @@
 }
 
 .neo-workspace__collapse-button {
+  position: absolute;
+  inset-inline-start: calc(100% - 1rem);
+  top: 1.5rem;
+  z-index: 2;
   height: 2rem;
   width: 2rem;
   border-radius: 0.75rem;
 }
 
-.neo-workspace__collapse-button--collapsed {
-  position: absolute;
-  inset-inline-start: calc(100% - 1rem);
-  top: 1.25rem;
-  z-index: 1;
-}
 
 .neo-workspace__collapse-button:hover,
 .neo-workspace__icon-button:hover {

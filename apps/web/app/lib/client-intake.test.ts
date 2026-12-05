@@ -41,6 +41,14 @@ describe("channel and project intake", () => {
     expect(result.value).not.toHaveProperty("rawMinutes");
     expect(validateProjectBrief(form(briefValues)).value).not.toHaveProperty("rawMinutes");
   });
+  it("accepts Video or Reel projectType and rejects invalid projectType", () => {
+    const reel = validateProjectBrief(form({ ...briefValues, projectType: "Reel", finishedLengthUnit: "seconds", finishedMinutes: "45" }));
+    expect(reel.value).toMatchObject({ projectType: "Reel", videoType: "Reel", finishedMinutes: 0.75 });
+    expect(projectBriefNotes(null, reel.value!, "single")).toContain("Project type: Reel");
+    expect(projectBriefNotes(null, reel.value!, "single")).toContain("Finished runtime: 45 seconds");
+    expect(validateProjectBrief(form({ ...briefValues, projectType: "Video" })).value).toMatchObject({ projectType: "Video", videoType: "Video" });
+    expect(validateProjectBrief(form({ ...briefValues, projectType: "Cinema" })).errors).toHaveProperty("projectType");
+  });
   it("accepts a platform-neutral online video brief", () => expect(validateProjectBrief(form({ ...briefValues, videoType: "Online video" })).value).toMatchObject({ videoType: "Online video" }));
   it.each(["NaN", "Infinity", "-1", "0", "111", "0.01", "1e2"])("ignores removed editing hours %s", editingHours => expect(validateProjectBrief(form({ ...briefValues, editingHours })).value).toMatchObject({ editingMinutes: 0 }));
   it("rejects past and impossible dates", () => {
@@ -63,6 +71,12 @@ describe("channel and project intake", () => {
     expect(notes).toContain(channelValues.channelName); expect(notes).toContain("Creator profile:"); expect(notes).toContain("YouTube ·"); expect(notes).toContain(briefValues.footageUrl); expect(notes).toContain(briefValues.instructions); expect(notes).toContain("no hours deducted at submission");
     expect(notes).not.toContain("Topic:"); expect(notes).not.toContain("Audience:"); expect(notes).not.toContain("Channel style:"); expect(notes).not.toContain("Channel references:");
     expect(notes).not.toContain("raw footage"); expect(notes).not.toContain("undefined");
+  });
+  it("formats brief notes cleanly when the optional creator profile is omitted", () => {
+    const notes = projectBriefNotes(null, validateProjectBrief(form(briefValues)).value!, "single");
+    expect(notes).toContain("Creator profile: Not provided (optional)");
+    expect(notes).toContain(briefValues.footageUrl);
+    expect(notes).toContain("Uses one purchased video credit");
   });
 });
 describe("purchased capacity", () => {

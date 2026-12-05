@@ -6,8 +6,11 @@ import {
   ClipboardList,
   ExternalLink,
   FileVideo,
+  HardDrive,
   History,
+  Lock,
   MessageSquare,
+  Trash2,
   Upload,
   UserPlus,
   X,
@@ -17,6 +20,8 @@ import { ReviewPlayer, type ReviewPlayerHandle } from "./ReviewPlayer";
 import { ReviewFeedback, type ReviewSubmit } from "./ReviewFeedback";
 import { ReviewUpload } from "./ReviewUpload";
 import { ProjectAssignment } from "./ProjectAssignment";
+import { AdminProjectPackageAssignment } from "./AdminProjectPackageAssignment";
+import { ProjectUploadAuditPanel } from "./ProjectUploadAuditPanel";
 import {
   projectBriefSections,
   projectStatusLabel,
@@ -27,18 +32,30 @@ import {
   type ReviewResult,
 } from "../lib/project-review";
 import { parseWorkspaceShareUrl } from "../lib/workspace";
+import {
+  extractProjectSourceUploadId,
+  formatProjectUploadBytes,
+  PROJECT_SOURCE_ACCEPT,
+  projectSourceDownloadPath,
+} from "../lib/project-source-uploads";
+import {
+  deleteProjectSourceFileFromDrive,
+  uploadProjectSourceFileToDrive,
+} from "../lib/project-source-upload-client";
 
 export function ProjectReviewWorkspace({
   data,
   mediaUrl,
   onAction,
   onVersion,
+  onSourceUploadChange,
   backTo = "/dashboard/projects",
 }: {
   data: ReviewData & { selectedVersionId: string | null };
   mediaUrl: (versionId: string) => string;
   onAction: ReviewSubmit;
   onVersion: (versionId: string) => void;
+  onSourceUploadChange?: () => Promise<void> | void;
   backTo?: string;
 }) {
   const { project, versions, comments, canUpload, canAssign, ready, actor } =
@@ -80,6 +97,12 @@ export function ProjectReviewWorkspace({
   const [selectedCommentKey, setSelectedCommentKey] = useState(0);
   const [fileName, setFileName] = useState(""),
     [shareUrl, setShareUrl] = useState("");
+  const [sourceUploading, setSourceUploading] = useState<{ name: string; percent: number } | null>(null);
+  const [sourceUploadError, setSourceUploadError] = useState<string | null>(null);
+  const sourceUploadsById = useMemo(
+    () => new Map((data.sourceUploads ?? []).map((item) => [item.id, item])),
+    [data.sourceUploads],
+  );
   const inFlight = useRef(false),
     player = useRef<ReviewPlayerHandle | null>(null),
     composer = useRef<HTMLTextAreaElement>(null);
@@ -489,13 +512,32 @@ export function ProjectReviewWorkspace({
                 </div>
               ))}
             </dl>
+            {actor.admin ? (
+              <AdminProjectPackageAssignment
+                projectId={project.id}
+                currentPackageSlug={project.packageSlug}
+                assignedSubscriptionId={data.assignedSubscriptionId}
+                activePurchases={data.activeClientPurchases ?? []}
+                disabled={busy}
+                onAssign={submit}
+              />
+            ) : null}
+            {actor.admin ? (
+              <ProjectUploadAuditPanel
+                uploads={data.sourceUploads ?? []}
+                audits={data.sourceUploadAudits ?? []}
+                paymentConfirmed={data.projectPaymentConfirmed}
+              />
+            ) : null}
           </div>
           <aside>
             <h2>Shared files</h2>
-            <p>Source folders, references, and earlier preview links.</p>
+            <p>Source folders, references, direct Google Drive uploads, and earlier preview links.</p>
             {data.files.length ? (
               <ul>
                 {data.files.map((file) => {
+                  const uploadId = extractProjectSourceUploadId(file.shareUrl);
+                  const uploadMeta = uploadId ? sourceUploadsById.get(uploadId) : undefined;
                   const safe = parseWorkspaceShareUrl(file.shareUrl);
                   const internal =
                     file.shareUrl.startsWith(
@@ -504,24 +546,53 @@ export function ProjectReviewWorkspace({
                     /^\/dashboard\/projects\/[0-9a-f-]+\?version=[0-9a-f-]+$/i.test(
                       file.shareUrl,
                     );
-                  return safe || internal ? (
+                  const href = uploadId
+                    ? projectSourceDownloadPath(uploadId, actor.admin)
+                    : safe || (internal ? file.shareUrl : null);
+                  return href ? (
                     <li key={file.id}>
                       <a
-                        href={safe || file.shareUrl}
-                        target={safe ? "_blank" : undefined}
-                        rel={safe ? "noopener noreferrer" : undefined}
+                        href={href}
+                        target={safe || uploadId ? "_blank" : undefined}
+                        rel={safe || uploadId ? "noopener noreferrer" : undefined}
                       >
-                        <FileVideo size={19} />
+                        {uploadId ? <HardDrive size={19} /> : <FileVideo size={19} />}
                         <span>
                           <strong>{file.fileName}</strong>
                           <small>
-                            {file.kind === "review"
-                              ? "Review cut"
-                              : "Source files"}
+                            {uploadMeta
+                              ? `${formatProjectUploadBytes(uploadMeta.bytes)} · Google Drive${uploadMeta.driveVerified ? " verified" : ""}`
+                              : file.kind === "review"
+                                ? "Review cut"
+                                : "Source files"}
                           </small>
                         </span>
                         <ExternalLink size={15} />
                       </a>
+                      {uploadId && (actor.admin || (!actor.admin && actor.id === project.ownerId)) ? (
+                        <button
+                          type="button"
+                          disabled={busy || Boolean(sourceUploading)}
+                          onClick={async () => {
+                            setSourceUploadError(null);
+                            try {
+                              await deleteProjectSourceFileFromDrive({
+                                apiUrl: `/api/project-source-uploads${actor.admin ? "?scope=admin" : ""}`,
+                                uploadId,
+                              });
+                              await onSourceUploadChange?.();
+                            } catch (error) {
+                              setSourceUploadError(
+                                error instanceof Error ? error.message : "Could not delete uploaded file.",
+                              );
+                            }
+                          }}
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                          Delete uploaded file
+                        </button>
+                      ) : null}
                     </li>
                   ) : null;
                 })}
@@ -531,6 +602,80 @@ export function ProjectReviewWorkspace({
                 Shared files will appear here.
               </p>
             )}
+            {!actor.admin && actor.id === project.ownerId && ["user", "customer"].includes(actor.role) ? (
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-white/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                    {data.sourceUploadAllowed ? (
+                      <HardDrive size={16} className="text-[#5141a9]" aria-hidden="true" />
+                    ) : (
+                      <Lock size={16} className="text-slate-500" aria-hidden="true" />
+                    )}
+                    Upload file directly (Google Drive)
+                  </strong>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${data.projectPaymentConfirmed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                    {data.projectPaymentConfirmed ? "Unlocked" : "Payment required"}
+                  </span>
+                </div>
+                {data.sourceUploadAllowed ? (
+                  <div className="mt-2.5 space-y-2.5">
+                    <p className="text-xs leading-5 text-slate-600">
+                      Upload footage, audio, or assets (up to 10 GB) directly to EdiCut Google Drive storage.
+                    </p>
+                    <label className="review-button inline-flex cursor-pointer items-center gap-2">
+                      <Upload size={15} aria-hidden="true" />
+                      <span>{sourceUploading ? `Uploading (${sourceUploading.percent}%)…` : "Choose file to upload"}</span>
+                      <input
+                        id="project-direct-source-upload"
+                        type="file"
+                        className="sr-only"
+                        disabled={Boolean(sourceUploading) || busy}
+                        accept={PROJECT_SOURCE_ACCEPT}
+                        onChange={async (event) => {
+                          const selected = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          if (!selected) return;
+                          setSourceUploadError(null);
+                          setSourceUploading({ name: selected.name, percent: 0 });
+                          try {
+                            await uploadProjectSourceFileToDrive({
+                              file: selected,
+                              projectId: project.id,
+                              onProgress: (percent) => setSourceUploading({ name: selected.name, percent }),
+                            });
+                            await onSourceUploadChange?.();
+                          } catch (error) {
+                            setSourceUploadError(
+                              error instanceof Error ? error.message : "Could not upload file to Google Drive.",
+                            );
+                          } finally {
+                            setSourceUploading(null);
+                          }
+                        }}
+                      />
+                    </label>
+                    {sourceUploading ? (
+                      <p className="text-xs font-semibold text-[#5141a9]" role="status">
+                        Uploading {sourceUploading.name} ({sourceUploading.percent}%)…
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs leading-5 text-slate-600">
+                    Direct file upload unlocks after payment is confirmed. You can attach an HTTPS folder link below now or{" "}
+                    <Link to="/dashboard/subscriptions" className="font-bold text-[#5141a9] underline">
+                      complete payment in Subscriptions
+                    </Link>
+                    .
+                  </p>
+                )}
+                {sourceUploadError ? (
+                  <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" role="alert">
+                    {sourceUploadError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <form
               className="review-source-form"
               onSubmit={async (event) => {

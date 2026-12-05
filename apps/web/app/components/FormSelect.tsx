@@ -14,6 +14,7 @@ export function FormSelect({
   options,
   onChange,
   required,
+  disabled,
   invalid,
   describedBy,
   className,
@@ -24,6 +25,7 @@ export function FormSelect({
   options: FormSelectOption[];
   onChange: (value: string) => void;
   required?: boolean;
+  disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
   className?: string;
@@ -33,6 +35,7 @@ export function FormSelect({
       id={id}
       name={name}
       value={value}
+      disabled={disabled}
       required={required}
       aria-invalid={invalid}
       aria-describedby={describedBy}

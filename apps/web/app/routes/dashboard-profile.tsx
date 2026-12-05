@@ -341,9 +341,9 @@ export default function DashboardProfileRoute() {
 
       {allowedFeatures.includes("billing") ? <section id="channel-profile" className="neo-workspace__panel mt-5 scroll-mt-28 rounded-[26px] p-5 sm:p-7" aria-labelledby="channel-profile-title">
         <div className="border-b border-white/70 pb-5 sm:pb-6">
-          <p className="neo-workspace__eyebrow">Creator profile</p>
+          <p className="neo-workspace__eyebrow">Creator profile (optional)</p>
           <h2 id="channel-profile-title" className="neo-workspace__module-title site-section-title mt-1">Creator details</h2>
-          <p className="neo-workspace__module-copy mt-1">Share the platform and public profile your editor should use for every project. Any creator platform or website works.</p>
+          <p className="neo-workspace__module-copy mt-1">Optional. Share the platform and public profile your editor should use across projects. Any creator platform or website works.</p>
         </div>
         {!channelSchemaReady ? <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900" role="status">Creator profile settings are temporarily unavailable while the workspace is updated.</p>
           : !hasConfirmedPurchase ? <div className="mt-5 rounded-xl border border-slate-200 bg-white/40 px-4 py-4 text-sm leading-6 text-slate-600">

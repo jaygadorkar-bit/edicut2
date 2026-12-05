@@ -73,6 +73,7 @@ export default [
     route("dashboard/:section", "routes/dashboard-placeholder.tsx"),
   ]),
   route("api/project-reviews/:projectId", "routes/api-project-reviews.ts"),
+  route("api/project-source-uploads", "routes/api-project-source-uploads.ts"),
   route("api/notifications", "routes/api-notifications.ts"),
   route("api/cryptomus/webhook", "routes/api-cryptomus-webhook.ts"),
   route("api/cryptomus/test-webhook", "routes/api-cryptomus-test-webhook.ts"),

@@ -12,6 +12,8 @@ import {
 } from "../lib/project-review.server";
 import { getPositivePage } from "../lib/admin-data-requirements";
 import type { ReviewEditorOption } from "../lib/project-review";
+import { loadActivePurchasesByOwners, loadAssignedSubscriptionsByProjects } from "../lib/client-workspace.server";
+import { loadProjectSourceUploadDetails } from "../lib/project-source-uploads.server";
 export const meta: MetaFunction = () => [
   { title: "Projects & assignments | EdiCut" },
   { name: "robots", content: "noindex,nofollow" },
@@ -33,15 +35,19 @@ export async function loader(args: LoaderFunctionArgs) {
     ),
     ready = true,
     editors: ReviewEditorOption[] = [],
-    teams: Awaited<ReturnType<typeof loadReviewTeamSummaries>> = {};
+    teams: Awaited<ReturnType<typeof loadReviewTeamSummaries>> = {},
+    uploadDetails: Awaited<ReturnType<typeof loadProjectSourceUploadDetails>> = { uploads: [], audits: [] },
+    purchasesByOwner: Awaited<ReturnType<typeof loadActivePurchasesByOwners>> = {},
+    assignedSubscriptions: Awaited<ReturnType<typeof loadAssignedSubscriptionsByProjects>> = {};
   try {
-    [editors, teams] = await Promise.all([
+    const projectIds = queue.projects.map((project) => project.id);
+    const ownerIds = queue.projects.map((project) => project.ownerId);
+    [editors, teams, uploadDetails, purchasesByOwner, assignedSubscriptions] = await Promise.all([
       loadReviewEditorOptions(db),
-      loadReviewTeamSummaries(
-        db,
-        actor,
-        queue.projects.map((project) => project.id),
-      ),
+      loadReviewTeamSummaries(db, actor, projectIds),
+      loadProjectSourceUploadDetails(db, projectIds),
+      loadActivePurchasesByOwners(db, ownerIds),
+      loadAssignedSubscriptionsByProjects(db, projectIds),
     ]);
   } catch (error) {
     if (!isMissingReviewSchema(error)) throw error;
@@ -49,7 +55,7 @@ export async function loader(args: LoaderFunctionArgs) {
     if (view === "unassigned")
       queue = await loadAssignedProjects(db, actor, query, "all", 1);
   }
-  return { ...queue, actor, editors, teams, ready };
+  return { ...queue, actor, editors, teams, sourceUploads: uploadDetails.uploads, sourceUploadAudits: uploadDetails.audits, purchasesByOwner, assignedSubscriptions, ready };
 }
 export default function AdminProjectsQueue() {
   const data = useLoaderData<typeof loader>(),
@@ -91,8 +97,20 @@ export default function AdminProjectsQueue() {
           basePath="/site/node-logmin/projects"
           editors={data.editors}
           teams={data.teams}
+          sourceUploads={data.sourceUploads}
+          sourceUploadAudits={data.sourceUploadAudits}
+          purchasesByOwner={data.purchasesByOwner}
+          assignedSubscriptions={data.assignedSubscriptions}
           assignmentReady={data.ready}
           onAssign={async (id, form) => {
+            const result = await sendReviewForm(
+              `/api/project-reviews/${id}?scope=admin`,
+              form,
+            );
+            if (!result.error) await revalidator.revalidate();
+            return result;
+          }}
+          onAssignPackage={async (id, form) => {
             const result = await sendReviewForm(
               `/api/project-reviews/${id}?scope=admin`,
               form,

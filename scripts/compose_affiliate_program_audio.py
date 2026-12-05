@@ -26,9 +26,9 @@ def read_json(path: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--narration", type=Path, default=Path("media/audio/affiliate-ludo/affiliate-ludo-source.wav"))
+    parser.add_argument("--narration", type=Path, default=Path("media/audio/affiliate-program/active-ludo/affiliate-ludo-source.wav"))
     parser.add_argument("--scene-config", type=Path, default=Path("scripts/data/affiliate-ludo-cues.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-ludo"))
+    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-program/active-ludo"))
     parser.add_argument("--public-dir", type=Path, default=Path("apps/web/public/audio/affiliate"))
     args = parser.parse_args()
 

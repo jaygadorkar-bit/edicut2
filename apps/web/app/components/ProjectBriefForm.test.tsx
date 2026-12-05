@@ -24,5 +24,13 @@ describe("project brief steps", () => {
     expect(html).toContain('autoComplete="off"');
     expect(html).toContain("No hours are deducted");
     expect(html).toContain('type="submit"');
+    expect(html).toContain("Finished length (minutes)");
+  });
+  it("labels finished length in seconds when Reel is selected", () => {
+    const element = <ProjectBriefForm purchases={[purchase]} token="fresh-token" result={{ values: { projectType: "Reel", finishedMinutes: "30" } }} />;
+    const router = createMemoryRouter([{ path: "/", element }]);
+    const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
+    expect(html).toContain("Finished length (seconds)");
+    expect(html).toContain('name="finishedLengthUnit" value="seconds"');
   });
 });

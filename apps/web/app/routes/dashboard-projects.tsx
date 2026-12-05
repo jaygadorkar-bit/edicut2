@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, UserRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from "react-router";
 import { Link, redirect, useActionData, useLoaderData, useLocation, useRevalidator } from "react-router";
 import { count as drizzleCount, desc, eq, and, ilike, inArray, ne } from "drizzle-orm";
@@ -14,7 +14,8 @@ import { isDatabaseConnectionError, retryDatabaseRead } from "../lib/database-er
 import { earliestProjectDeliveryDate, validateProjectBrief } from "../lib/client-intake";
 import { requireClientWorkspace } from "../lib/client-workspace-access.server";
 import { clientNavigation } from "../lib/client-workspace-navigation";
-import { createPurchasedProject, isMissingClientWorkspaceSchema, loadClientWorkspace, type ClientPurchase } from "../lib/client-workspace.server";
+import { createPurchasedProject, createUnpaidProject, isMissingClientWorkspaceSchema, loadClientWorkspace, type ClientPurchase } from "../lib/client-workspace.server";
+import { getGoogleDriveStorageStatus } from "../lib/google-drive-storage.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import { consumeUsageLimit } from "../lib/usage-protection.server";
 import { isMissingWorkspaceSchema, isWorkspaceRecordId } from "../lib/workspace";
@@ -26,8 +27,8 @@ import { importMissingClientProjectManagers } from "../lib/client-project-manage
 const PROJECTS_PER_PAGE = 25;
 export { creditLabel } from "../components/ProjectBriefForm";
 
-export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
-  { title: loaderData?.ready && !loaderData.profile && loaderData.purchases.length > 0 ? "Creator profile required | EdiCut" : "Projects | EdiCut" },
+export const meta: MetaFunction<typeof loader> = () => [
+  { title: "Projects | EdiCut" },
   { name: "robots", content: "noindex,nofollow" },
 ];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "same-origin" }; }
@@ -56,21 +57,36 @@ async function loadProjects(args: LoaderFunctionArgs) {
   const filter = and(eq(workspaceProjects.ownerId, userId), query ? ilike(workspaceProjects.title, `%${query.replace(/[\\%_]/g, "\\$&")}%`) : undefined,
     view === "reviews" ? inArray(workspaceProjects.status, ["review", "client_review"]) : view === "delivered" ? eq(workspaceProjects.status, "delivered") : view === "active" ? ne(workspaceProjects.status, "delivered") : undefined);
   try {
-    const [state, projectSummary] = await Promise.all([
+    const [state, projectSummary, statusSummary, driveStorage] = await Promise.all([
       loadClientWorkspace(db, userId),
       db.select({ count: drizzleCount() }).from(workspaceProjects).where(filter),
+      db.select({
+        status: workspaceProjects.status,
+        count: drizzleCount(),
+      }).from(workspaceProjects).where(and(
+        eq(workspaceProjects.ownerId, userId),
+        query ? ilike(workspaceProjects.title, `%${query.replace(/[\\%_]/g, "\\\\$&")}%`) : undefined,
+      )).groupBy(workspaceProjects.status),
+      getGoogleDriveStorageStatus(db).catch(() => ({ connected: false })),
     ]);
     const projectCount = projectSummary[0]?.count ?? 0;
+    const countsByStatus = new Map(statusSummary.map(({ status, count }) => [status, count]));
+    const projectCounts = {
+      all: statusSummary.reduce((sum, { count }) => sum + count, 0),
+      active: statusSummary.reduce((sum, { status, count }) => sum + (status === "delivered" ? 0 : count), 0),
+      reviews: (countsByStatus.get("review") ?? 0) + (countsByStatus.get("client_review") ?? 0),
+      delivered: countsByStatus.get("delivered") ?? 0,
+    };
     const pageCount = Math.max(1, Math.ceil(projectCount / PROJECTS_PER_PAGE));
     const page = getPageWithinRange(requestedPage, pageCount);
     const loadedProjects = await db.select(workspaceProjectColumns).from(workspaceProjects)
       .where(filter).orderBy(desc(workspaceProjects.updatedAt))
       .limit(PROJECTS_PER_PAGE).offset((page - 1) * PROJECTS_PER_PAGE);
     const projects = reviewsEnabled ? loadedProjects : loadedProjects.map((project) => ({ ...project, notes: null }));
-    return { user, features, ...state, projects, projectCount, page, pageCount, hasNext: page < pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false };
+    return { user, features, ...state, projects, projectCount, projectCounts, page, pageCount, hasNext: page < pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false, driveConnected: driveStorage.connected };
   } catch (error) {
     if (!isMissingClientWorkspaceSchema(error) && !isMissingWorkspaceSchema(error)) throw error;
-    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: [] as WorkspaceProjectView[], projectCount: 0, page: 1, pageCount: 1, hasNext: false, ready: false, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false };
+    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: [] as WorkspaceProjectView[], projectCount: 0, projectCounts: { all: 0, active: 0, reviews: 0, delivered: 0 }, page: 1, pageCount: 1, hasNext: false, ready: false, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false };
   }
 }
 export async function loader(args: LoaderFunctionArgs) {
@@ -97,10 +113,19 @@ export async function action(args: ActionFunctionArgs) {
     if (limit !== "allowed") return { error: "Please wait a minute before trying again.", values };
     const token = String(form.get("requestToken") ?? "");
     const subscriptionId = String(form.get("subscriptionId") ?? "");
-    if (!isWorkspaceRecordId(token) || !isWorkspaceRecordId(subscriptionId)) return { error: "Choose a paid package and refresh this form before submitting.", values };
+    const packageSlug = String(form.get("packageSlug") ?? "");
+    const uploadedFileIds = form.getAll("uploadedFileIds").filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    if (!isWorkspaceRecordId(token)) return { error: "Refresh this form before submitting.", values };
+    if (subscriptionId && !isWorkspaceRecordId(subscriptionId)) return { error: "Choose a paid package and refresh this form before submitting.", values };
     const result = validateProjectBrief(form);
     if (result.errors) return { errors: result.errors, values };
-    const saved = await createPurchasedProject(db, userId, subscriptionId, token, result.value);
+    const saved = subscriptionId
+      ? uploadedFileIds.length
+        ? await createPurchasedProject(db, userId, subscriptionId, token, result.value, uploadedFileIds, user.role)
+        : await createPurchasedProject(db, userId, subscriptionId, token, result.value)
+      : uploadedFileIds.length
+        ? await createUnpaidProject(db, userId, packageSlug, token, result.value, uploadedFileIds)
+        : await createUnpaidProject(db, userId, packageSlug, token, result.value);
     if (saved.error) return { error: saved.error, values };
     return redirect(`/dashboard/projects?created=${saved.id}#your-projects`);
   } catch (error) {
@@ -111,7 +136,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 export default function ProjectsRoute() {
   const loaded = useLoaderData<typeof loader>();
-  const { user, features, profile, purchases, projects, projectCount, page, pageCount, ready, token, minimumDeliveryDate, staff } = loaded;
+  const { user, features, profile, purchases, projects, projectCount, projectCounts, page, pageCount, ready, token, minimumDeliveryDate, staff } = loaded;
   const revalidator=useRevalidator();
   const result = useActionData<typeof action>();
   const location = useLocation();
@@ -127,73 +152,28 @@ export default function ProjectsRoute() {
     }
   }, [briefOpen]);
   const available = purchases.filter(p => p.active && p.remaining > 0);
-  const hasPaidPackage = purchases.length > 0;
-  const profileSetupRequired = ready && !profile && hasPaidPackage;
   const reviewsEnabled = features.includes("reviews");
   const canStartProject = ["user", "customer"].includes(user.role);
-  return <WorkspaceShell title={profileSetupRequired ? "Creator profile" : briefOpen ? "Start project" : "Projects"} subtitle={profileSetupRequired ? "Required account setup" : undefined} navItems={clientNavigation(features, user.role)} account={{ name: user.name || user.email, detail: user.role==="project_manager"?"Project manager":staff?"Editor":"Client", imageUrl: user.profileImageUrl }} mobileMenu navigationFeedback profileTo={features.includes("settings") ? "/dashboard/profile" : null} profileNavAtBottom settingsTo={features.includes("settings") ? "/dashboard/settings" : null} startProjectTo={canStartProject && ready && profile && !briefOpen && features.includes("projects") ? "/dashboard/projects#new-project" : null} notificationsTo={reviewsEnabled ? "/dashboard/reviews" : null}>
+  return <WorkspaceShell title={briefOpen ? "Start project" : "Projects"} navItems={clientNavigation(features, user.role)} account={{ name: user.name || user.email, detail: user.role==="project_manager"?"Project manager":staff?"Editor":"Client", imageUrl: user.profileImageUrl }} mobileMenu navigationFeedback profileTo={features.includes("settings") ? "/dashboard/profile" : null} profileNavAtBottom settingsTo={features.includes("settings") ? "/dashboard/settings" : null} startProjectTo={canStartProject && ready && !briefOpen && features.includes("projects") ? "/dashboard/projects#new-project" : null} notificationsTo={reviewsEnabled ? "/dashboard/reviews" : null}>
     <div className="min-w-0 space-y-7">
       <noscript><style>{"#new-project[hidden] { display: block; }"}</style></noscript>
       {!ready ? (
         <p id="new-project" role="status" className="neo-workspace__panel scroll-mt-28 rounded-2xl p-6">
           Project setup is waiting for its database migration. Please try again later.
         </p>
-      ) : !profile && !staff ? (
-        hasPaidPackage ? <section id="new-project" aria-labelledby="new-project-title" className="neo-workspace__panel mx-auto max-w-3xl scroll-mt-28 overflow-hidden rounded-3xl">
-          <div className="border-b border-[var(--workspace-line)] p-6 sm:p-8">
-            <div className="mb-5 flex items-center gap-3">
-              <span className="neo-icon-badge inline-flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#5141a9]">
-                <UserRound aria-hidden="true" size={24} strokeWidth={1.8} />
-              </span>
-              <span className="rounded-full border border-[#7157ed]/20 bg-[#7157ed]/10 px-3 py-1.5 text-sm font-bold text-[#5141a9]">Profile required</span>
-            </div>
-            <h2 id="new-project-title" className="site-section-title max-w-lg text-[var(--workspace-ink)]">Complete your creator profile</h2>
-            <p className="mt-3 max-w-xl text-base leading-7 text-slate-600">Your creator details are required before you can continue. Tell us who you are and where you publish your content.</p>
-          </div>
-          <div className="p-6 sm:p-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-base font-bold">What you need to provide</h3><p className="text-sm text-slate-600">All three details are required</p>
-            </div>
-            <dl className="mt-3 divide-y divide-[var(--workspace-line)]">
-              {[
-                { name: "Creator or brand name", description: "The name you publish under." },
-                { name: "Main platform", description: "Where you share your content, such as YouTube or Instagram." },
-                { name: "Public profile link", description: "The HTTPS link to your channel, creator profile, or website." },
-              ].map(detail => <div key={detail.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-4">
-                <dt className="text-sm font-bold text-[var(--workspace-ink)] sm:text-base">{detail.name}</dt>
-                <dd className="row-span-2 self-center rounded-full bg-white/60 px-2.5 py-1 text-xs font-semibold text-slate-600">Required</dd>
-                <dd className="text-sm leading-6 text-slate-600">{detail.description}</dd>
-              </div>)}
-            </dl>
-            <div className="mt-6 border-t border-[var(--workspace-line)] pt-6">
-              <Link to="/dashboard/profile#channel-profile" className="neo-workspace__setup-cta w-full sm:w-auto">Complete creator profile<ArrowRight aria-hidden="true" size={18} strokeWidth={2.25} /></Link>
-              <p className="mt-3 text-sm leading-6 text-slate-600">You only need to do this once. You can update your details later in your profile.</p>
-            </div>
-          </div>
-        </section> : <section id="new-project" aria-labelledby="new-project-title" className="neo-workspace__panel scroll-mt-28 rounded-3xl p-5 sm:p-7">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-            <div className="flex min-w-0 items-start gap-4">
-              <span className="neo-icon-badge inline-flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#5141a9]"><UserRound aria-hidden="true" size={22} strokeWidth={1.8} /></span>
-              <div className="min-w-0 pt-0.5">
-                <h2 id="new-project-title" className="site-section-title">Choose a package to get started</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose a package before starting your first project. Once payment is confirmed, set up your creator profile and submit a brief.</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end sm:pl-4">
-              <Link to="/pricing" className="neo-workspace__setup-cta">Browse packages<ArrowRight aria-hidden="true" size={16} strokeWidth={2.25} /></Link>
-              <Link to="/dashboard/subscriptions" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-bold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Subscription status</Link>
-            </div>
-          </div>
-        </section>
-      ) : profile ? (
+      ) : !staff ? (
         <section id="new-project" hidden={!briefOpen} className="neo-workspace__panel mx-auto max-w-3xl scroll-mt-28 rounded-3xl p-5 sm:p-8" aria-labelledby="new-project-title">
           <Link to="#your-projects" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-[#5141a9] outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={17} aria-hidden="true" />Back to projects<span className="sr-only">; keep this draft</span></Link>
           <h2 id="new-project-title" tabIndex={-1} className="site-section-title outline-none">Let’s make your next video.</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Three short steps to give your editor everything they need. Your creator details for <strong>{profile.channelName}</strong> are already saved.</p>
-          {!available.length ? <p className="mt-6 rounded-xl bg-white/50 p-5 text-sm leading-6">No editing balance is available. <Link to="/pricing" className="font-bold underline">Choose another package</Link> or <Link to="/dashboard/subscriptions" className="font-bold underline">check your subscription status</Link>.</p> : <ProjectBriefForm key={token} purchases={available} token={token} result={result} minimumDeliveryDate={minimumDeliveryDate} />}
+          {!available.length ? (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm leading-6 text-amber-950" role="status">
+              No active packages right now: your project brief will be saved now, and an administrator will assign your active package and project manager after payment is confirmed.
+            </p>
+          ) : null}
+          <ProjectBriefForm key={token} purchases={available} token={token} result={result} minimumDeliveryDate={minimumDeliveryDate} hasProfile={Boolean(profile)} driveConnected={"driveConnected" in loaded ? loaded.driveConnected : true} />
         </section>
       ) : null}
-      {ready && (profile || staff) ? <section id="your-projects" hidden={briefOpen} className="scroll-mt-28" aria-labelledby="your-projects-title">{!reviewsEnabled ? <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="status">Reviews access is disabled. Project details, editor assignments, and review actions are unavailable.</p> : null}<ProjectLibrary projects={projects} total={projectCount} page={page} pageCount={pageCount} staff={staff} manager={user.role==="project_manager"} reviewsEnabled={reviewsEnabled} editors={"editors" in loaded?loaded.editors:[]} teams={"teams" in loaded?loaded.teams:{}} assignmentReady={"assignmentReady" in loaded&&loaded.assignmentReady} onAssign={async(id,form)=>{const response=await sendReviewForm(`/api/project-reviews/${id}`,form);if(!response.error)await revalidator.revalidate();return response;}}/></section> : null}
+      {ready ? <section id="your-projects" hidden={briefOpen} className="scroll-mt-28" aria-labelledby="your-projects-title">{!reviewsEnabled ? <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="status">Reviews access is disabled. Project details, editor assignments, and review actions are unavailable.</p> : null}<ProjectLibrary projects={projects} total={projectCount} projectCounts={projectCounts} page={page} pageCount={pageCount} staff={staff} manager={user.role==="project_manager"} reviewsEnabled={reviewsEnabled} editors={"editors" in loaded?loaded.editors:[]} teams={"teams" in loaded?loaded.teams:{}} assignmentReady={"assignmentReady" in loaded&&loaded.assignmentReady} onAssign={async(id,form)=>{const response=await sendReviewForm(`/api/project-reviews/${id}`,form);if(!response.error)await revalidator.revalidate();return response;}}/></section> : null}
     </div>
   </WorkspaceShell>;
 }

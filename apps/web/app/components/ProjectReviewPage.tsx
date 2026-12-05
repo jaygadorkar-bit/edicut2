@@ -56,6 +56,7 @@ export function ProjectReviewPage({ admin = false }: { admin?: boolean }) {
       onVersion={(id) => {
         void navigate(`${path}?version=${encodeURIComponent(id)}`);
       }}
+      onSourceUploadChange={() => revalidator.revalidate()}
       onAction={async (form, progress) => {
         saving.current = true;
         try {

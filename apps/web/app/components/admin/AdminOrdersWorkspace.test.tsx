@@ -348,4 +348,154 @@ describe("minimal order workflow", () => {
     expect(host.textContent).toContain("Manual confirmation");
     expect(button("Set unpaid")).toBeTruthy();
   });
+  it("supports quick Set as paid and Set as unpaid row buttons with explicit confirmation and focus return", async () => {
+    await render();
+    const quickPaid = button("Set as paid");
+    expect(quickPaid).toBeTruthy();
+    await click(quickPaid);
+    expect(submit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button("Confirm payment received"));
+    await click(button("Cancel"));
+    expect(document.activeElement).toBe(button("Set as paid"));
+
+    await click(button("Set as paid"));
+    await click(button("Confirm payment received"));
+    expect(submit).toHaveBeenCalledTimes(1);
+    const paidForm = submit.mock.calls[0][0] as FormData;
+    expect(paidForm.get("intent")).toBe("mark-paid");
+    expect(paidForm.get("subscriptionId")).toBe(record.id);
+    expect(paidForm.get("expectedUpdatedAt")).toBe(
+      record.updatedAt.toISOString(),
+    );
+
+    const paidRecord: CustomerSubscription = {
+      ...record,
+      status: "paid",
+      paidAt: new Date("2026-10-21T12:00:00.000Z"),
+      paidBy: "admin-1",
+    };
+    await render({
+      summary: { total: 1, paid: 1, unpaid: 0 },
+      records: [
+        {
+          subscription: paidRecord,
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: null,
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+    const quickUnpaid = button("Set as unpaid");
+    expect(quickUnpaid).toBeTruthy();
+    await click(quickUnpaid);
+    expect(document.activeElement).toBe(button("Confirm unpaid"));
+    await click(button("Cancel"));
+    expect(document.activeElement).toBe(button("Set as unpaid"));
+
+    await click(button("Set as unpaid"));
+    await click(button("Confirm unpaid"));
+    expect(submit).toHaveBeenCalledTimes(2);
+    const unpaidForm = submit.mock.calls[1][0] as FormData;
+    expect(unpaidForm.get("intent")).toBe("mark-unpaid");
+    expect(unpaidForm.get("subscriptionId")).toBe(paidRecord.id);
+  });
+  it("hides quick payment toggles for trashed orders and Cryptomus-settled orders", async () => {
+    await render({
+      status: "trash",
+      summary: { total: 0, paid: 0, unpaid: 0, trashed: 1 },
+      records: [
+        {
+          subscription: {
+            ...record,
+            deletedAt: new Date("2026-10-05T00:00:00.000Z"),
+          },
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: null,
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+    expect(button("Set as paid")).toBeUndefined();
+    expect(button("Set as unpaid")).toBeUndefined();
+
+    await render({
+      summary: { total: 1, paid: 1, unpaid: 0 },
+      records: [
+        {
+          subscription: {
+            ...record,
+            status: "paid",
+            paidAt: new Date("2026-10-21T12:00:00.000Z"),
+            paidBy: null,
+            paymentProvider: "cryptomus",
+          },
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: null,
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+    expect(button("Set as paid")).toBeUndefined();
+    expect(button("Set as unpaid")).toBeUndefined();
+  });
+  it("shows payment received confirmation email buttons on paid orders and submits when pressed", async () => {
+    await render();
+    expect(button("Email confirmation")).toBeUndefined();
+
+    const paidRecord: CustomerSubscription = {
+      ...record,
+      status: "paid",
+      paidAt: new Date("2026-10-21T12:00:00.000Z"),
+      paidBy: "admin-1",
+    };
+    await render({
+      summary: { total: 1, paid: 1, unpaid: 0 },
+      records: [
+        {
+          subscription: paidRecord,
+          name: "Client",
+          email: "client@example.test",
+          billingEmail: "billing@example.test",
+          accountCountry: null,
+          accountPhone: null,
+          address: null,
+          zipCode: null,
+          isClient: true,
+        },
+      ],
+    });
+
+    await click(button("Email confirmation"));
+    expect(submit).toHaveBeenCalledTimes(1);
+    const rowEmailForm = submit.mock.calls[0][0] as FormData;
+    expect(rowEmailForm.get("intent")).toBe("send-payment-confirmation-email");
+    expect(rowEmailForm.get("subscriptionId")).toBe(paidRecord.id);
+
+    await click(
+      host.querySelector<HTMLButtonElement>(".client-order-summary")!,
+    );
+    expect(host.textContent).toContain("billing@example.test");
+    await click(button("Send payment confirmation email"));
+    expect(submit).toHaveBeenCalledTimes(2);
+    const detailEmailForm = submit.mock.calls[1][0] as FormData;
+    expect(detailEmailForm.get("intent")).toBe(
+      "send-payment-confirmation-email",
+    );
+    expect(detailEmailForm.get("subscriptionId")).toBe(paidRecord.id);
+  });
 });

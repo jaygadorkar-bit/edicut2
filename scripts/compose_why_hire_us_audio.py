@@ -162,7 +162,7 @@ def metrics(signal: np.ndarray, rate: int) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--narration", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, default=Path("media/audio"))
+    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/why-hire-us"))
     parser.add_argument("--public-dir", type=Path)
     parser.add_argument("--bpm", type=float, default=80)
     parser.add_argument("--seed", type=int, default=20261008)

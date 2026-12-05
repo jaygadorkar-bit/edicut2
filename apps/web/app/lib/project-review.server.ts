@@ -6,6 +6,15 @@ import { requireAdminUser } from "./session.server";
 import { requireClientWorkspace } from "./client-workspace-access.server";
 import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import {
+  loadProjectSourceUploadDetails,
+  verifyPaymentConfirmedForUpload,
+} from "./project-source-uploads.server";
+import {
+  assignActivePackageToProject,
+  loadActivePurchasesByOwners,
+  loadAssignedSubscriptionsByProjects,
+} from "./client-workspace.server";
+import {
   validateReviewComment,
   decodeReviewMetadata,
   encodeReviewMetadata,
@@ -112,7 +121,7 @@ export function projectReviewAccessSql(
           : sql`p.owner_id=${actor.id}::uuid`;
   return sql`${eligible} AND EXISTS (SELECT 1 FROM users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.deleted_at IS NULL AND viewer.role=${actor.role})`;
 }
-const projectColumns = sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.status, p.deadline, p.notes, p.updated_at AS "updatedAt"`;
+const projectColumns = sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, p.notes, p.updated_at AS "updatedAt"`;
 const versionColumns = sql`v.id, v.project_id AS "projectId", v.title, v.note, v.author_name AS "authorName", v.actor_key AS "actorKey", v.duration_ms AS "durationMs", v.bytes::double precision AS bytes, v.mime, v.provider, v.youtube_id AS "youtubeId", v.decision, v.created_at AS "createdAt", v.updated_at AS "updatedAt"`;
 export const canAssignReviewTeam = (actor: ReviewActor) =>
   actor.admin || actor.role === "project_manager";
@@ -212,6 +221,26 @@ export async function loadProjectReview(
       sql`SELECT f.id,f.file_name AS "fileName",f.share_url AS "shareUrl",f.kind FROM workspace_project_files f JOIN workspace_projects p ON p.id=f.project_id WHERE p.id=${id}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY f.created_at DESC LIMIT 100`,
     ),
   );
+  const [uploadDetails, paymentCheck, ownerPurchases, assignedSubs] = await Promise.all([
+    loadProjectSourceUploadDetails(db, [id]).catch(() => ({ uploads: [], audits: [] })),
+    verifyPaymentConfirmedForUpload(db, project.ownerId, { projectId: id }).catch(() => ({
+      confirmed: false as const,
+      ownerId: project.ownerId,
+      projectId: id,
+      subscriptionId: null,
+      reason: "Payment has not been confirmed.",
+    })),
+    actor.admin ? loadActivePurchasesByOwners(db, [project.ownerId]).catch(() => ({})) : Promise.resolve({}),
+    actor.admin ? loadAssignedSubscriptionsByProjects(db, [id]).catch(() => ({})) : Promise.resolve({}),
+  ]);
+  const activeClientPurchases = (ownerPurchases as Record<string, Awaited<ReturnType<typeof loadActivePurchasesByOwners>>[string]>)[project.ownerId] ?? [];
+  const assignedSubscriptionId = (assignedSubs as Record<string, string>)[id];
+  const projectPaymentConfirmed = paymentCheck.confirmed;
+  const sourceUploadAllowed =
+    projectPaymentConfirmed &&
+    !actor.admin &&
+    actor.id === project.ownerId &&
+    ["user", "customer"].includes(actor.role);
   try {
     const [versions, members, editorOptions, revision] = await Promise.all([
       db
@@ -252,6 +281,12 @@ export async function loadProjectReview(
         (base.canUpload && members.some((member) => member.id === actor.id)),
       project: { ...project, reviewRevision: revision[0]?.revision ?? 0 },
       files,
+      sourceUploads: uploadDetails.uploads,
+      sourceUploadAudits: uploadDetails.audits,
+      activeClientPurchases,
+      assignedSubscriptionId,
+      projectPaymentConfirmed,
+      sourceUploadAllowed,
       versions,
       members,
       editorOptions,
@@ -267,6 +302,12 @@ export async function loadProjectReview(
     return {
       ...base,
       files,
+      sourceUploads: uploadDetails.uploads,
+      sourceUploadAudits: uploadDetails.audits,
+      activeClientPurchases,
+      assignedSubscriptionId,
+      projectPaymentConfirmed,
+      sourceUploadAllowed,
       versions: [],
       comments: [],
       members: [],
@@ -285,6 +326,14 @@ export async function mutateProjectReview(
   voice?: StoredReviewVoiceNote,
 ): Promise<ReviewResult> {
   const intent = String(form.get("intent") ?? "");
+  if (intent === "assign-package") {
+    if (!actor.admin) {
+      throw new Response("Only an administrator can assign an active package.", { status: 403 });
+    }
+    const subscriptionId = String(form.get("subscriptionId") ?? "");
+    const expectedUpdatedAt = String(form.get("expectedUpdatedAt") ?? "").trim() || undefined;
+    return await assignActivePackageToProject(db, { projectId, subscriptionId, expectedUpdatedAt });
+  }
   if (intent === "set-editor") {
     if (!canAssignReviewTeam(actor))
       throw new Response(
@@ -569,7 +618,7 @@ export async function loadAssignedProjects(
       page = Math.min(requestedPage, pageCount);
     const columns = includeBrief
       ? projectColumns
-      : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt"`;
+      : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt"`;
     const projects = reviewRows<ReviewProject>(
       await db.execute(
         sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY p.updated_at DESC LIMIT 25 OFFSET ${(page - 1) * 25}`,

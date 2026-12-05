@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$ScriptPath = "scripts/data/affiliate-mark-voiceover.json",
-    [string]$OutputDir = "media/audio/affiliate-mark",
+    [string]$OutputDir = "media/audio/affiliate-program/archive/mark",
     [string]$VoiceName = "Microsoft Mark"
 )
 

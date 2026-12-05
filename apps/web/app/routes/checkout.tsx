@@ -64,6 +64,7 @@ type ResolvedCouponActionData = CheckoutActionData & { affiliate: CouponAffiliat
 type PaymentOption = "crypto" | "card";
 const COUPON_UNAVAILABLE_NOTICE = "Coupons are temporarily unavailable. Remove the code to continue, or try again later.";
 const PAYMENT_UNAVAILABLE_NOTICE = "Cryptocurrency payment is temporarily unavailable. Please try again shortly.";
+const MANAGER_ASSIGNMENT_NOTICE = "Your project manager will be assigned after the payment is complete.";
 
 function publicCouponActionData({ error, couponCode, couponError, couponPreview }: ResolvedCouponActionData): CheckoutActionData {
   return { error, couponCode, couponError, couponPreview };
@@ -545,7 +546,7 @@ function CheckoutContent() {
                   ? "Your card payment link is ready. Open it below to finish your order."
                   : "Your details are saved. We’ll send your card payment link soon."
                 : "Enter your billing info so we can create your secure payment link."
-              : "Pick a payment option to finish your order."}
+              : `Pick a payment option to finish your order. ${MANAGER_ASSIGNMENT_NOTICE}`}
           </p>
         ) : null}
 
@@ -613,6 +614,9 @@ function CheckoutContent() {
                     ))}
                   </ul>
                 ) : null}
+                <p className="mt-3 rounded-xl border border-slate-200/90 bg-white/75 px-3 py-2 text-xs leading-5 neo-muted">
+                  {MANAGER_ASSIGNMENT_NOTICE}
+                </p>
 
                 <div className="mt-auto grid gap-2 border-t neo-line pt-4">
                   {(savedSubscription?.discountCents ?? appliedCoupon?.discountCents ?? 0) > 0 ? (
@@ -643,8 +647,8 @@ function CheckoutContent() {
                           <h2 id="card-billing-title" className="text-lg font-black tracking-tight neo-ink sm:text-xl">{readyManualPaymentUrl ? "Payment link ready" : "Billing details saved"}</h2>
                           <p className="mt-1 text-xs leading-5 neo-muted sm:text-sm">
                             {readyManualPaymentUrl
-                              ? <>Open your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link below to finish your order.</>
-                              : <>We’ll generate your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link and send it to <strong className="neo-ink">{cardValues.email || "your email"}</strong>.</>}
+                              ? <>Open your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link below to finish your order. {MANAGER_ASSIGNMENT_NOTICE}</>
+                              : <>We’ll generate your <strong className="neo-ink">{formatUsd(amountCents)}</strong> card payment link and send it to <strong className="neo-ink">{cardValues.email || "your email"}</strong>. {MANAGER_ASSIGNMENT_NOTICE}</>}
                           </p>
                         </div>
                       </div>
@@ -709,7 +713,7 @@ function CheckoutContent() {
                           <ShieldCheck size={18} />
                         </span>
                         <p className="min-w-0 text-xs leading-5 neo-muted">
-                          <strong className="neo-ink">Auto card gateway under construction.</strong> Save your info below to receive a secure payment link.
+                          <strong className="neo-ink">Auto card gateway under construction.</strong> Save your info below to receive a secure payment link. {MANAGER_ASSIGNMENT_NOTICE}
                         </p>
                       </div>
 
@@ -976,6 +980,9 @@ function CheckoutContent() {
                 {includedTeam.length ? <ul aria-label="Included team" className="mt-3.5 grid gap-1.5 text-xs font-bold neo-ink">
                   {includedTeam.map((member) => <li key={member} className="flex items-start gap-2"><Check size={14} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{member}</li>)}
                 </ul> : null}
+                <p className="mt-3 rounded-xl border border-slate-200/90 bg-white/75 px-3 py-2 text-xs leading-5 neo-muted">
+                  {MANAGER_ASSIGNMENT_NOTICE}
+                </p>
                 <div className="mt-4">
                   <label htmlFor="coupon-code" className="text-sm font-bold neo-ink">Coupon code</label>
                   <div className="mt-1.5 flex min-w-0 gap-2">

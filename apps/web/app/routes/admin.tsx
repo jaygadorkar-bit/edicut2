@@ -85,6 +85,11 @@ import {
 } from "../lib/marketing.server";
 import { isMissingCustomerSubscriptionSchema } from "../lib/customer-subscriptions.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
+import { loadProjectSourceUploadDetails } from "../lib/project-source-uploads.server";
+import { assignActivePackageToProject, loadActivePurchasesByOwners, loadAssignedSubscriptionsByProjects, type ClientPurchase } from "../lib/client-workspace.server";
+import { extractProjectSourceUploadId, projectSourceDownloadPath, type ProjectFileUploadAuditRecord, type ProjectSourceUploadRecord } from "../lib/project-source-uploads";
+import { ProjectUploadAuditPanel } from "../components/ProjectUploadAuditPanel";
+import { AdminProjectPackageAssignment, formatAssignedPackageLabel } from "../components/AdminProjectPackageAssignment";
 import roleAccessStyles from "../styles/admin-role-access.css?url";
 
 const AdminManagementPanel = lazy(() => import("../components/admin/AdminManagementPanel"));
@@ -444,7 +449,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     let workspaceProjectRows: Array<{
       project: Pick<
         typeof workspaceProjects.$inferSelect,
-        "id" | "title" | "channelName" | "packageSlug" | "notes" | "status" | "billingStatus" | "finalAmountCents" | "invoiceUrl" | "updatedAt"
+        "id" | "ownerId" | "title" | "channelName" | "packageSlug" | "deadline" | "notes" | "status" | "billingStatus" | "estimatedAmountCents" | "finalAmountCents" | "currency" | "invoiceUrl" | "createdAt" | "updatedAt"
       >;
       ownerName: string | null;
       ownerEmail: string | null;
@@ -453,6 +458,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       typeof workspaceProjectFiles.$inferSelect,
       "id" | "projectId" | "kind" | "fileName" | "shareUrl"
     >[] = [];
+    let workspaceSourceUploads: ProjectSourceUploadRecord[] = [];
+    let workspaceSourceUploadAudits: ProjectFileUploadAuditRecord[] = [];
+    let workspacePurchasesByOwner: Record<string, ClientPurchase[]> = {};
+    let workspaceAssignedSubscriptions: Record<string, string> = {};
     let workspaceProjectCount = 0;
     let workspaceProjectReviewCount = 0;
     let workspaceProjectPage = requestedWorkspaceProjectPage;
@@ -463,14 +472,19 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         const selectProjectsForPage = (pageNumber: number) => db.select({
             project: {
               id: workspaceProjects.id,
+              ownerId: workspaceProjects.ownerId,
               title: workspaceProjects.title,
               channelName: workspaceProjects.channelName,
               packageSlug: workspaceProjects.packageSlug,
+              deadline: workspaceProjects.deadline,
               notes: workspaceProjects.notes,
               status: workspaceProjects.status,
               billingStatus: workspaceProjects.billingStatus,
+              estimatedAmountCents: workspaceProjects.estimatedAmountCents,
               finalAmountCents: workspaceProjects.finalAmountCents,
+              currency: workspaceProjects.currency,
               invoiceUrl: workspaceProjects.invoiceUrl,
+              createdAt: workspaceProjects.createdAt,
               updatedAt: workspaceProjects.updatedAt,
             },
             ownerName: usersTable.name,
@@ -492,16 +506,27 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         workspaceProjectRows = await selectProjectsForPage(workspaceProjectPage);
 
         const visibleProjectIds = workspaceProjectRows.map(({ project }) => project.id);
+        const visibleOwnerIds = workspaceProjectRows.map(({ project }) => project.ownerId);
         if (visibleProjectIds.length) {
-          workspaceFiles = await db.select({
-            id: workspaceProjectFiles.id,
-            projectId: workspaceProjectFiles.projectId,
-            kind: workspaceProjectFiles.kind,
-            fileName: workspaceProjectFiles.fileName,
-            shareUrl: workspaceProjectFiles.shareUrl,
-          }).from(workspaceProjectFiles)
-            .where(inArray(workspaceProjectFiles.projectId, visibleProjectIds))
-            .orderBy(desc(workspaceProjectFiles.createdAt));
+          const [loadedFiles, uploadDetails, activePurchases, assignedSubs] = await Promise.all([
+            db.select({
+              id: workspaceProjectFiles.id,
+              projectId: workspaceProjectFiles.projectId,
+              kind: workspaceProjectFiles.kind,
+              fileName: workspaceProjectFiles.fileName,
+              shareUrl: workspaceProjectFiles.shareUrl,
+            }).from(workspaceProjectFiles)
+              .where(inArray(workspaceProjectFiles.projectId, visibleProjectIds))
+              .orderBy(desc(workspaceProjectFiles.createdAt)),
+            loadProjectSourceUploadDetails(db, visibleProjectIds),
+            loadActivePurchasesByOwners(db, visibleOwnerIds),
+            loadAssignedSubscriptionsByProjects(db, visibleProjectIds),
+          ]);
+          workspaceFiles = loadedFiles;
+          workspaceSourceUploads = uploadDetails.uploads;
+          workspaceSourceUploadAudits = uploadDetails.audits;
+          workspacePurchasesByOwner = activePurchases;
+          workspaceAssignedSubscriptions = assignedSubs;
         }
       } catch (error) {
         if (!isMissingWorkspaceSchema(error)) throw error;
@@ -509,7 +534,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       }
     }
 
-    return { workspaceProjectRows, workspaceFiles, workspaceProjectCount, workspaceProjectReviewCount, workspaceProjectPage, workspaceProjectPageCount, workspaceReady };
+    return { workspaceProjectRows, workspaceFiles, workspaceSourceUploads, workspaceSourceUploadAudits, workspacePurchasesByOwner, workspaceAssignedSubscriptions, workspaceProjectCount, workspaceProjectReviewCount, workspaceProjectPage, workspaceProjectPageCount, workspaceReady };
   })();
   const marketingPromise = (async () => {
     const empty: AdminMarketingData = { schemaReady: false, coupons: [], affiliates: [], affiliateCandidates: [] };
@@ -525,7 +550,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // table count because privileged accounts live in a different table.
   const [
     { users, adminUsers, userActivity, totalUsersCount, totalPages, page },
-    { workspaceProjectRows, workspaceFiles, workspaceProjectCount, workspaceProjectReviewCount, workspaceProjectPage, workspaceProjectPageCount, workspaceReady },
+    { workspaceProjectRows, workspaceFiles, workspaceSourceUploads, workspaceSourceUploadAudits, workspacePurchasesByOwner, workspaceAssignedSubscriptions, workspaceProjectCount, workspaceProjectReviewCount, workspaceProjectPage, workspaceProjectPageCount, workspaceReady },
     marketingData,
     userStatsResult,
     adminCount,
@@ -596,6 +621,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     tab,
     workspaceProjectRows,
     workspaceFiles,
+    workspaceSourceUploads,
+    workspaceSourceUploadAudits,
+    workspacePurchasesByOwner,
+    workspaceAssignedSubscriptions,
     workspaceProjectCount,
     workspaceProjectReviewCount,
     workspaceProjectPage,
@@ -892,6 +921,18 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
     });
     if (uploadLimit !== "allowed") {
       return { error: usageLimitMessage(uploadLimit, "Media uploads are limited to two requests per minute.") };
+    }
+  }
+
+  if (intent === "workspace-project-assign-package") {
+    const projectId = String(formData.get("projectId") || "");
+    const subscriptionId = String(formData.get("subscriptionId") || "");
+    const expectedUpdatedAt = readExpectedUpdatedAt(formData.get("expectedUpdatedAt")) || undefined;
+    try {
+      return await assignActivePackageToProject(db, { projectId, subscriptionId, expectedUpdatedAt });
+    } catch (error) {
+      if (isMissingWorkspaceSchema(error)) return { error: WORKSPACE_MIGRATION_NOTICE };
+      throw error;
     }
   }
 
@@ -1450,6 +1491,10 @@ function AdminProjects() {
     adminUser,
     workspaceProjectRows,
     workspaceFiles,
+    workspaceSourceUploads,
+    workspaceSourceUploadAudits,
+    workspacePurchasesByOwner,
+    workspaceAssignedSubscriptions,
     workspaceProjectCount,
     workspaceProjectReviewCount,
     workspaceProjectPage,
@@ -1464,6 +1509,20 @@ function AdminProjects() {
     const projectFiles = filesByProject.get(file.projectId);
     if (projectFiles) projectFiles.push(file);
     else filesByProject.set(file.projectId, [file]);
+  }
+  const uploadsByProject = new Map<string, ProjectSourceUploadRecord[]>();
+  for (const upload of workspaceSourceUploads) {
+    if (!upload.projectId) continue;
+    const list = uploadsByProject.get(upload.projectId);
+    if (list) list.push(upload);
+    else uploadsByProject.set(upload.projectId, [upload]);
+  }
+  const auditsByProject = new Map<string, ProjectFileUploadAuditRecord[]>();
+  for (const audit of workspaceSourceUploadAudits) {
+    if (!audit.projectId) continue;
+    const list = auditsByProject.get(audit.projectId);
+    if (list) list.push(audit);
+    else auditsByProject.set(audit.projectId, [audit]);
   }
 
   return (
@@ -1491,21 +1550,55 @@ function AdminProjects() {
           <div className="mt-5 grid gap-3">
             {workspaceProjectRows.map(({ project, ownerName, ownerEmail }) => {
               const projectFiles = filesByProject.get(project.id) ?? [];
+              const projectUploads = uploadsByProject.get(project.id) ?? [];
+              const projectAudits = auditsByProject.get(project.id) ?? [];
               return (
               <article key={project.id} className="rounded-2xl border border-[#edf0f2] p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0"><h3 className="truncate text-base font-black text-[#17202a]">{project.title}</h3><p className="mt-1 text-xs text-[#687583]">{project.channelName} · {project.packageSlug}</p><p className="mt-1 text-xs font-bold text-[#536779]">{ownerName || "Customer"} · {ownerEmail}</p></div>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-black text-[#17202a]">{project.title}</h3>
+                    <p className="mt-1 text-xs text-[#687583]">
+                      {project.channelName} · {formatAssignedPackageLabel(project.packageSlug)}
+                      {project.deadline ? ` · Target ${project.deadline}` : ""}
+                      {project.estimatedAmountCents != null ? ` · Estimate $${(project.estimatedAmountCents / 100).toFixed(2)}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-[#536779]">
+                      {ownerName || "Customer"} · {ownerEmail} · Billing: {project.billingStatus} · Created {new Date(project.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
+                    </p>
+                  </div>
                   <span className="rounded-full bg-[#f0ecfb] px-3 py-1 text-[10px] font-black text-[#6550c7]">{project.status.replace(/[_-]/g, " ")}</span>
                   <Link to={`/site/node-logmin/projects/${project.id}`} className="neo-workspace__secondary-action inline-flex min-h-11 items-center rounded-xl px-4 text-xs font-bold">Open video review</Link>
                 </div>
                 {project.notes ? <p className="mt-3 whitespace-pre-wrap text-sm text-[#536779]">{project.notes}</p> : null}
                 {projectFiles.length ? (
                   <ul className="mt-3 flex flex-wrap gap-2" aria-label="Project shared links">
-                    {projectFiles.map((file) => (
-                      <li key={file.id}><a href={file.shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full bg-[#f5f6fa] px-3 py-2 text-xs font-bold text-[#536779] underline">{file.kind === "review" ? "Review cut" : "Source"}: {file.fileName}</a></li>
-                    ))}
+                    {projectFiles.map((file) => {
+                      const uploadId = extractProjectSourceUploadId(file.shareUrl);
+                      const href = uploadId ? projectSourceDownloadPath(uploadId, true) : file.shareUrl;
+                      return (
+                        <li key={file.id}>
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full bg-[#f5f6fa] px-3 py-2 text-xs font-bold text-[#536779] underline">
+                            {file.kind === "review" ? "Review cut" : uploadId ? "Drive file" : "Source"}: {file.fileName}
+                          </a>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
+                <ProjectUploadAuditPanel
+                  uploads={projectUploads}
+                  audits={projectAudits}
+                  paymentConfirmed={project.billingStatus === "paid" || projectUploads.some(u => u.paymentConfirmed)}
+                  compact
+                />
+                <AdminProjectPackageAssignment
+                  projectId={project.id}
+                  currentPackageSlug={project.packageSlug}
+                  assignedSubscriptionId={workspaceAssignedSubscriptions[project.id]}
+                  activePurchases={workspacePurchasesByOwner[project.ownerId] ?? []}
+                  expectedUpdatedAt={new Date(project.updatedAt).toISOString()}
+                  disabled={isSubmitting}
+                />
                 <Form method="post" className="admin-project-billing mt-4 grid gap-3 rounded-xl bg-[#f8f8fb] p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end [&>label]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0">
                   <input type="hidden" name="intent" value="workspace-project-billing" />
                   <input type="hidden" name="projectId" value={project.id} />

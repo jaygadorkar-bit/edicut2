@@ -1,0 +1,80 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "voiceDescription": "Google AI Studio male voice: confident and clear, low pitch",
+  "style": "Clear, confident male studio narration in neutral American English. Crisp consonants, natural pacing around 135 words per minute, steady volume, and clean half-second pauses between each chapter line so each sentence can align to its video scene. Pronounce EdiCut as ED-ee-cut.",
+  "sampleRateHz": 24000,
+  "minimum_duration_seconds": 12,
+  "scenes": [
+    {
+      "title": "00 / One Shoot - masked title",
+      "startSeconds": 0.25,
+      "endSeconds": 3.85,
+      "cues": [
+        {
+          "text": "One shoot. Five ways to cut it."
+        }
+      ]
+    },
+    {
+      "title": "01 / YouTube - the build",
+      "startSeconds": 4.25,
+      "endSeconds": 9.6,
+      "cues": [
+        {
+          "text": "For YouTube, we build to the reveal."
+        }
+      ]
+    },
+    {
+      "title": "02 / Short form - upfront reveal",
+      "startSeconds": 10.25,
+      "endSeconds": 15.6,
+      "cues": [
+        {
+          "text": "For short-form, we put the reveal up front."
+        }
+      ]
+    },
+    {
+      "title": "03 / Product - tactile details",
+      "startSeconds": 16.25,
+      "endSeconds": 22.6,
+      "cues": [
+        {
+          "text": "For product videos, we make the details easy to see."
+        }
+      ]
+    },
+    {
+      "title": "04 / Podcast - studio B-roll and sound design",
+      "startSeconds": 23.25,
+      "endSeconds": 29.6,
+      "cues": [
+        {
+          "text": "For podcasts, clean audio and sharper pacing keep viewers locked in."
+        }
+      ]
+    },
+    {
+      "title": "05 / Motion and VFX - tracked lens",
+      "startSeconds": 30.25,
+      "endSeconds": 37.5,
+      "cues": [
+        {
+          "text": "And when the idea needs motion, we build it right into the shot."
+        }
+      ]
+    },
+    {
+      "title": "06 / Edicut - brand and end card",
+      "startSeconds": 38.25,
+      "endSeconds": 41.6,
+      "cues": [
+        {
+          "text": "Send EdiCut your next brief."
+        }
+      ]
+    }
+  ]
+}

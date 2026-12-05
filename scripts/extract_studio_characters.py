@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract three transparent, vector avatars from the supplied Vecteezy EPS.
 
-Source: media/vector files/vecteezy_set-of-diverse-people-avatars-colorful-cartoon-portraits_85710058.eps
+Source: media/vectors/vecteezy-diverse-avatars/vecteezy_set-of-diverse-people-avatars-colorful-cartoon-portraits_85710058.eps
 Source grid is two rows by five columns, read left-to-right and top-to-bottom.
 Targets: top row 2 (creator), bottom row 5 (editor), top row 3 (manager).
 
@@ -22,13 +22,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-SOURCE_RELATIVE = Path("media") / "vector files" / (
+SOURCE_RELATIVE = Path("media") / "vectors" / "vecteezy-diverse-avatars" / (
     "vecteezy_set-of-diverse-people-avatars-colorful-cartoon-portraits_85710058.eps"
 )
 ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / SOURCE_RELATIVE).is_file()), Path.cwd())
-DEFAULT_EPS = ROOT / "media" / "vector files" / (
-    "vecteezy_set-of-diverse-people-avatars-colorful-cartoon-portraits_85710058.eps"
-)
+DEFAULT_EPS = ROOT / SOURCE_RELATIVE
 DEFAULT_OUTPUT = ROOT / "apps" / "web" / "public" / "artwork" / "why-hire-us"
 
 # Adapt clothing only; retain every original portrait path and facial feature.

@@ -26,7 +26,7 @@ If the ordinary download is unavailable, generate a **new** recording through th
 Use the one-session local handoff helper. It binds only to `127.0.0.1`, chooses a random port and path, serves a password form, checks the POST origin, and exits after completion. Start it from the repository root with a unique output directory:
 
 ```powershell
-python scripts/google_voiceover_handoff.py --config scripts/data/affiliate-ludo-voiceover.json --output-dir media/audio/affiliate-ludo-take-02 --source-name affiliate-ludo-source.wav
+python scripts/google_voiceover_handoff.py --config scripts/data/affiliate-ludo-voiceover.json --output-dir media/audio/affiliate-program/ludo-take-02 --source-name affiliate-ludo-source.wav
 ```
 
 Open the printed `http://127.0.0.1:<random-port>/<random-path>` URL locally. In Google AI Studio, retrieve the existing authorized key through its visible key details UI into a temporary CUA variable, without printing or logging it. When a dialog contains the full key, keep its DOM snapshot in memory and redact credential patterns before output; do not emit its full accessibility tree or a screenshot. Enter the value only into the local helper's password field. The helper passes it in memory to the generator; the generator sends the authenticated request over HTTPS to Google's official API endpoint. It writes a new WAV and non-secret generation metadata. Do not put a key in a transcript, repository file, command argument, shell history, URL, report, or log. Do not create a key, grant access, enable services, or change billing without the required confirmation.
@@ -98,7 +98,7 @@ Treat narration and music as separate sources. EdiCut's music bed is composed lo
 For the affiliate film, mix with the project-specific cue sheet and separate output directories:
 
 ```powershell
-python scripts/compose_affiliate_program_audio.py --narration media/audio/affiliate-ludo-take-02/affiliate-ludo-source.wav --scene-config scripts/data/affiliate-ludo-cues-take-02.json --output-dir media/audio/affiliate-ludo-take-02 --public-dir apps/web/public/audio/affiliate
+python scripts/compose_affiliate_program_audio.py --narration media/audio/affiliate-program/ludo-take-02/affiliate-ludo-source.wav --scene-config scripts/data/affiliate-ludo-cues-take-02.json --output-dir media/audio/affiliate-program/ludo-take-02 --public-dir apps/web/public/audio/affiliate
 ```
 
 The mixer checks that cue metadata matches the unchanged source, creates a WAV mix and a 128 kbps stereo AAC/M4A browser copy, gives the public asset a hash-based filename, writes generated film content, and records audio metrics. Confirm that the generated content points to the new hashed asset and the intended cues. Do not replace a currently published asset until its source, mix, transcript, timing, and preview have been reviewed.

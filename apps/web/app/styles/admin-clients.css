@@ -856,10 +856,28 @@
 .client-order + .client-order {
   border-top: 1px solid var(--client-line);
 }
+.client-order-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.client-order-head:has(.client-order-quick-toggle) {
+  padding-right: 16px;
+}
+.client-order-quick-form {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin: 0;
+}
+.client-order-head:has(.client-order-summary:hover) {
+  background: #f8fafb;
+}
 .client-order-summary {
   display: flex;
   align-items: center;
   gap: 14px;
+  flex: 1;
+  min-width: 0;
   width: 100%;
   border: 0;
   padding: 16px;
@@ -867,8 +885,53 @@
   text-align: left;
   cursor: pointer;
 }
-.client-order-summary:hover {
-  background: #f8fafb;
+.client-order-quick-toggle {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.client-order-quick-toggle.is-mark-paid {
+  border-color: #b7d7c5;
+  background: #f3fbf6;
+  color: #166534;
+}
+.client-order-quick-toggle.is-mark-paid:hover {
+  background: #e6f6ec;
+  border-color: #8cc4a6;
+}
+.client-order-quick-toggle.is-mark-unpaid {
+  border-color: #e9cfa0;
+  background: #fffaf0;
+  color: #8a5600;
+}
+.client-order-quick-toggle.is-mark-unpaid:hover {
+  background: #fef1d8;
+  border-color: #d9b574;
+}
+.client-order-quick-toggle.is-send-confirmation {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+}
+.client-order-quick-toggle.is-send-confirmation:hover {
+  background: #eef2f7;
+  border-color: #94a3b8;
+}
+.client-order-confirmation-email__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--client-ink);
+}
+.client-order-confirmation-email__body {
+  padding-top: 0;
+  border-top: 0;
+}
+.client-order-row-confirm {
+  padding: 0 16px 14px;
 }
 .client-order-name {
   flex: 1;
@@ -1208,6 +1271,17 @@
   }
   .clients-contact {
     margin-inline: 15px;
+  }
+  .client-order-head {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .client-order-head:has(.client-order-quick-toggle) {
+    padding-right: 0;
+  }
+  .client-order-head > .client-order-quick-toggle,
+  .client-order-head > .client-order-quick-form {
+    margin: 0 0 14px 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

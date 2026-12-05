@@ -17,11 +17,19 @@ import {
   type ReviewResult,
 } from "../lib/project-review";
 import { ProjectAssignment } from "./ProjectAssignment";
+import { AdminProjectPackageAssignment, formatAssignedPackageLabel } from "./AdminProjectPackageAssignment";
+import { ProjectUploadAuditPanel } from "./ProjectUploadAuditPanel";
+import type { ClientPurchase } from "../lib/client-workspace.server";
+import type {
+  ProjectFileUploadAuditRecord,
+  ProjectSourceUploadRecord,
+} from "../lib/project-source-uploads";
 import "../styles/project-review.css";
 
 export function ProjectLibrary({
   projects,
   total,
+  projectCounts,
   page = 1,
   pageCount = 1,
   staff = false,
@@ -30,11 +38,17 @@ export function ProjectLibrary({
   basePath = "/dashboard/projects",
   teams = {},
   editors = [],
+  sourceUploads = [],
+  sourceUploadAudits = [],
+  purchasesByOwner = {},
+  assignedSubscriptions = {},
   assignmentReady = false,
   onAssign,
+  onAssignPackage,
 }: {
   projects: ReviewProject[];
   total: number;
+  projectCounts?: { all: number; active: number; reviews: number; delivered: number };
   page?: number;
   pageCount?: number;
   staff?: boolean;
@@ -43,9 +57,28 @@ export function ProjectLibrary({
   basePath?: string;
   teams?: Record<string, { members: ReviewTeamMember[]; revision: number }>;
   editors?: ReviewEditorOption[];
+  sourceUploads?: ProjectSourceUploadRecord[];
+  sourceUploadAudits?: ProjectFileUploadAuditRecord[];
+  purchasesByOwner?: Record<string, ClientPurchase[]>;
+  assignedSubscriptions?: Record<string, string>;
   assignmentReady?: boolean;
   onAssign?: (projectId: string, form: FormData) => Promise<ReviewResult>;
+  onAssignPackage?: (projectId: string, form: FormData) => Promise<ReviewResult>;
 }) {
+  const uploadsByProject = new Map<string, ProjectSourceUploadRecord[]>();
+  for (const upload of sourceUploads) {
+    if (!upload.projectId) continue;
+    const list = uploadsByProject.get(upload.projectId);
+    if (list) list.push(upload);
+    else uploadsByProject.set(upload.projectId, [upload]);
+  }
+  const auditsByProject = new Map<string, ProjectFileUploadAuditRecord[]>();
+  for (const audit of sourceUploadAudits) {
+    if (!audit.projectId) continue;
+    const list = auditsByProject.get(audit.projectId);
+    if (list) list.push(audit);
+    else auditsByProject.set(audit.projectId, [audit]);
+  }
   const [params] = useSearchParams();
   const requestedView = params.get("view") || "all";
   const view = [
@@ -73,11 +106,11 @@ export function ProjectLibrary({
       <div className="project-library__toolbar">
         <nav aria-label="Project filters">
           {[
-            ["all", "All projects"],
+            ["all", `All projects (${projectCounts?.all ?? total})`],
             ...(manager && reviewsEnabled ? [["unassigned", "Needs editor"]] : []),
-            ["active", "In progress"],
-            ...(reviewsEnabled ? [["reviews", "Ready for review"]] : []),
-            ["delivered", "Delivered"],
+            ["active", `In progress (${projectCounts?.active ?? projects.filter(project => project.status !== "delivered").length})`],
+            ...(reviewsEnabled ? [["reviews", `Ready for review (${projectCounts?.reviews ?? projects.filter(project => ["review", "client_review"].includes(project.status)).length})`]] : []),
+            ["delivered", `Delivered (${projectCounts?.delivered ?? projects.filter(project => project.status === "delivered").length})`],
           ].map(([value, label]) => (
             <Link
               key={value}
@@ -158,7 +191,11 @@ export function ProjectLibrary({
                 </h3>
                 <p className="project-card__creator">
                   {project.channelName}
+                  {project.packageSlug ? <span>{formatAssignedPackageLabel(project.packageSlug)}</span> : null}
                   {runtime ? <span>{runtime}</span> : null}
+                  {!staff && project.billingStatus && project.billingStatus !== "paid" ? (
+                    <span>Payment pending · Manager assigned after payment</span>
+                  ) : null}
                 </p>
                 {manager && onAssign && reviewsEnabled ? (
                   <ProjectAssignment
@@ -256,6 +293,28 @@ export function ProjectLibrary({
                     </div>
                   </details> : null}
                 </footer>
+                {staff && manager && onAssignPackage ? (
+                  <AdminProjectPackageAssignment
+                    projectId={project.id}
+                    currentPackageSlug={project.packageSlug}
+                    assignedSubscriptionId={assignedSubscriptions[project.id]}
+                    activePurchases={purchasesByOwner[project.ownerId] ?? []}
+                    onAssign={(form) => onAssignPackage(project.id, form)}
+                  />
+                ) : null}
+                {staff ? (
+                  <ProjectUploadAuditPanel
+                    uploads={uploadsByProject.get(project.id) ?? []}
+                    audits={auditsByProject.get(project.id) ?? []}
+                    paymentConfirmed={
+                      project.billingStatus === "paid" ||
+                      (uploadsByProject.get(project.id) ?? []).some(
+                        (item) => item.paymentConfirmed,
+                      )
+                    }
+                    compact
+                  />
+                ) : null}
               </article>
             );
           })}
@@ -284,6 +343,11 @@ export function ProjectLibrary({
           {view !== "all" || params.get("q") ? (
             <Link to="/dashboard/projects" className="review-button">
               View all projects
+            </Link>
+          ) : !staff ? (
+            <Link to="/dashboard/projects#new-project" className="review-button review-button--primary">
+              Start a project
+              <ArrowRight size={15} aria-hidden="true" />
             </Link>
           ) : null}
         </div>

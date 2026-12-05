@@ -643,6 +643,61 @@ export const chatAttachmentUploads = pgTable("chat_attachment_uploads", {
   check("chat_attachment_uploads_status_check", sql`${table.status} IN ('starting','uploading','uploaded','sending','saved','failed','deleted')`),
 ]).enableRLS();
 
+export const projectSourceUploads = pgTable("project_source_uploads", {
+  id: uuid("id").primaryKey(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => workspaceProjects.id, { onDelete: "cascade" }),
+  projectFileId: uuid("project_file_id").references(() => workspaceProjectFiles.id, { onDelete: "set null" }),
+  subscriptionId: uuid("subscription_id").references(() => customerSubscriptions.id, { onDelete: "set null" }),
+  actorKey: varchar("actor_key", { length: 64 }).notNull(),
+  fileName: varchar("file_name", { length: 200 }).notNull(),
+  mime: varchar("mime", { length: 120 }).notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  sessionUri: text("session_uri"),
+  driveFileId: varchar("drive_file_id", { length: 240 }),
+  driveVerified: boolean("drive_verified").notNull().default(false),
+  receivedBytes: bigint("received_bytes", { mode: "number" }).notNull().default(0),
+  status: varchar("status", { length: 16 }).notNull().default("starting"),
+  paymentConfirmed: boolean("payment_confirmed").notNull().default(false),
+  paymentVerificationSource: varchar("payment_verification_source", { length: 160 }),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull().default(sql`now() + interval '1 day'`),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("project_source_uploads_owner_created_idx").on(table.ownerId, table.createdAt),
+  index("project_source_uploads_project_idx").on(table.projectId, table.createdAt),
+  uniqueIndex("project_source_uploads_drive_file_idx").on(table.driveFileId).where(sql`${table.driveFileId} IS NOT NULL`),
+  check("project_source_uploads_size_check", sql`${table.bytes} BETWEEN 1 AND 10737418240 AND ${table.receivedBytes} BETWEEN 0 AND ${table.bytes}`),
+  check("project_source_uploads_status_check", sql`${table.status} IN ('starting','uploading','uploaded','saved','failed','deleted')`),
+]).enableRLS();
+
+export const projectFileUploadAudits = pgTable("project_file_upload_audits", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  uploadId: uuid("upload_id").references(() => projectSourceUploads.id, { onDelete: "set null" }),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => workspaceProjects.id, { onDelete: "cascade" }),
+  actorId: uuid("actor_id"),
+  actorKey: varchar("actor_key", { length: 64 }).notNull(),
+  actorRole: varchar("actor_role", { length: 32 }).notNull(),
+  eventType: varchar("event_type", { length: 32 }).notNull(),
+  status: varchar("status", { length: 24 }).notNull(),
+  fileName: varchar("file_name", { length: 200 }).notNull(),
+  mime: varchar("mime", { length: 120 }).notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  storageProvider: varchar("storage_provider", { length: 32 }).notNull().default("google_drive"),
+  driveFileId: varchar("drive_file_id", { length: 240 }),
+  paymentConfirmed: boolean("payment_confirmed").notNull().default(false),
+  paymentSource: varchar("payment_source", { length: 160 }),
+  reason: text("reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("project_file_upload_audits_project_created_idx").on(table.projectId, table.createdAt),
+  index("project_file_upload_audits_owner_created_idx").on(table.ownerId, table.createdAt),
+  index("project_file_upload_audits_upload_idx").on(table.uploadId, table.createdAt),
+]).enableRLS();
+
 export const projectReviewComments = pgTable("project_review_comments", {
   id: uuid("id").defaultRandom().primaryKey(),
   versionId: uuid("version_id").notNull().references(() => projectReviewVersions.id, { onDelete: "cascade" }),

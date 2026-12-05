@@ -51,6 +51,7 @@ describe("checkout payment & card billing UI", () => {
   it("renders order summary on the left and both payment options on the right without artwork", async () => {
     const html = await renderCheckout(baseLoader);
     expect(html).toContain("Order summary");
+    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).not.toContain("checkout-artwork");
     expect(html).toContain("Pay with Crypto");
     expect(html).toContain("Pay with Credit / Debit Card");
@@ -63,6 +64,7 @@ describe("checkout payment & card billing UI", () => {
     expect(cardSelected).not.toContain("checkout-artwork");
 
     const review = await renderCheckout({ ...baseLoader, paymentStep: false }, "/checkout/single-creator");
+    expect(review).toContain("Your project manager will be assigned after the payment is complete.");
     expect(review).not.toContain("checkout-artwork");
     expect(review).not.toContain("Contact details");
     expect(review).not.toContain('name="country"');
@@ -88,6 +90,7 @@ describe("checkout payment & card billing UI", () => {
     }
     expect(html).not.toContain("checkout-artwork");
     expect(html).toContain("Auto card gateway under construction.");
+    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).toContain("Alex Morgan");
     expect(html).toContain("United States");
     expect(html).toContain("90001");
@@ -111,6 +114,7 @@ describe("checkout payment & card billing UI", () => {
 
     expect(html).not.toContain("checkout-artwork");
     expect(html).toContain("Billing details saved");
+    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).toContain("alex@example.com");
     expect(html).toContain("United States");
     expect(html).toContain("123 Studio Way, Los Angeles, CA");

@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { type SQL } from "drizzle-orm";
 import { creatorProfiles } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
-import { createPurchasedProject, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
+import { createPurchasedProject, createUnpaidProject, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
 import type { CreatorProfile, ProjectBrief } from "./client-intake";
 import { SHORT_FORM_PACKAGE_SLUG } from "./subscriptions";
 
@@ -102,6 +102,92 @@ describe("purchased project concurrency", () => {
     await expect(createPurchasedProject(db, ownerId, subscriptionId, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", legacyBrief))
       .resolves.toEqual({ id: expect.any(String) });
     expect(execute).toHaveBeenCalledTimes(2);
+  });
+  it("creates a project without a creator profile using the account name or Personal fallback", async () => {
+    const selectResults = [
+      [],
+      [{
+        subscription: {
+          id: subscriptionId, ownerId, packageSlug: "single-creator", planName: "Creator Video", purchaseType: "single",
+          status: "paid", paidAt: new Date(Date.now() - 1_000), deletedAt: null,
+        },
+        entitlement: { grantedUnits: 1, usedUnits: 0 },
+      }],
+      [],
+      [{ name: "Alex Creator" }],
+    ];
+    let index = 0;
+    const select = vi.fn(() => {
+      const rows = selectResults[index++] ?? [];
+      return {
+        from: vi.fn().mockReturnThis(), leftJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockResolvedValue(rows), limit: vi.fn().mockResolvedValue(rows),
+      };
+    });
+    const execute = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ project_id: "project-id" }]);
+    const db = { select, execute } as unknown as DatabaseClient;
+
+    await expect(createPurchasedProject(db, ownerId, subscriptionId, "ffffffff-ffff-4fff-8fff-ffffffffffff", brief))
+      .resolves.toEqual({ id: expect.any(String) });
+    const compiled = new PgDialect().sqlToQuery(execute.mock.calls[1][0]);
+    expect(compiled.sql).not.toContain("JOIN creator_profiles");
+    expect(compiled.params).toContain("Alex Creator");
+    expect(compiled.params).toContain("{}");
+    expect(compiled.params.some(value => typeof value === "string" && value.includes("Creator profile: Not provided (optional)"))).toBe(true);
+  });
+  it("allows starting an unpaid project before payment and records a quote_requested project", async () => {
+    const selectResults = [
+      [],
+      [],
+      [],
+      [{ name: "Unpaid Client" }],
+      [],
+    ];
+    let index = 0;
+    const select = vi.fn(() => {
+      const rows = selectResults[index++] ?? [];
+      return {
+        from: vi.fn().mockReturnThis(), leftJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockResolvedValue(rows), limit: vi.fn().mockResolvedValue(rows),
+      };
+    });
+    const insertedValues: Array<Record<string, unknown>> = [];
+    const insert = vi.fn(() => {
+      const chain = {
+        values: vi.fn((vals: Record<string, unknown>) => {
+          insertedValues.push(vals);
+          return {
+            onConflictDoUpdate: vi.fn(() => ({
+              returning: vi.fn().mockResolvedValue([{ id: "unpaid-sub-id" }]),
+            })),
+          };
+        }),
+      };
+      return chain;
+    });
+    const db = { select, insert } as unknown as DatabaseClient;
+
+    await expect(createUnpaidProject(db, ownerId, "single-creator", "11111111-1111-4111-8111-111111111111", brief))
+      .resolves.toEqual({ id: expect.any(String) });
+    expect(insertedValues[0]).toMatchObject({
+      ownerId,
+      title: brief.title,
+      channelName: "Unpaid Client",
+      packageSlug: "single-creator",
+      billingStatus: "quote_requested",
+      estimatedAmountCents: 8000,
+    });
+    expect(insertedValues[1]).toMatchObject({
+      ownerId,
+      kind: "source",
+      shareUrl: brief.footageUrl,
+    });
+    expect(insertedValues[2]).toMatchObject({
+      ownerId,
+      packageSlug: "single-creator",
+      planName: "Creator Video",
+      amountCents: 8000,
+    });
   });
   it("preserves legacy channel fields when saving the reduced profile", async () => {
     const execute = vi.fn().mockResolvedValue([{ owner_id: ownerId }]);

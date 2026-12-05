@@ -326,7 +326,7 @@ export default function DashboardRoute() {
           {!workspaceReady ? <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900" role="status">{WORKSPACE_MIGRATION_NOTICE}</p> : null}
           <p className="neo-workspace__eyebrow mb-7">Your creative workspace</p>
           {!balanceReady ? <p role="status" className="neo-workspace__panel mb-7 rounded-2xl p-5 text-sm text-slate-600">Editing balances and creator profile setup are waiting for a database migration. Your existing subscription records have not changed.</p> : null}
-          {clientBalance && ["user", "customer"].includes(user.role) ? <ClientBalance purchases={clientBalance.purchases} hasProfile={Boolean(clientBalance.profile)} canStartProjects={canViewProjects} /> : null}
+          {clientBalance && ["user", "customer"].includes(user.role) ? <ClientBalance purchases={clientBalance.purchases} subscriptions={clientBalance.subscriptions ?? []} hasProfile={Boolean(clientBalance.profile)} canStartProjects={canViewProjects} /> : null}
           {user.role === "project_manager" || user.role === "editor" ? (
             <RoleDashboardOverview
               role={user.role}

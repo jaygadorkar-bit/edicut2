@@ -234,4 +234,11 @@ describe("chat and ticket navigation notifications", () => {
     expect(navigation).toContain('7 unread chat messages');
     expect(navigation).toContain('2 unread ticket messages');
   });
+  it("renders the sidebar panel collapse icon on the navigation boundary", () => {
+    const html = render(<WorkspaceShell title="Dashboard" navItems={navItems} account={account}>Dashboard</WorkspaceShell>);
+    const collapseSection = html.slice(html.indexOf('aria-label="Collapse navigation"'));
+    expect(collapseSection).toContain("<svg");
+    expect(collapseSection).not.toContain("chevron_left");
+    expect(collapseSection).not.toContain("chevron_right");
+  });
 });

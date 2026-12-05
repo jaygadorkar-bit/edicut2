@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigation } from "react-router";
+import { PanelLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { NotificationKind } from "../lib/notifications";
 import { useChatUnreadCounts, type ChatUnreadCounts } from "../lib/use-chat-unread-counts";
@@ -239,24 +240,14 @@ export function WorkspaceShell({
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{chatCounts.projects} unread chat messages and {chatCounts.tickets} unread ticket messages.</span>
       <aside className={`neo-workspace__sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:flex lg:flex-col ${isCollapsed ? "w-[78px]" : "w-[238px]"}`}>
         <div className={`flex h-full min-h-0 flex-col py-5 ${isCollapsed ? "px-3" : "px-4"}`}>
-          <div className={`flex shrink-0 items-center ${isCollapsed ? "justify-center" : "justify-between gap-3"}`}>
-            <Link to="/" className="flex min-w-0 items-center justify-center px-2" aria-label="EdiCut home" title="EdiCut home">
+          <div className={`flex h-10 shrink-0 items-center ${isCollapsed ? "justify-center" : "justify-start"}`}>
+            <Link to="/" className="flex h-full min-w-0 items-center justify-center px-2" aria-label="EdiCut home" title="EdiCut home">
               {isCollapsed ? (
                 <img src="/icons/edicut-logo.svg" alt="EdiCut" className="h-auto w-9 object-contain" />
               ) : (
                 <img src="/icons/edicut-logo.svg" alt="EdiCut" className="h-10 w-auto object-contain" />
               )}
             </Link>
-            <button
-              type="button"
-              onClick={() => setIsCollapsed((value) => !value)}
-              className={`neo-workspace__collapse-button ${isCollapsed ? "neo-workspace__collapse-button--collapsed" : ""}`}
-              aria-label={isCollapsed ? "Expand navigation" : "Collapse navigation"}
-              aria-pressed={isCollapsed}
-              title={isCollapsed ? "Expand navigation" : "Collapse navigation"}
-            >
-              <span className="material-symbols-outlined text-[19px]">{isCollapsed ? "chevron_right" : "chevron_left"}</span>
-            </button>
           </div>
 
           {!isCollapsed && !panelActive ? <p className="neo-workspace__eyebrow mt-10 shrink-0 px-3">Workspace</p> : null}
@@ -302,6 +293,16 @@ export function WorkspaceShell({
             </div>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setIsCollapsed((value) => !value)}
+          className={`neo-workspace__collapse-button ${isCollapsed ? "neo-workspace__collapse-button--collapsed" : ""}`}
+          aria-label={isCollapsed ? "Expand navigation" : "Collapse navigation"}
+          aria-pressed={isCollapsed}
+          title={isCollapsed ? "Expand navigation" : "Collapse navigation"}
+        >
+          <PanelLeft size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
       </aside>
 
       <main

@@ -34,6 +34,7 @@ describe("subscription views", () => {
     expect(html).toContain("$1,049.00"); expect(html).toContain("Monthly package"); expect(html).toContain("Bangladesh"); expect(html).toContain(subscription.phone);
     expect(html).toContain("Unpaid"); expect(html).toContain("Delete unpaid"); expect(html).toContain("Review purchase");
     expect(html).toContain("A payment link will be manually generated and sent to you by an admin (you will be emailed).");
+    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).not.toContain("Mark as paid");
   });
   it("renders a Pay with payment link button when admin has saved a manual payment link", () => {
@@ -43,6 +44,8 @@ describe("subscription views", () => {
       manualPaymentEmailSentAt: new Date("2026-10-04"),
     });
     expect(html).toContain("Payment link ready");
+    expect(html).toContain("Payment verification pending");
+    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).toContain("Pay with payment link");
     expect(html).toContain('href="https://pay.stripe.com/c/pay/cs_live_123"');
     expect(html).not.toContain("A payment link will be manually generated");

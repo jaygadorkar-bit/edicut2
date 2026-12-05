@@ -22,7 +22,7 @@ from generate_google_affiliate_voice import generate
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("scripts/data/affiliate-ludo-voiceover.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-ludo"))
+    parser.add_argument("--output-dir", type=Path, default=Path("media/audio/affiliate-program/active-ludo"))
     parser.add_argument("--source-name", default="affiliate-ludo-source.wav")
     parser.add_argument("--idle-timeout", type=float, default=600, help="Seconds to wait for submission before closing the local form.")
     args = parser.parse_args()
@@ -59,7 +59,8 @@ def main() -> None:
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Referrer-Policy", "no-referrer")
+            # Chromium needs the same-origin referrer policy to send its Origin on form POSTs.
+            self.send_header("Referrer-Policy", "same-origin")
             self.send_header("Content-Security-Policy", "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             refresh_tag = '<meta http-equiv="refresh" content="2">' if refresh else ""
