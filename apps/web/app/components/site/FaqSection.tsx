@@ -6,7 +6,7 @@ export type FaqEntry = { question: string; answer: string };
 function FaqItem({ item, expanded, onToggle, headingLevel: Heading }: { item: FaqEntry; expanded: boolean; onToggle: () => void; headingLevel: "h2" | "h3" }) {
   const id = useId();
   return (
-    <article className="site-faq__item neo-card" data-open={expanded}>
+    <article className="site-faq__item neo-card" data-open={expanded} data-stagger-from="right">
       <Heading><button type="button" id={`${id}-question`} className="site-faq__question" aria-expanded={expanded} aria-controls={`${id}-answer`} onClick={onToggle}>
         <span>{item.question}</span><span className="site-faq__arrow" aria-hidden="true"><ChevronDown size={20} /></span>
       </button></Heading>
@@ -33,7 +33,7 @@ export function FaqSection({ items, title = <>Have questions about video editing
   const visibleOpenQuestion = items.some((item) => item.question === openQuestion) ? openQuestion : null;
   if (openQuestion !== visibleOpenQuestion) setOpenQuestion(null);
   return (
-    <section id={id} className={`site-faq ${className}`} aria-labelledby={headingId}>
+    <section id={id} className={`site-faq ${className}`} data-stagger-delay="0.11" aria-labelledby={headingId}>
       <div className="site-faq__intro">
         <p className="site-faq__kicker neo-section-label"><CircleHelp size={15} aria-hidden="true" />FAQ</p>
         <Heading className="site-faq__title site-section-title" id={headingId}>{title}</Heading>

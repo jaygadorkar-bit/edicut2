@@ -2,17 +2,27 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { ArrowDown, ArrowUpRight, Check, Clapperboard, Film, Layers3, Scissors } from "lucide-react";
 import { PageShell, PortfolioSection } from "../components/site/Marketing.js";
+import { ServiceDirectoryCard, getServiceIcon } from "../components/site/ServiceDirectoryCard";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getPortfolioSections, publicPortfolioSections } from "../lib/portfolio.server";
 import { getPortfolioVideoSeo } from "../lib/portfolio-video-seo";
 import { PUBLIC_PAGE_META } from "../lib/public-page-meta";
+import { getServiceBySlug } from "../lib/services";
 import { createBreadcrumbStructuredData, createRouteMeta, getCanonicalSiteOrigin, isCanonicalIndexableMeta } from "../lib/seo";
 import type { SingleVideoPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
 import { PackagePriceDisplay } from "../components/site/PackagePriceDisplay";
 import "../styles/package-prices.css";
 import "../styles/portfolio.css";
+
+const portfolioServices = [
+  "youtube-video-editing",
+  "podcast-video-editing",
+  "gaming-video-editing",
+  "short-form-video-editing",
+  "youtube-thumbnail-design",
+].map(getServiceBySlug).filter((service) => service !== undefined);
 
 export const meta: MetaFunction<typeof loader> = (args) => {
   const pageMeta = PUBLIC_PAGE_META["/portfolio"];
@@ -71,13 +81,6 @@ export async function loader({ context }: LoaderFunctionArgs) {
 export default function PortfolioPage() {
   const { portfolioSections, singleVideoPackages } = useLoaderData<typeof loader>();
   const startingPackage = [...singleVideoPackages].sort((left, right) => left.basePrice - right.basePrice)[0] ?? null;
-  const videoDetails = portfolioSections.flatMap((section) => {
-    const videos = section.videos.flatMap((video) => {
-      const seo = getPortfolioVideoSeo(video, section);
-      return seo ? [{ title: video.title, path: seo.path }] : [];
-    });
-    return videos.length ? [{ name: section.name, slug: section.slug, videos }] : [];
-  });
 
   return (
     <PageShell className="portfolio-page">
@@ -106,33 +109,20 @@ export default function PortfolioPage() {
         </div>
       </section>
       <PortfolioSection full sections={portfolioSections} />
-      {videoDetails.length ? (
-        <details className="portfolio-container mb-10 rounded-2xl border border-slate-300 p-5">
-          <summary className="cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-offset-4">All video details</summary>
-          <nav className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="All portfolio video details">
-            {videoDetails.map((section) => (
-              <div key={section.slug}>
-                <h2 className="font-bold">{section.name}</h2>
-                <ul className="mt-2 space-y-1">
-                  {section.videos.map((video) => (
-                    <li key={video.path}>
-                      <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" to={video.path}>{video.title}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        </details>
-      ) : null}
-      <nav className="portfolio-container" aria-label="Explore video editing services">
-        <h2 className="site-section-title">Explore services for these video formats</h2>
-        <div className="portfolio-actions">
-          <Link className="portfolio-text-link" to="/services/youtube-video-editing">YouTube video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
-          <Link className="portfolio-text-link" to="/services/podcast-video-editing">Podcast video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
-          <Link className="portfolio-text-link" to="/services/gaming-video-editing">Gaming video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
-          <Link className="portfolio-text-link" to="/services/short-form-video-editing">Short-form video editing <ArrowUpRight size={18} aria-hidden="true" /></Link>
-          <Link className="portfolio-text-link" to="/services/youtube-thumbnail-design">YouTube thumbnail design <ArrowUpRight size={18} aria-hidden="true" /></Link>
+      <nav className="portfolio-container portfolio-services" aria-labelledby="portfolio-services-title">
+        <h2 id="portfolio-services-title" className="site-section-title text-center">Explore services for these video formats</h2>
+        <div className="services-directory-grid mt-8">
+          {portfolioServices.map((service) => (
+            <ServiceDirectoryCard
+              key={service.slug}
+              to={`/services/${service.slug}`}
+              title={service.title}
+              description={service.summary}
+              label={service.format}
+              Icon={getServiceIcon(service.slug)}
+              actionLabel={`Explore ${service.title}`}
+            />
+          ))}
         </div>
       </nav>
       <section data-analytics-region="pricing" className="portfolio-packs" aria-labelledby="portfolio-packs-title">

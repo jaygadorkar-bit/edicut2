@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { ArrowUpRight, Camera, Dumbbell, Film, Gamepad2, GraduationCap, Home, Image, Mic2, Smartphone, Star, Video, type LucideIcon } from "lucide-react";
+import "../../styles/service-directory.css";
 
 const SERVICE_ICONS: Record<string, LucideIcon> = {
   "youtube-video-editing": Film,

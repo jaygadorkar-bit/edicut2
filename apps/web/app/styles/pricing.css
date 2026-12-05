@@ -53,6 +53,7 @@
 .pack-options[data-transitioning="true"] { overflow-x: clip; }
 .pack-options[data-transitioning="true"] .pack-grid { pointer-events: none; }
 .pack-options-intro { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+.pack-pricing--main .pack-options-intro { align-items: center; justify-content: center; text-align: center; }
 .pack-options-intro p, .pack-section-heading p { color: var(--pack-copy); margin-top: .6rem; font-size: .9375rem; }
 .pack-finder { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem; margin: 2rem 0 2rem; border-radius: 1.25rem; }
 .pack-type-switch { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; width: min(100%, 28rem); padding: .4rem; margin: 2rem auto 1.25rem; border-radius: 1rem; box-shadow: var(--pack-shadow-inset); }
@@ -112,6 +113,7 @@
 .pack-workflow-steps h3 { font-size: var(--type-size-subheading); font-weight: 750; margin-top: .55rem; letter-spacing: -.025em; }
 .pack-workflow-steps p { margin-top: .6rem; font-size: .875rem; color: var(--pack-copy); }
 .pack-comparison { padding-block: 4rem; scroll-margin-top: calc(7rem + var(--neo-admin-toolbar-height, 0px)); }
+.pack-pricing--main .pack-comparison { padding-block-start: 0; }
 .pack-section-heading { margin-bottom: 1.75rem; }
 .pack-comparison-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1rem 2rem; }
 .pack-type-switch--comparison { margin: 0; width: min(100%, 24rem); flex-shrink: 0; }

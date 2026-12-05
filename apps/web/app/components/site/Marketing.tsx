@@ -890,12 +890,19 @@ export function PageShell({ children, className = "" }: { children: React.ReactN
 
           if (items.length === 0) continue;
 
-          gsap.set(items, {
-            y: 30,
-            scale: 0.96,
-            autoAlpha: 0,
-            transformOrigin: "center bottom",
-          });
+          for (const item of items) {
+            const staggerFrom = item.dataset.staggerFrom;
+            const fromLeft = staggerFrom === "left";
+            const fromRight = staggerFrom === "right";
+            const horizontal = fromLeft || fromRight;
+            gsap.set(item, {
+              x: fromLeft ? -48 : fromRight ? 48 : 0,
+              y: horizontal ? 0 : 30,
+              scale: horizontal ? 0.985 : 0.96,
+              autoAlpha: 0,
+              transformOrigin: fromLeft ? "left center" : fromRight ? "right center" : "center bottom",
+            });
+          }
 
           const parsedDelay = Number(section.dataset.staggerDelay);
           const staggerEach = Number.isFinite(parsedDelay) && parsedDelay > 0
@@ -906,10 +913,11 @@ export function PageShell({ children, className = "" }: { children: React.ReactN
 
           const sectionTl = gsap.timeline({
             paused: true,
-            defaults: { ease: "power3.out", duration: 0.38 },
+            defaults: { ease: "power3.out", duration: 0.42 },
           });
 
           sectionTl.to(items, {
+            x: 0,
             y: 0,
             scale: 1,
             autoAlpha: 1,
@@ -1084,7 +1092,7 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
   const [tabIndicator, setTabIndicator] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const activeSection = portfolioSections.find((section) => section.slug === displayedTab) || portfolioSections[0];
   const isReelsShortsTab = activeSection ? isReelsShortsPortfolioSection(activeSection) : false;
-  const hasTeamSamples = portfolioSections.some((section) => section.videos.some((video) => video.creatorName === EDICUT_TEAM_CREDIT));
+  const showTeamCredit = !full && portfolioSections.some((section) => section.videos.some((video) => video.creatorName === EDICUT_TEAM_CREDIT));
   const displayPortfolio = useMemo(() => buildPortfolioLayout(activeSection?.videos || []), [activeSection]);
 
   const startTabListDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1234,15 +1242,9 @@ export function PortfolioSection({ full = false, sections, className = "" }: { f
     <section id="portfolio" data-analytics-region="portfolio" className={`border-b neo-line px-5 py-14 sm:px-6 sm:py-20 ${className}`}>
       <div className="mx-auto max-w-7xl">
         {full ? (
-          <div className="portfolio-gallery-intro">
-            <div>
-              <h2 className="site-section-title">What editing style fits your video?</h2>
-              <p>Pick a format, then press play to explore the details.</p>
-            </div>
-            <span className="portfolio-gallery-note"><Film size={17} aria-hidden="true" /> Watch the full videos</span>
-          </div>
+          <h2 className="site-section-title text-center">What editing style fits your video?</h2>
         ) : <SectionIntro eyebrow="Selected work" eyebrowIcon={Film} title="Explore video editing styles and formats." />}
-        {hasTeamSamples ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Video samples edited by {EDICUT_TEAM_CREDIT}.</p> : null}
+        {showTeamCredit ? <p className="mx-auto mt-4 max-w-3xl text-center yt-small leading-6 neo-muted">Video samples edited by {EDICUT_TEAM_CREDIT}.</p> : null}
 
         <div
           ref={tabListRef}

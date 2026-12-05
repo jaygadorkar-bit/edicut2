@@ -2,6 +2,7 @@ import type { LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-rout
 import { useLoaderData, useSearchParams } from "react-router";
 import { PageShell } from "../components/site/Marketing.js";
 import { PricingPacks } from "../components/site/PricingPacks";
+import { PricingWorkflowFilm } from "../components/site/PricingWorkflowFilm";
 import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { getDbFromContext } from "../lib/db.server";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
@@ -57,7 +58,13 @@ export default function PricingPage() {
 
   return (
     <PageShell>
-      <PricingPacks key={initialKind} packages={packages} initialKind={initialKind} suppressFirstOrderOffer={suppressFirstOrderOffer} />
+      <PricingPacks
+        key={initialKind}
+        packages={packages}
+        initialKind={initialKind}
+        suppressFirstOrderOffer={suppressFirstOrderOffer}
+        workflowFilm={<PricingWorkflowFilm />}
+      />
     </PageShell>
   );
 }

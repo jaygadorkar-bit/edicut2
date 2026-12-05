@@ -1,0 +1,125 @@
+.services-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1.1rem;
+}
+
+.services-directory-grid .services-directory-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding-block: 2rem;
+  border: 1px solid rgb(255 255 255 / 92%);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.services-directory-grid .services-directory-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 12px 12px 26px rgb(132 148 163 / 22%), -9px -9px 22px rgb(255 255 255 / 88%);
+}
+
+.services-format-icon {
+  display: flex;
+  width: 3.25rem;
+  height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  background: var(--neo-inset);
+  color: var(--neo-ink);
+}
+
+.services-directory-grid .services-directory-item h3 {
+  max-width: 100%;
+  color: var(--neo-ink);
+  text-wrap: balance;
+}
+
+.services-directory-grid .services-directory-item h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:is(.services-directory, .portfolio-services) .services-directory-item h3 a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+
+.services-directory-grid .services-directory-foot {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.services-format-label {
+  display: inline-flex;
+  max-width: calc(100% - 2.75rem);
+  align-items: center;
+  min-height: 2rem;
+  border: 1px solid rgb(255 255 255 / 80%);
+  background: var(--neo-inset);
+  box-shadow: inset 2px 2px 5px rgb(132 148 163 / 12%), inset -2px -2px 5px rgb(255 255 255 / 78%);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.services-directory-link {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: 0 0 2.4rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 90%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #f7f9fb, #e8eef3);
+  box-shadow: 3px 3px 7px rgb(132 148 163 / 17%), -3px -3px 7px rgb(255 255 255 / 85%);
+  color: #526779;
+  transition: transform 180ms ease, color 180ms ease;
+}
+
+.services-directory-link:hover {
+  transform: translate(1px, -1px);
+}
+
+:is(.services-page:not(.service-detail-page), .portfolio-services) .services-directory-item h3 a:hover,
+:is(.services-page:not(.service-detail-page), .portfolio-services) .services-directory-link:hover {
+  color: #a91827;
+}
+
+@media (max-width: 1023px) {
+  .services-directory-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  :is(.services-directory, .portfolio-services) .services-directory-item h3 a {
+    align-items: flex-start;
+    padding-top: 0.4rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .services-directory-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.services-page:not(.service-detail-page), .portfolio-services) :is(.services-directory-item, .services-directory-link) {
+    transition: none;
+  }
+
+  :is(.services-page:not(.service-detail-page), .portfolio-services) :is(.services-directory-item, .services-directory-link):hover {
+    transform: none;
+  }
+}

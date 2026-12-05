@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowRight, Check, ChevronDown, Clapperboard, Film, Play, Scissors, Workflow } from "lucide-react";
 import { gsap } from "gsap";
@@ -217,7 +217,30 @@ function PricingPackageOptions({ packages, packageKind, onPackageKindChange, dis
   </section>;
 }
 
-export function PricingPacks({ packages, initialKind = "single", suppressFirstOrderOffer, monthlyLanding = false }: { packages: EditingPackage[]; initialKind?: PackageKind; suppressFirstOrderOffer: boolean; monthlyLanding?: boolean }) {
+function PricingWorkflow({ monthlyLanding, film }: { monthlyLanding: boolean; film?: ReactNode }) {
+  return (
+    <section className="pack-workflow pack-container" aria-labelledby="workflow-title">
+      <header className="pack-workflow-heading">
+        <p className="neo-section-label"><Workflow size={16} aria-hidden="true" />From brief to publish</p>
+        <h2 id="workflow-title" className="site-section-title">How does the video editing process work?</h2>
+        {monthlyLanding ? <p>One clear process, whether you need a single edit or a month of support.</p> : null}
+      </header>
+      {monthlyLanding ? <ol className="pack-workflow-steps">
+        <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="upload" /></div><div className="pack-step-copy"><span className="pack-step-number">01 / THE BRIEF</span><h3>Share your footage</h3><p>Once scope and payment are confirmed, send your footage links, references, brand assets, and brief.</p></div></li>
+        <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="edit" /></div><div className="pack-step-copy"><span className="pack-step-number">02 / THE EDIT</span><h3>We make the cut</h3><p>Your editor shapes the story within your single-video scope or reserved monthly editing hours.</p></div></li>
+        <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="review" /></div><div className="pack-step-copy"><span className="pack-step-number">03 / YOUR NEXT UPLOAD</span><h3>Review, then publish</h3><p>Share feedback within your included revision rounds or monthly hours, then receive your finished edit.</p></div></li>
+      </ol> : film}
+    </section>
+  );
+}
+
+export function PricingPacks({ packages, initialKind = "single", suppressFirstOrderOffer, monthlyLanding = false, workflowFilm }: {
+  packages: EditingPackage[];
+  initialKind?: PackageKind;
+  suppressFirstOrderOffer: boolean;
+  monthlyLanding?: boolean;
+  workflowFilm?: ReactNode;
+}) {
   const [packageKind, setPackageKind] = useState<PackageKind>(initialKind);
   const [discountStage, setDiscountStage] = useState<PriceDiscountStage>("discounted");
   const packs = packages.filter((pack) => pack.packageType === packageKind);
@@ -230,7 +253,7 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
   }, [discountStage]);
 
   return (
-    <div className="pack-pricing">
+    <div className={monthlyLanding ? "pack-pricing" : "pack-pricing pack-pricing--main"}>
       <section className="pack-hero" aria-labelledby="pricing-title">
         <div className="pack-hero-objects" aria-hidden="true">
           <Clapperboard className="pack-hero-object pack-hero-object--clapper" strokeWidth={1.5} />
@@ -244,10 +267,10 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
           <p className="pack-hero-copy">{monthlyLanding
             ? "Reserve editing capacity for YouTube, podcast, and short-form videos with clear monthly hours, estimated video volume, and package pricing."
             : <>Choose one video at a time, or reserve editing hours for the month.<br className="pack-desktop-break" /> Clear scope and pricing before the first cut.</>}</p>
-          <div className="pack-hero-actions">
+          {monthlyLanding && <div className="pack-hero-actions">
             <a href="#editing-packs" className="neo-button pack-button">Editing packages <ArrowRight size={18} aria-hidden="true" /></a>
             <Link to="/portfolio" className="neo-button pack-button">See the work <ArrowRight size={17} aria-hidden="true" /></Link>
-          </div>
+          </div>}
         </div>
         <ServiceBenefitsTicker />
       </section>
@@ -261,9 +284,7 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
         }}
         discountStage={discountStage}
         showTypeSwitch={!monthlyLanding}
-        crossLink={monthlyLanding
-          ? { to: "/pricing", label: "Compare single-video editing prices" }
-          : { to: "/pricing/monthly-packages", label: "See monthly video editing packages" }}
+        crossLink={monthlyLanding ? { to: "/pricing", label: "Compare single-video editing prices" } : undefined}
       />
       <FirstOrderOfferPopup
         pricingAreaId="editing-packs"
@@ -273,18 +294,7 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
         onOfferClose={() => setDiscountStage("animating")}
       />
 
-      <section className="pack-workflow pack-container" aria-labelledby="workflow-title">
-        <header className="pack-workflow-heading">
-          <p className="neo-section-label"><Workflow size={16} aria-hidden="true" />From brief to publish</p>
-          <h2 id="workflow-title" className="site-section-title">How does the video editing process work?</h2>
-          <p>One clear process, whether you need a single edit or a month of support.</p>
-        </header>
-        <ol className="pack-workflow-steps">
-          <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="upload" /></div><div className="pack-step-copy"><span className="pack-step-number">01 / THE BRIEF</span><h3>Share your footage</h3><p>Once scope and payment are confirmed, send your footage links, references, brand assets, and brief.</p></div></li>
-          <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="edit" /></div><div className="pack-step-copy"><span className="pack-step-number">02 / THE EDIT</span><h3>We make the cut</h3><p>Your editor shapes the story within your single-video scope or reserved monthly editing hours.</p></div></li>
-          <li className="neo-card"><div className="pack-step-art"><EditingArtwork stage="review" /></div><div className="pack-step-copy"><span className="pack-step-number">03 / YOUR NEXT UPLOAD</span><h3>Review, then publish</h3><p>Share feedback within your included revision rounds or monthly hours, then receive your finished edit.</p></div></li>
-        </ol>
-      </section>
+      {monthlyLanding && <PricingWorkflow monthlyLanding />}
 
       {packs.length > 0 && <section id="pack-comparison" className="pack-comparison pack-container" aria-labelledby="comparison-title">
         <div className="pack-section-heading pack-comparison-heading">
@@ -326,6 +336,8 @@ export function PricingPacks({ packages, initialKind = "single", suppressFirstOr
           </table>
         </div>
       </section>}
+
+      {!monthlyLanding && <PricingWorkflow monthlyLanding={false} film={workflowFilm} />}
 
       <FaqSection items={PRICING_FAQS} title={<>What’s included in a video editing package?</>} description="Straight answers on editing scope, monthly hours, and what happens next." />
 

@@ -1,0 +1,35 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Nika",
+  "voiceDescription": "Google AI Studio commercial voiceover, warm and approachable",
+  "style": "Warm, assured commercial voiceover in neutral American English. Speak at about 143 words per minute, with crisp and friendly diction, a short clean pause between paragraphs, and no spoken headings, ad libs, background sounds, or music. Say EdiCut as ED-ee-cut. Give the actions in the dashboard room to land. End on a smile.",
+  "sampleRateHz": 24000,
+  "minimum_duration_seconds": 15,
+  "scenes": [
+    {
+      "title": "Pick a package",
+      "cues": [{ "text": "Here’s how an edit works at EdiCut. Choose a single video or reserve monthly editing time. We confirm the scope before work starts." }]
+    },
+    {
+      "title": "Share your brief",
+      "cues": [{ "text": "In your project dashboard, share your brief, footage links, references, and brand assets. Your dedicated project manager keeps the work on track." }]
+    },
+    {
+      "title": "Meet your editor",
+      "cues": [{ "text": "Your dedicated editor learns your style and shapes the first cut. Follow progress in the dashboard and message your team in project chat." }]
+    },
+    {
+      "title": "Review the first cut",
+      "cues": [{ "text": "After a studio review, watch the draft in our video proofing tool. Leave a timestamped note right where you want a change." }]
+    },
+    {
+      "title": "Refine and approve",
+      "cues": [{ "text": "Your editor works through your notes within your included revision rounds or reserved monthly hours. Review the updated cut and approve it in your dashboard." }]
+    },
+    {
+      "title": "Download and publish",
+      "cues": [{ "text": "Download your finished video when it’s ready to publish. EdiCut. You create. We handle the edit." }]
+    }
+  ],
+  "musicPrompt": "Create an original instrumental underscore for a one-minute motion-design explainer. About 104 BPM. Playful muted mallet plucks, velvet electric piano, round bass, soft hand percussion and light ticks that suggest an editing timeline. A short clear intro, a steady understated groove, then a warm resolved ending. Sparse midrange with room for spoken narration at all times. No lyrics, voices, vocal chops, logos, imitations or recognizable melodies."
+}

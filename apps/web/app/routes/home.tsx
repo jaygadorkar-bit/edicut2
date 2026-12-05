@@ -372,39 +372,6 @@ export default function HomePage() {
       mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
         hero.dataset.heroMotion = "active";
 
-        const heroStaggerItems = Array.from(
-          hero.querySelectorAll<HTMLElement>("[data-hero-stagger], .neo-hero-actions > *"),
-        );
-        if (heroStaggerItems.length > 0) {
-          gsap.fromTo(
-            heroStaggerItems,
-            { y: 26, autoAlpha: 0 },
-            {
-              y: 0,
-              autoAlpha: 1,
-              duration: 0.45,
-              stagger: 0.14,
-              delay: 0.14,
-              ease: "power3.out",
-              clearProps: "transform,opacity,visibility",
-            },
-          );
-        }
-
-        const heroIcons = Array.from(hero.querySelectorAll<HTMLElement>("[data-home-parallax]"))
-          .filter((el) => el.offsetParent !== null);
-        if (heroIcons.length > 0) {
-          gsap.from(heroIcons, {
-            scale: 0.78,
-            opacity: 0,
-            duration: 0.45,
-            stagger: 0.08,
-            delay: 0.25,
-            ease: "power2.out",
-            clearProps: "opacity,transform",
-          });
-        }
-
         gsap.set(heroCopy, {
           scale: 1,
           y: 0,
@@ -526,46 +493,6 @@ export default function HomePage() {
         };
       });
 
-      mm.add("(max-width: 767px) and (prefers-reduced-motion: no-preference)", () => {
-        hero.dataset.heroMotion = "mobile";
-
-        const heroStaggerItems = Array.from(
-          hero.querySelectorAll<HTMLElement>("[data-hero-stagger], .neo-hero-actions > *"),
-        );
-        if (heroStaggerItems.length > 0) {
-          gsap.fromTo(
-            heroStaggerItems,
-            { y: 14, autoAlpha: 0 },
-            {
-              y: 0,
-              autoAlpha: 1,
-              duration: 0.36,
-              stagger: 0.07,
-              delay: 0.04,
-              ease: "power2.out",
-              clearProps: "transform,opacity,visibility",
-            },
-          );
-        }
-
-        gsap.fromTo(
-          heroFilm,
-          { y: 16, autoAlpha: 0 },
-          {
-            y: 0,
-            autoAlpha: 1,
-            duration: 0.42,
-            delay: 0.18,
-            ease: "power2.out",
-            clearProps: "transform,opacity,visibility",
-          },
-        );
-
-        return () => {
-          delete hero.dataset.heroMotion;
-        };
-      });
-
       revertMedia = () => mm.revert();
       ScrollTrigger.refresh();
     };
@@ -600,6 +527,7 @@ export default function HomePage() {
               style={{
                 top: "9%",
                 left: "4%",
+                rotate: `${heroParallax.clapperboard.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -613,6 +541,7 @@ export default function HomePage() {
               style={{
                 top: "44%",
                 left: "3%",
+                rotate: `${heroParallax.videoCamera.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -626,6 +555,7 @@ export default function HomePage() {
               style={{
                 top: "74%",
                 left: "6%",
+                rotate: `${heroParallax.scissors.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -639,6 +569,7 @@ export default function HomePage() {
               style={{
                 top: "11%",
                 right: "4%",
+                rotate: `${heroParallax.playCircle.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -652,6 +583,7 @@ export default function HomePage() {
               style={{
                 top: "46%",
                 right: "3%",
+                rotate: `${heroParallax.filmReel.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -665,6 +597,7 @@ export default function HomePage() {
               style={{
                 top: "74%",
                 right: "6%",
+                rotate: `${heroParallax.camera.rotation}deg`,
                 filter: "drop-shadow(6px 10px 18px rgba(132, 148, 163, 0.35)) drop-shadow(-4px -4px 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.06))",
               }}
             >
@@ -678,6 +611,7 @@ export default function HomePage() {
               style={{
                 top: "26%",
                 left: "13%",
+                rotate: `${heroParallax.microphone.rotation}deg`,
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >
@@ -691,6 +625,7 @@ export default function HomePage() {
               style={{
                 top: "28%",
                 right: "13%",
+                rotate: `${heroParallax.sparkles.rotation}deg`,
                 filter: "drop-shadow(4px 8px 14px rgba(132, 148, 163, 0.3)) drop-shadow(-3px -3px 10px rgba(255, 255, 255, 0.9))",
               }}
             >

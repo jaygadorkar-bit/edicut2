@@ -50,6 +50,55 @@
   }
 }
 
+@keyframes neoHeroStaggerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes neoHeroFilmIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* The desktop scroll pin reinserts the hero, which would restart entrance fades. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .neo-homepage .neo-hero-copy > [data-hero-stagger] {
+    animation: neoHeroStaggerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .neo-homepage .neo-hero-copy > h1[data-hero-stagger] {
+    animation-delay: 0.05s;
+  }
+
+  .neo-homepage .neo-hero-copy > p[data-hero-stagger] {
+    animation-delay: 0.1s;
+  }
+
+  .neo-homepage .neo-hero-actions > * {
+    animation: neoHeroStaggerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.14s backwards;
+  }
+
+  .neo-homepage .neo-hero-actions > :nth-child(2) {
+    animation-delay: 0.18s;
+  }
+
+  .neo-homepage .neo-hero-film {
+    animation: neoHeroFilmIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.12s backwards;
+  }
+}
+
 @media (max-width: 767px) {
   .neo-homepage .neo-homepage-hero {
     height: auto;

@@ -129,15 +129,6 @@ export default function ServicesPage() {
               <a href="#service-packages" className="neo-button neo-button--primary">Explore editing packages</a>
               <Link to="/portfolio" className="neo-button neo-button--secondary">See the portfolio</Link>
             </div>
-
-            <aside className="neo-card services-hero-note mx-auto mt-10 max-w-3xl rounded-2xl p-5 text-left sm:p-6" aria-label="How to choose an editing service">
-              <span className="neo-icon-badge services-hero-note-icon flex h-11 w-11 items-center justify-center rounded-xl" aria-hidden="true"><ClipboardList size={21} /></span>
-              <div className="services-hero-note-copy">
-                <h2>Need a video editing service?</h2>
-                <p>Tell us what you are making, how much material you have, and where it will be published. We can help you choose a scope that fits.</p>
-              </div>
-              <Link to="/contact" className="services-hero-note-link">Discuss your project <ArrowUpRight size={17} aria-hidden="true" /></Link>
-            </aside>
           </div>
         </section>
 

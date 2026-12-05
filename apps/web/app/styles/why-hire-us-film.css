@@ -169,6 +169,35 @@
   margin-top: -4px;
 }
 
+.neo-hero-film .offer-card {
+  filter:
+    drop-shadow(5px 7px 8px rgba(132, 148, 163, 0.21))
+    drop-shadow(-2px -2px 5px rgba(255, 255, 255, 0.55));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .neo-hero-film .studio-film__artwork-layer {
+    transform: translateX(calc(var(--layer-x, 0px) * 0.5)) scale(var(--layer-scale, 1));
+  }
+
+  /* In overlapping areas, add the weighted frames so a dissolve stays evenly lit. */
+  .neo-hero-film .studio-film__artwork[data-transition="true"] .studio-film__artwork-layer + .studio-film__artwork-layer {
+    mix-blend-mode: plus-lighter;
+  }
+
+  .neo-hero-film .studio-film__artwork-layer[data-layer="scene-0"] .offer-recording-image {
+    transform-box: fill-box;
+    transform-origin: 50% 45%;
+    animation: offer-recording-push-in 6s ease-out both paused;
+    animation-delay: calc(var(--film-time, 0) * -1s);
+  }
+}
+
+@keyframes offer-recording-push-in {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
+}
+
 @media (max-width: 1023px) {
   .studio-film__screen { padding: 28px 4px 32px; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 24px; min-height: 400px; }
   .studio-film__brand { font-size: 12px; margin-bottom: 20px; }
@@ -257,7 +286,7 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 2.3rem;
+    min-height: 2.75rem;
     margin: 0.45rem 0 0;
     padding: 0 0.25rem;
     color: var(--studio-muted);
@@ -267,11 +296,6 @@
     text-align: center;
   }
   .neo-hero-film .studio-film__mobile-caption-text {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
     text-wrap: balance;
   }
   .neo-hero-film .studio-film__controls {
@@ -306,7 +330,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-film__artwork-layer, .studio-film__copy-layer { opacity: 1; transform: none; will-change: auto !important; }
+  .studio-film__artwork-layer, .studio-film__copy-layer { opacity: 1; transform: none; transition-property: none; will-change: auto !important; }
   .studio-film__copy-layer[data-layout] { position: absolute; }
   .studio-film__copy-layer[data-active="true"] { position: relative; }
   .studio-film__artwork-layer[data-active="false"], .studio-film__copy-layer[data-active="false"] { visibility: hidden; }

@@ -36,7 +36,9 @@ function RecordingScene({ x, y, width, height, radius = 12 }: { x: number; y: nu
   const clipId = `recording-scene-${useId().replace(/:/g, "")}`;
   return <g>
     <defs><clipPath id={clipId}><rect x={x} y={y} width={width} height={height} rx={radius} /></clipPath></defs>
-    <image x={x} y={y} width={width} height={height} href="/artwork/why-hire-us/creator-recording-scene-b93b36d3.webp" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
+    <g clipPath={`url(#${clipId})`}>
+      <image className="offer-recording-image" x={x} y={y} width={width} height={height} href="/artwork/why-hire-us/creator-recording-scene-b93b36d3.webp" preserveAspectRatio="xMidYMid slice" />
+    </g>
   </g>;
 }
 
@@ -63,7 +65,10 @@ function TeamScene() {
     </Card>
     <Motion at={.65}><Card x={29} y={130} width={196} height={91}><Avatar x={39} y={43} /><text x="78" y="35" className="offer-label">Your editor</text><text x="78" y="54" className="offer-small">Knows your style</text><path d="M78 69h94" stroke="#d5dfe7" strokeWidth="3" strokeLinecap="round" /></Card></Motion>
     <Motion at={4.96}><Card x={328} y={295} width={242} height={88}><Avatar x={40} y={43} manager /><text x="79" y="35" className="offer-label">Your project manager</text><text x="79" y="55" className="offer-small">Keeps everything on track</text><Tick x={80} y={65} /></Card></Motion>
-    <Motion at={2.4} kind="draw" duration={1.1}><path d="M82 103c9-39 48-53 98-40" stroke="#c91d37" strokeWidth="2" strokeLinecap="round" pathLength="1" /><path d="m170 55 10 8-12 4" stroke="#c91d37" strokeWidth="2" strokeLinecap="round" pathLength="1" /></Motion>
+    <Motion at={2.4} kind="draw" duration={1.1}>
+      <path d="M82 103C97 67 126 96 159 102" stroke="#c91d37" strokeWidth="2" strokeLinecap="round" pathLength="1" />
+      <path d="m151 95 8 7-10 4" stroke="#c91d37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+    </Motion>
   </>;
 }
 
