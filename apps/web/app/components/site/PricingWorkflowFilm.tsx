@@ -101,6 +101,18 @@ export function PricingWorkflowFilm() {
         >
           <PricingWorkflowArtwork frame={activeScene.frame} />
         </div>}
+        {!started && (
+          <button
+            type="button"
+            className="pricing-workflow-film__stage-play"
+            aria-label="Play workflow film"
+            onClick={() => { void togglePlayback(); }}
+          >
+            <span className="pricing-workflow-film__stage-play-circle" aria-hidden="true">
+              <Play size={28} fill="currentColor" />
+            </span>
+          </button>
+        )}
       </div>
       <figcaption className="pricing-workflow-film__caption">
         <span aria-hidden="true">{started ? caption?.text : null}</span>

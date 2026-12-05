@@ -77,16 +77,16 @@ export function PricingWorkflowArtwork({ frame }: { frame: WorkflowFrame }) {
     <g>
       {frame === "poster" && <>
         <Window title="EdiCut project workspace">
-          <FilmStill id={`${id}-poster`} x={22} y={75} width={299} height={156} showPlay={false} />
-          <Label x={344} y={92}>Project chat</Label>
-          <rect className="workflow-art__well" x="345" y="108" width="130" height="17" rx="8" />
-          <rect className="workflow-art__well" x="345" y="135" width="105" height="17" rx="8" />
-          <rect className="workflow-art__well" x="345" y="162" width="127" height="17" rx="8" />
-          <rect className="workflow-art__well" x="22" y="257" width="453" height="18" rx="9" />
-          <rect x="22" y="257" width="171" height="18" rx="9" fill="#a2b9d1" />
-          <path className="workflow-art__playhead" d="M193 248v37" />
+          <FilmStill id={`${id}-poster`} x={22} y={75} width={300} height={158} showPlay={false} />
+          <Label x={344} y={96}>Project chat</Label>
+          <rect className="workflow-art__well" x="344" y="116" width="136" height="16" rx="8" />
+          <rect className="workflow-art__well" x="344" y="144" width="104" height="16" rx="8" />
+          <rect x="344" y="172" width="122" height="16" rx="8" fill="#e1eaf3" fillOpacity="0.65" />
+          <rect className="workflow-art__well" x="22" y="256" width="458" height="16" rx="8" />
+          <rect x="22" y="256" width="174" height="16" rx="8" fill="#a2b9d1" />
+          <path className="workflow-art__playhead" d="M196 247v34" />
         </Window>
-        <Chip x={372} y={271} width={246} icon="check" accent>Ready for review</Chip>
+        <Chip x={380} y={282} width={232} icon="check" accent>Ready for review</Chip>
       </>}
 
       {frame === "package" && <Window title="Choose your editing package">

@@ -2,10 +2,57 @@
 .pack-pricing--main .pack-workflow-heading h2 { scroll-margin-top: calc(6rem + var(--neo-admin-toolbar-height, 0px)); }
 
 .pricing-workflow-film__stage {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
   --workflow-drift: clamp(7px, 2vw, 24px);
+}
+
+.pricing-workflow-film__stage-play {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pricing-workflow-film__stage-play-circle {
+  position: absolute;
+  left: 37.7273%;
+  top: 53.2432%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 7.5vw, 4rem);
+  height: clamp(3rem, 7.5vw, 4rem);
+  padding-left: .18rem;
+  border: 1px solid rgb(34 59 84 / .08);
+  border-radius: 999px;
+  background: #fff;
+  color: #b81732;
+  box-shadow: 0 10px 24px rgb(23 40 60 / .18);
+  transition: transform 180ms cubic-bezier(.22, 1, .36, 1), box-shadow 180ms ease;
+}
+
+.pricing-workflow-film__stage-play:hover .pricing-workflow-film__stage-play-circle {
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 14px 30px rgb(23 40 60 / .24);
+}
+
+.pricing-workflow-film__stage-play:active .pricing-workflow-film__stage-play-circle {
+  transform: translate(-50%, -50%) scale(.97);
+}
+
+.pricing-workflow-film__stage-play:focus-visible {
+  outline: none;
+}
+
+.pricing-workflow-film__stage-play:focus-visible .pricing-workflow-film__stage-play-circle {
+  outline: 3px solid #223b54;
+  outline-offset: 4px;
 }
 
 .pricing-workflow-film__layer {
