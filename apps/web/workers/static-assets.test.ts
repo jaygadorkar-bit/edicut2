@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { PRICING_WORKFLOW_FILM } from "../app/components/site/pricing-workflow-film-content";
 import { BLOG_HERO_FILM } from "../app/lib/blog-hero";
-import { shouldServeStaticAsset, shouldServeStaticPublicPage } from "./static-assets";
+import { isImmutableAssetPath, shouldServeStaticAsset, shouldServeStaticPublicPage, withAudioByteRange } from "./static-assets";
 
 describe("Worker static asset routing", () => {
   it("serves the public narrated hero audio through the asset binding", () => {
@@ -59,5 +60,48 @@ describe("Worker static asset routing", () => {
     expect(shouldServeStaticPublicPage("HEAD", "/blog", new Headers({ Cookie: "_edicut_admin=admin" }))).toBe(false);
     expect(shouldServeStaticPublicPage("GET", "/faq.data")).toBe(false);
     expect(shouldServeStaticPublicPage("GET", "/_.data")).toBe(false);
+  });
+});
+
+describe("Pricing workflow audio byte ranges", () => {
+  const url = `https://edicut.com${PRICING_WORKFLOW_FILM.audioSrc}`;
+  const audio = () => new Response("abcdef", { headers: { "Content-Type": "audio/mp4", "Content-Length": "6", ETag: '"audio"' } });
+
+  it("recognizes the published audio as an immutable static asset", () => {
+    expect(shouldServeStaticAsset("GET", PRICING_WORKFLOW_FILM.audioSrc)).toBe(true);
+    expect(isImmutableAssetPath(PRICING_WORKFLOW_FILM.audioSrc)).toBe(true);
+    expect(isImmutableAssetPath("/audio/pricing-workflow/draft.m4a")).toBe(false);
+  });
+
+  it.each([
+    ["bytes=0-1", "bytes 0-1/6", "ab"],
+    ["bytes=2-", "bytes 2-5/6", "cdef"],
+    ["bytes=-3", "bytes 3-5/6", "def"],
+    ["bytes=4-100", "bytes 4-5/6", "ef"],
+  ])("serves %s from an asset that returned its full body", async (range, contentRange, body) => {
+    const request = new Request(url, { headers: { Range: range, "If-Range": '"audio"' } });
+    const response = await withAudioByteRange(request, audio());
+    expect(response.status).toBe(206);
+    expect(response.headers.get("Content-Type")).toBe("audio/mp4");
+    expect(response.headers.get("Accept-Ranges")).toBe("bytes");
+    expect(response.headers.get("Content-Range")).toBe(contentRange);
+    expect(response.headers.get("Content-Length")).toBe(String(body.length));
+    expect(await response.text()).toBe(body);
+  });
+
+  it("reports the resource length for an unsatisfiable range", async () => {
+    const response = await withAudioByteRange(new Request(url, { headers: { Range: "bytes=6-" } }), audio());
+    expect(response.status).toBe(416);
+    expect(response.headers.get("Content-Range")).toBe("bytes */6");
+    expect(await response.text()).toBe("");
+  });
+
+  it("returns the full body for a stale If-Range validator or an unsupported range", async () => {
+    for (const headers of [{ Range: "bytes=0-1", "If-Range": '"stale"' }, { Range: "bytes=0-1,4-5" }]) {
+      const response = await withAudioByteRange(new Request(url, { headers: new Headers(Object.entries(headers)) }), audio());
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Accept-Ranges")).toBe("bytes");
+      expect(await response.text()).toBe("abcdef");
+    }
   });
 });

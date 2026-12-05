@@ -134,6 +134,7 @@
       "/services/*",
       "/pricing",
       "/pricing/*",
+      "/audio/pricing-workflow/*",
       "/portfolio",
       "/faq",
       "/contact",

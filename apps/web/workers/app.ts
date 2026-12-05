@@ -9,7 +9,7 @@ import {
   requestBodyExceedsLimit,
   requestTooLargeResponse,
 } from "../app/lib/usage-protection.server";
-import { shouldServeStaticAsset, shouldServeStaticPublicPage } from "./static-assets";
+import { isPricingWorkflowAudioPath, shouldServeStaticAsset, shouldServeStaticPublicPage, withAudioByteRange } from "./static-assets";
 import { withSecurityHeaders, withStaticCacheHeaders } from "./security-headers";
 import { authorizeChatSocket } from "../app/lib/chat-socket.server";
 import { getCanonicalSiteRedirect } from "./site-redirects";
@@ -51,7 +51,8 @@ export default {
 
     if (isStaticAssetRequest && env.ASSETS) {
       const assetResponse = await env.ASSETS.fetch(request.url, request);
-      return withSecurityHeaders(withStaticCacheHeaders(assetResponse, url.pathname), request, true);
+      const response = isPricingWorkflowAudioPath(pathname) ? await withAudioByteRange(request, assetResponse) : assetResponse;
+      return withSecurityHeaders(withStaticCacheHeaders(response, url.pathname), request, true);
     }
 
     if (shouldServeStaticPublicPage(request.method, url.pathname, request.headers) && env.ASSETS) {
