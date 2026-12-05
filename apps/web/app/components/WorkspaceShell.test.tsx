@@ -7,6 +7,7 @@ import { AdminToolbar } from "./admin/AdminToolbar";
 import { WorkspaceShell, type WorkspaceNavItem } from "./WorkspaceShell";
 import { ChatWorkspace, chatReadMessageId, mergeVisibleChatMessages } from "./ChatWorkspace";
 import type { ChatMessage, ChatRoom } from "../lib/chat";
+import { clientNavigation } from "../lib/client-workspace-navigation";
 
 const account = { name: "Client", detail: "Client" };
 it("keeps Clients and Orders as separate navigation pages",()=>{expect(adminPanelNavItems.slice(0,4).map(item=>item.label)).toEqual(["Dashboard","Clients","Orders","Projects"]);});
@@ -208,6 +209,22 @@ describe("admin navigation notifications", () => {
 });
 
 describe("chat and ticket navigation notifications", () => {
+  it("hides Reviews and Files and places Support tickets last in desktop and mobile navigation", () => {
+    const clientItems = clientNavigation(["overview", "projects", "reviews", "uploads", "support", "billing", "affiliates"], "user");
+    const html = render(<WorkspaceShell title="Projects" navItems={clientItems} account={account} mobileMenu>Projects</WorkspaceShell>);
+    const navSections = html.split('aria-label="Workspace navigation"');
+    const navigations = [navSections[1]?.split("</nav>")[0] ?? "", navSections[2]?.split("</nav>")[0] ?? ""];
+
+    for (const navigation of navigations) {
+      expect(navigation).not.toContain(">Reviews</span>");
+      expect(navigation).not.toContain(">Files</span>");
+      expect(navigation).toContain('href="/dashboard/creator-profile"');
+      expect(navigation).toContain(">Creator profile</span>");
+      expect(navigation.indexOf(">Affiliates</span>")).toBeGreaterThanOrEqual(0);
+      expect(navigation.indexOf(">Affiliates</span>")).toBeLessThan(navigation.indexOf(">Support tickets</span>"));
+    }
+  });
+
   it("shows separate message counts on desktop and mobile, including a custom bottom menu", () => {
     const html = render(<WorkspaceShell title="Dashboard" navItems={navItems} account={account} mobileMenu
       initialChatUnreadCounts={{ projects: 3, tickets: 105 }}

@@ -18,6 +18,8 @@ import {
   encryptGoogleDriveSecret,
   getGoogleDriveStorageQuota,
   GOOGLE_DRIVE_SCOPE,
+  googleDriveAccessToken,
+  GoogleDriveReconnectRequired,
   googleDriveUploadStatusRange,
   safeGoogleDriveFileId,
   safeGoogleDriveUploadUrl,
@@ -133,6 +135,24 @@ describe("Google Drive storage boundaries", () => {
     expect(first).not.toContain("private-drive-refresh");
     expect(await decryptGoogleDriveSecret(first, context)).toBe("private-drive-refresh");
     await expect(decryptGoogleDriveSecret(first, { cf: { env: { YOUTUBE_TOKEN_SECRET: "different-drive-secret-0123456789" } } } as unknown as LoaderContext)).rejects.toThrow();
+  });
+
+  it("requires reconnection when Google rejects the saved authorization and accepts a new one", async () => {
+    const expiredToken = await encryptGoogleDriveSecret("expired-drive-refresh", context);
+    const replacementToken = await encryptGoogleDriveSecret("replacement-drive-refresh", context);
+    const execute = vi.fn()
+      .mockResolvedValue([{ refreshToken: expiredToken }]);
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ access_token: "replacement-drive-access" }));
+    vi.stubGlobal("fetch", fetch);
+    const db = { execute } as unknown as DatabaseClient;
+
+    await expect(googleDriveAccessToken(db, context)).rejects.toBeInstanceOf(GoogleDriveReconnectRequired);
+    await expect(getGoogleDriveStorageQuota(db, context)).resolves.toEqual({ status: "unavailable", reason: "authorization" });
+    execute.mockResolvedValue([{ refreshToken: replacementToken }]);
+    await expect(googleDriveAccessToken(db, context)).resolves.toBe("replacement-drive-access");
   });
 
   it("only accepts Google resumable upload URLs and URL-safe Drive IDs", () => {

@@ -11,31 +11,16 @@ import {
   canAccessDashboardFeature,
   getAllowedDashboardFeatures,
   getDashboardLandingPath,
-  type DashboardFeature,
 } from "../lib/role-feature-access";
 import { findUserById } from "@edicut/db/repositories/users";
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { toPublicUser } from "../lib/admin-public";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
-import { CreatorPlatformField, IntakeErrors, IntakeField } from "../components/ClientIntakeFields";
-import { inferCreatorPlatform, validateCreatorProfile, type CreatorProfile } from "../lib/client-intake";
-import { isMissingClientWorkspaceSchema, loadClientWorkspace, saveCreatorProfile } from "../lib/client-workspace.server";
-
-const userNavItems = [
-  { label: "Dashboard", icon: "dashboard_customize", path: "/dashboard", feature: "overview" as DashboardFeature },
-  { label: "Projects", icon: "video_library", path: "/dashboard/projects", feature: "projects" as DashboardFeature },
-  { label: "Enquiries", icon: "mail", path: "/dashboard/messages", feature: "support" as DashboardFeature },
-  { label: "Subscriptions", icon: "receipt_long", path: "/dashboard/subscriptions", feature: "billing" as DashboardFeature },
-  { label: "Affiliates", icon: "hub", path: "/dashboard/affiliates", feature: "affiliates" as DashboardFeature },
-];
+import { canUseCreatorProfile, clientNavigation, CREATOR_PROFILE_PATH } from "../lib/client-workspace-navigation";
 
 type ProfileActionData = {
   error?: string;
   success?: string;
-  channelError?: string;
-  channelSuccess?: string;
-  channelErrors?: Record<string, string>;
-  channelValues?: Record<string, string>;
 };
 
 export const meta: MetaFunction = () => [
@@ -68,20 +53,7 @@ export async function loader({ request, url, context }: LoaderFunctionArgs) {
     throw redirect(getDashboardLandingPath(allowedFeatures));
   }
 
-  let channelProfile: CreatorProfile | null = null;
-  let channelSchemaReady = false;
-  let hasConfirmedPurchase = false;
-  if (allowedFeatures.includes("billing")) {
-    try {
-      const workspace = await loadClientWorkspace(db, userId);
-      channelProfile = workspace.profile;
-      channelSchemaReady = true;
-      hasConfirmedPurchase = workspace.purchases.length > 0;
-    } catch (error) {
-      if (!isMissingClientWorkspaceSchema(error)) throw error;
-    }
-  }
-  return { user: toPublicUser(user), allowedFeatures, channelProfile, channelSchemaReady, hasConfirmedPurchase };
+  return { user: toPublicUser(user), allowedFeatures };
 }
 
 export async function action({ request, url, context }: ActionFunctionArgs): Promise<ProfileActionData | Response> {
@@ -101,7 +73,8 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
     });
   }
 
-  if (intent !== "save-profile" && intent !== "save-channel") return { error: "Choose a profile action." };
+  if (intent === "save-channel") return redirect(CREATOR_PROFILE_PATH, 307);
+  if (intent !== "save-profile") return { error: "Choose a profile action." };
 
   const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
@@ -129,24 +102,7 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
     const message = actionLimit === "limited"
       ? "You have submitted several requests. Wait a minute and try again."
       : "Usage protection is temporarily unavailable. Please try again shortly.";
-    return intent === "save-channel" ? { channelError: message } : { error: message };
-  }
-
-  if (intent === "save-channel") {
-    if (!allowedFeatures.includes("billing")) return { channelError: "Creator profile editing is not enabled for this account." };
-    const channelValues = Object.fromEntries([...formData].filter((entry): entry is [string, string] => typeof entry[1] === "string")) as Record<string, string>;
-    const channelResult = validateCreatorProfile(formData);
-    if (channelResult.errors) return { channelErrors: channelResult.errors, channelValues };
-
-    try {
-      if (!await saveCreatorProfile(db, userId, channelResult.value)) {
-        return { channelError: "A confirmed package purchase is required before setting up your creator profile.", channelValues };
-      }
-      return { channelSuccess: "Your creator profile has been updated." };
-    } catch (error) {
-      if (!isMissingClientWorkspaceSchema(error)) throw error;
-      return { channelError: "Creator profile settings are temporarily unavailable. Please try again later.", channelValues };
-    }
+    return { error: message };
   }
 
   const name = readText(formData, "name");
@@ -194,7 +150,7 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
 }
 
 export default function DashboardProfileRoute() {
-  const { user, allowedFeatures, channelProfile, channelSchemaReady, hasConfirmedPurchase } = useLoaderData<typeof loader>();
+  const { user, allowedFeatures } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -202,20 +158,12 @@ export default function DashboardProfileRoute() {
   const projectsEnabled = allowedFeatures.includes("projects");
   const reviewsEnabled = projectsEnabled && allowedFeatures.includes("reviews");
   const canStartProject = projectsEnabled && ["user", "customer"].includes(user.role);
-  const visibleNavItems = userNavItems.filter((item) => allowedFeatures.includes(item.feature) && (item.feature !== "reviews" || reviewsEnabled));
-  const channelValues: Record<string, string> = {
-    channelName: channelProfile?.channelName ?? "",
-    platform: channelProfile?.platform ?? inferCreatorPlatform(channelProfile?.channelUrl ?? ""),
-    channelUrl: channelProfile?.channelUrl ?? "",
-    brandUrl: channelProfile?.brandUrl ?? "",
-    ...actionData?.channelValues,
-  };
 
   return (
     <WorkspaceShell
       title="Profile settings"
       subtitle={`${normalizeRole(user.role)} workspace`}
-      navItems={visibleNavItems.map(({ label, icon, path }) => ({ label, icon, to: path, end: path === "/dashboard" }))}
+      navItems={clientNavigation(allowedFeatures, user.role)}
       account={{ name: displayName, detail: normalizeRole(user.role), imageUrl: user.profileImageUrl }}
       mobileMenu
       navigationFeedback
@@ -237,10 +185,10 @@ export default function DashboardProfileRoute() {
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
             Account details
           </a>
-          {allowedFeatures.includes("billing") ? <a href="#channel-profile" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--workspace-line)] bg-white/55 px-4 text-sm font-bold text-[#30445a] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7157ed]">
+          {canUseCreatorProfile(allowedFeatures, user.role) ? <Link id="channel-profile" to={CREATOR_PROFILE_PATH} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--workspace-line)] bg-white/55 px-4 text-sm font-bold text-[#30445a] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7157ed]">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">video_library</span>
             Creator profile
-          </a> : null}
+          </Link> : null}
         </nav>
 
         <section id="account-profile" className="neo-workspace__panel scroll-mt-28 rounded-[26px] p-5 sm:p-7" aria-labelledby="profile-settings-title">
@@ -339,41 +287,6 @@ export default function DashboardProfileRoute() {
           </Form>
         </section>
 
-      {allowedFeatures.includes("billing") ? <section id="channel-profile" className="neo-workspace__panel mt-5 scroll-mt-28 rounded-[26px] p-5 sm:p-7" aria-labelledby="channel-profile-title">
-        <div className="border-b border-white/70 pb-5 sm:pb-6">
-          <p className="neo-workspace__eyebrow">Creator profile (optional)</p>
-          <h2 id="channel-profile-title" className="neo-workspace__module-title site-section-title mt-1">Creator details</h2>
-          <p className="neo-workspace__module-copy mt-1">Optional. Share the platform and public profile your editor should use across projects. Any creator platform or website works.</p>
-        </div>
-        {!channelSchemaReady ? <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900" role="status">Creator profile settings are temporarily unavailable while the workspace is updated.</p>
-          : !hasConfirmedPurchase ? <div className="mt-5 rounded-xl border border-slate-200 bg-white/40 px-4 py-4 text-sm leading-6 text-slate-600">
-            <p>A confirmed subscription is required before creator details can be saved.</p>
-            {allowedFeatures.includes("billing") ? <Link to="/dashboard/subscriptions" className="mt-2 inline-flex min-h-11 items-center font-bold text-slate-900 underline underline-offset-4">View subscriptions</Link> : null}
-          </div>
-          : <Form method="post" className="mt-5">
-            <input type="hidden" name="intent" value="save-channel" />
-            <IntakeErrors error={actionData?.channelError} errors={actionData?.channelErrors} />
-            {actionData?.channelSuccess ? <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700" role="status">{actionData.channelSuccess}</p> : null}
-            <fieldset disabled={isSubmitting} className="min-w-0">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <IntakeField name="channelName" label="Creator or brand name" values={channelValues} errors={actionData?.channelErrors} maxLength={120} hint="The name your editor should use in project notes." />
-                <CreatorPlatformField values={channelValues} errors={actionData?.channelErrors} hint="Choose a platform, or select Other to enter any creator platform." />
-                <div className="sm:col-span-2">
-                  <IntakeField name="channelUrl" label="Public profile link" values={channelValues} errors={actionData?.channelErrors} type="url" hint="Paste the full HTTPS link to your profile, channel, podcast, or website." />
-                </div>
-                <div className="sm:col-span-2">
-                  <IntakeField name="brandUrl" label="Brand assets folder" type="url" required={false} values={channelValues} errors={actionData?.channelErrors} hint="Optional. Share logos, fonts, and guidelines through a link your editor can access. Never share passwords." />
-                </div>
-              </div>
-            </fieldset>
-            <div className="mt-6 flex justify-end">
-              <button disabled={isSubmitting} className="neo-workspace__profile-submit inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-black disabled:opacity-60 sm:w-auto" type="submit">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
-                {isSubmitting ? "Saving…" : "Save creator profile"}
-              </button>
-            </div>
-          </Form>}
-      </section> : null}
       </div>
     </WorkspaceShell>
   );

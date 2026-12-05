@@ -97,7 +97,7 @@ export function WorkspaceShell({
     ? { ...item, unreadCount: chatCounts.projects, unreadLabel: "unread chat messages" }
     : item.to === ticketsTo ? { ...item, unreadCount: chatCounts.tickets, unreadLabel: "unread ticket messages" } : item;
   const navItems = (ticketsTo && !conversationNavItems.some(item => item.to === ticketsTo)
-    ? [...conversationNavItems.slice(0, 3), { label: "Support tickets", icon: "confirmation_number", to: ticketsTo }, ...conversationNavItems.slice(3)]
+    ? [...conversationNavItems, { label: "Support tickets", icon: "confirmation_number", to: ticketsTo }]
     : conversationNavItems).map(withChatCounts);
   const [isCollapsed, setIsCollapsed] = useWorkspaceNavigationState();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);

@@ -95,6 +95,7 @@ export function ReviewPlayer({
   const [annotation, setAnnotation] = useState<FrameAnnotation | null>(null);
   const [error, setError] = useState(false),
     [speed, setSpeed] = useState("1");
+  const [driveReconnectRequired, setDriveReconnectRequired] = useState(false);
   const [playerNotice, setPlayerNotice] = useState("");
   const [reload, setReload] = useState(0);
   const [loaded, setLoaded] = useState(false),
@@ -140,6 +141,25 @@ export function ReviewPlayer({
     )
       readMetadata(media);
   }, [src, youtubeId, durationMs, reload]);
+  useEffect(() => {
+    setDriveReconnectRequired(false);
+    if (!error || youtubeId) return;
+    const controller = new AbortController();
+    // Native video errors do not expose the HTTP response from the media route.
+    void fetch(src, { headers: { Range: "bytes=0-0" }, signal: controller.signal })
+      .then(async (response) => {
+        if (response.status !== 503) {
+          await response.body?.cancel();
+          return;
+        }
+        const result = await response.json() as { code?: string } | null;
+        if (!controller.signal.aborted && result?.code === "drive_reconnect_required") {
+          setDriveReconnectRequired(true);
+        }
+      })
+      .catch(() => { /* Keep the generic retry message if the check fails. */ });
+    return () => controller.abort();
+  }, [error, src, youtubeId]);
   useEffect(() => {
     setToolbarTarget(toolbarHost.current);
   }, []);
@@ -418,8 +438,9 @@ export function ReviewPlayer({
           <div className="review-player__error" role="alert">
             <strong>This preview couldn’t load</strong>
             <p>
-              Check your connection, then reload the video. Your feedback is
-              safe.
+              {driveReconnectRequired
+                ? "An administrator needs to reconnect Google Drive. Your feedback is safe."
+                : "Reload the video to try again. Your feedback is safe."}
             </p>
             <button
               type="button"

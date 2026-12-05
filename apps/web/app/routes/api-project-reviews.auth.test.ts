@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { GoogleDriveReconnectRequired } from "../lib/google-drive-storage.server";
 
 const mocks = vi.hoisted(() => ({ loader: vi.fn(), action: vi.fn() }));
 vi.mock("../lib/project-review-route.server", () => ({
@@ -46,4 +47,18 @@ it("returns terminal project review sign-in redirects as JSON 401 and clears the
   expect(response.headers.get("Content-Type")).toContain("application/json");
   expect(response.headers.get("Set-Cookie")).toContain("Max-Age=0");
   expect(await response.json()).toMatchObject({ sessionExpired: true });
+});
+
+it("returns an actionable Drive error only for video requests with rejected authorization", async () => {
+  const request = new Request(`${url}&media=version-1`);
+  mocks.loader.mockRejectedValueOnce(new GoogleDriveReconnectRequired());
+  const response = await loader(args(request) as LoaderFunctionArgs);
+
+  expect(response.status).toBe(503);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await response.json()).toMatchObject({ code: "drive_reconnect_required" });
+
+  mocks.loader.mockRejectedValueOnce(new Response("Private provider details", { status: 503 }));
+  const temporaryFailure = await loader(args(request) as LoaderFunctionArgs);
+  expect(await temporaryFailure.json()).toEqual({ error: "Review is temporarily unavailable. Your draft has not been cleared." });
 });

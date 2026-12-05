@@ -60,6 +60,7 @@ export default [
     route("site/node-logmin/admins/:adminId", "routes/admin-staff.tsx"),
     route("dashboard", "routes/dashboard.tsx"),
     route("dashboard/channel", "routes/dashboard-channel.tsx"),
+    route("dashboard/creator-profile", "routes/dashboard-creator-profile.tsx"),
     route("dashboard/projects", "routes/dashboard-projects.tsx"),
     route("dashboard/clients", "routes/dashboard-clients.tsx"),
     route("dashboard/projects/:projectId", "routes/dashboard-project-review.tsx"),

@@ -1,13 +1,14 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, Link, redirect, useLoaderData } from "react-router";
 import { count as drizzleCount, desc, eq, sql } from "drizzle-orm";
 import { workspaceProjectFiles, workspaceProjects } from "@edicut/db/schema";
 import { requireUserProfile, getSession, destroySession } from "../lib/session.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
-import { canAccessDashboardFeature, getAllowedDashboardFeatures, getDashboardLandingPath, type DashboardFeature } from "../lib/role-feature-access";
+import { canAccessDashboardFeature, getAllowedDashboardFeatures, getDashboardLandingPath } from "../lib/role-feature-access";
+import { clientNavigation } from "../lib/client-workspace-navigation";
 import { loadAssignedProjectSummary, loadAssignedProjects, loadReviewEditorOptions, isMissingReviewSchema } from "../lib/project-review.server";
-import type { ReviewActor, ReviewEditorOption, ReviewProject } from "../lib/project-review";
+import { projectStatusLabel, type ReviewActor, type ReviewEditorOption, type ReviewProject } from "../lib/project-review";
 import { loadManagerActionQueue } from "../lib/manager-workspace.server";
 import type { ManagerActionProject } from "../lib/manager-workspace.server";
 import { getAffiliatePortalData, isMissingMarketingSchema, type AffiliatePortalData } from "../lib/marketing.server";
@@ -18,7 +19,8 @@ import { isMissingWorkspaceSchema, WORKSPACE_MIGRATION_NOTICE } from "../lib/wor
 import { workspaceProjectSummaryColumns, type WorkspaceProjectSummary } from "../lib/workspace-projects.server";
 import { toPublicUser } from "../lib/admin-public";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
-import { ClientBalance } from "../components/ClientBalance";
+import { ClientDashboardOverview } from "../components/ClientDashboardOverview";
+import clientDashboardStyles from "../styles/client-dashboard.css?url";
 import { isMissingClientWorkspaceSchema, loadClientWorkspace } from "../lib/client-workspace.server";
 import { createChatStore } from "../lib/chat-store.server";
 import { importMissingClientProjectManagers } from "../lib/client-project-managers.server";
@@ -46,29 +48,12 @@ async function atDashboardStage<T>(stage: DashboardStage, action: () => Promise<
   }
 }
 
-const navItems = [
-  { label: "Dashboard", icon: "dashboard_customize", path: "/dashboard", feature: "overview" as DashboardFeature },
-  { label: "Projects", icon: "video_library", path: "/dashboard/projects", feature: "projects" as DashboardFeature },
-  { label: "Reviews", icon: "rate_review", path: "/dashboard/reviews", feature: "reviews" as DashboardFeature },
-  { label: "Files", icon: "upload_file", path: "/dashboard/uploads", feature: "uploads" as DashboardFeature },
-  { label: "Enquiries", icon: "mail", path: "/dashboard/messages", feature: "support" as DashboardFeature },
-  { label: "Subscriptions", icon: "receipt_long", path: "/dashboard/subscriptions", feature: "billing" as DashboardFeature },
-  { label: "Affiliates", icon: "hub", path: "/dashboard/affiliates", feature: "affiliates" as DashboardFeature },
-];
-
-const statusLabels: Record<string, string> = {
-  intake: "Intake",
-  editing: "Editing",
-  review: "Ready for review",
-  client_review: "Ready for review",
-  revision: "Revision requested",
-  delivered: "Delivered",
-};
-
 export const meta: MetaFunction = () => [
   { title: "Customer dashboard | EdiCut" },
   { name: "robots", content: "noindex,nofollow" },
 ];
+
+export const links: LinksFunction = () => [{ rel: "stylesheet", href: clientDashboardStyles }];
 
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "same-origin" }; }
 
@@ -284,22 +269,21 @@ export default function DashboardRoute() {
   const displayName = user.name || user.email;
   const canViewProjects = allowedFeatures.includes("projects");
   const canViewReviews = canViewProjects && allowedFeatures.includes("reviews");
-  const canStartProject = canViewProjects && ["user", "customer"].includes(user.role);
-  const visibleNavItems = navItems.filter((item) => allowedFeatures.includes(item.feature) && (item.feature !== "reviews" || canViewReviews));
-  if (user.role === "project_manager" && allowedFeatures.includes("projects")) visibleNavItems.splice(2, 0, { label: "Clients", icon: "group", path: "/dashboard/clients", feature: "projects" });
+  const isClient = ["user", "customer"].includes(user.role);
+  const canStartProject = isClient && canViewProjects && workspaceReady && balanceReady;
   const dashboardMetrics = [
     ...(canViewProjects ? [
-      { label: "Active projects", value: activeCount, icon: "movie", to: "/dashboard/projects" },
-      { label: "Project requests", value: projectCount, icon: "receipt_long", to: "/dashboard/projects" },
+      { label: "Active projects", value: activeCount, icon: "movie", to: "/dashboard/projects?view=active" },
+      { label: "Total projects", value: projectCount, icon: "video_library", to: "/dashboard/projects" },
     ] : []),
-    ...(canViewReviews ? [{ label: "Cuts to review", value: reviewCount, icon: "rate_review", to: "/dashboard/reviews" }] : []),
+    ...(canViewReviews ? [{ label: "Cuts to review", value: reviewCount, icon: "rate_review", to: "/dashboard/projects?view=reviews", highlight: reviewCount > 0 }] : []),
     ...(allowedFeatures.includes("uploads") ? [{ label: "Shared file links", value: fileCount, icon: "upload_file", to: "/dashboard/uploads" }] : []),
   ];
 
   return (
     <WorkspaceShell
       title="Dashboard"
-      navItems={visibleNavItems.map(({ label, icon, path }) => ({ label, icon, to: path, end: path === "/dashboard" }))}
+      navItems={clientNavigation(allowedFeatures, user.role)}
       account={{ name: displayName, detail: normalizeRole(user.role), imageUrl: user.profileImageUrl }}
       mobileMenu
       navigationFeedback
@@ -307,7 +291,6 @@ export default function DashboardRoute() {
       profileTo={allowedFeatures.includes("settings") ? "/dashboard/profile" : null}
       profileNavAtBottom
       settingsTo={allowedFeatures.includes("settings") ? "/dashboard/settings" : null}
-      startProjectTo={canStartProject ? "/dashboard/projects#new-project" : null}
       notificationsTo={canViewReviews ? "/dashboard/reviews" : null}
       notificationCount={canViewReviews ? reviewCount : 0}
       accountAction={(
@@ -324,10 +307,19 @@ export default function DashboardRoute() {
       ) : (
         <>
           {!workspaceReady ? <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900" role="status">{WORKSPACE_MIGRATION_NOTICE}</p> : null}
-          <p className="neo-workspace__eyebrow mb-7">Your creative workspace</p>
+          {!isClient ? <p className="neo-workspace__eyebrow mb-7">Your creative workspace</p> : null}
           {!balanceReady ? <p role="status" className="neo-workspace__panel mb-7 rounded-2xl p-5 text-sm text-slate-600">Editing balances and creator profile setup are waiting for a database migration. Your existing subscription records have not changed.</p> : null}
-          {clientBalance && ["user", "customer"].includes(user.role) ? <ClientBalance purchases={clientBalance.purchases} subscriptions={clientBalance.subscriptions ?? []} hasProfile={Boolean(clientBalance.profile)} canStartProjects={canViewProjects} /> : null}
-          {user.role === "project_manager" || user.role === "editor" ? (
+          {isClient ? (
+            <ClientDashboardOverview
+              customerName={user.name}
+              balance={clientBalance}
+              canStartProjects={canStartProject}
+              canViewProjects={canViewProjects && workspaceReady}
+              canOpenProjects={canViewReviews}
+              metrics={workspaceReady ? dashboardMetrics : []}
+              projects={projects}
+            />
+          ) : user.role === "project_manager" || user.role === "editor" ? (
             <RoleDashboardOverview
               role={user.role}
               projectsEnabled={canViewProjects}
@@ -363,7 +355,7 @@ export default function DashboardRoute() {
             <section className="neo-workspace__panel mt-6 rounded-[20px] p-4 sm:p-6" aria-labelledby="recent-projects-title">
               <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.17em] text-[#9699ac]">Recent work</p><h2 id="recent-projects-title" className="mt-1 text-lg font-black tracking-[-0.035em]">Your projects</h2></div><Link to="/dashboard/projects" className="rounded-full border border-[#e4e7ea] px-4 py-2 text-xs font-black text-[#536779]">Projects</Link></div>
               {projects.length ? (
-                <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b border-[#edf0f2] text-[10px] uppercase tracking-wide text-[#89939b]"><th className="px-3 py-3">Project</th><th className="px-3 py-3">Creator / brand</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Updated</th></tr></thead><tbody>{projects.map((project) => <tr key={project.id} className="border-b border-[#f1f3f5]"><td className="px-3 py-3 font-bold text-[#17202a]">{project.title}</td><td className="px-3 py-3 text-[#687583]">{project.channelName}</td><td className="px-3 py-3"><span className="rounded-full bg-[#f0ecfb] px-3 py-1 text-[10px] font-black text-[#6550c7]">{statusLabels[project.status] ?? project.status}</span></td><td className="px-3 py-3 text-xs text-[#687583]">{new Date(project.updatedAt).toLocaleDateString()}</td></tr>)}</tbody></table></div>
+                <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b border-[#edf0f2] text-[10px] uppercase tracking-wide text-[#89939b]"><th className="px-3 py-3">Project</th><th className="px-3 py-3">Creator / brand</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Updated</th></tr></thead><tbody>{projects.map((project) => <tr key={project.id} className="border-b border-[#f1f3f5]"><td className="px-3 py-3 font-bold text-[#17202a]">{project.title}</td><td className="px-3 py-3 text-[#687583]">{project.channelName}</td><td className="px-3 py-3"><span className="rounded-full bg-[#f0ecfb] px-3 py-1 text-[10px] font-black text-[#6550c7]">{projectStatusLabel(project.status)}</span></td><td className="px-3 py-3 text-xs text-[#687583]">{new Date(project.updatedAt).toLocaleDateString()}</td></tr>)}</tbody></table></div>
               ) : (
                 <div className="mt-4 rounded-2xl bg-[#f5f6fa] p-5"><h3 className="text-sm font-black text-[#17202a]">No project requests yet</h3><p className="mt-1 text-sm text-[#687583]">Start a project and your brief, files, review notes, and billing estimate will stay together here.</p><Link to="/dashboard/projects#new-project" className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-[#6d55e8] px-4 text-xs font-black text-white">Start a project</Link></div>
               )}

@@ -1,10 +1,12 @@
+@import "./project-palette.css";
+
 .project-review,
 .project-library {
-  --review-purple: #6550d8;
-  --review-ink: #1e293b;
+  --review-purple: var(--project-action);
+  --review-ink: var(--project-ink);
   --review-muted: #586779;
-  --review-line: #dce3eb;
-  --review-surface: #f8fafc;
+  --review-line: var(--project-line);
+  --review-surface: var(--project-surface);
   color: var(--review-ink);
   min-width: 0;
 }
@@ -78,8 +80,8 @@
   font-size: 12px;
   line-height: 1.4;
   font-weight: 700;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--project-status-neutral-surface);
+  color: var(--project-status-neutral-ink);
 }
 .review-status::before {
   content: "";
@@ -89,21 +91,21 @@
   background: currentColor;
 }
 .review-status--editing {
-  background: #e0edff;
-  color: #1d4a92;
+  background: var(--project-status-editing-surface);
+  color: var(--project-status-editing-ink);
 }
 .review-status--review,
 .review-status--client_review {
-  background: #ede8ff;
-  color: #5943b7;
+  background: var(--project-status-review-surface);
+  color: var(--project-status-review-ink);
 }
 .review-status--revision {
-  background: #fff0da;
-  color: #845012;
+  background: var(--project-status-revision-surface);
+  color: var(--project-status-revision-ink);
 }
 .review-status--delivered {
-  background: #dff3e8;
-  color: #216344;
+  background: var(--project-status-delivered-surface);
+  color: var(--project-status-delivered-ink);
 }
 .review-delivery {
   display: grid;
@@ -146,11 +148,11 @@
 .review-button--primary {
   background: var(--review-purple);
   border-color: var(--review-purple);
-  color: #fff;
-  box-shadow: 0 4px 12px #6550d824;
+  color: var(--project-white);
+  box-shadow: var(--project-action-shadow);
 }
 .review-button--primary:hover {
-  background: #5340bd;
+  background: var(--project-action-hover);
   color: white;
 }
 .review-button--approve {
@@ -1724,8 +1726,8 @@
   padding-bottom: 5px;
 }
 .project-library__toolbar nav a.is-active {
-  color: #5943b7;
-  border-color: #6550d8;
+  color: var(--project-status-review-ink);
+  border-color: var(--project-action);
 }
 .project-library__search {
   display: flex;
@@ -1765,15 +1767,13 @@
   min-width: 0;
   padding: 24px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #f8fafc, #f3f6fa);
-  border: 1px solid #fff;
-  box-shadow:
-    7px 8px 20px #6e7e9312,
-    -5px -5px 16px #ffffffb3;
+  background: var(--project-card-surface);
+  border: 1px solid var(--project-white);
+  box-shadow: var(--project-card-shadow);
 }
 .project-card--review {
-  border-color: #d7cef5;
-  background: linear-gradient(135deg, #faf9ff, #f3f2fb);
+  border-color: var(--project-review-line);
+  background: var(--project-review-card-surface);
 }
 .project-card > header {
   display: flex;
@@ -1786,16 +1786,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #e9eef5;
+  background: var(--project-icon-surface);
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  color: #66768c;
+  color: var(--project-icon-ink);
 }
 .project-card__icon--review,
 .project-card__icon--client_review {
-  color: #6550ae;
-  background: #eee8fc;
+  color: var(--project-review-icon-ink);
+  background: var(--project-review-icon-surface);
 }
 .project-card__icon--delivered {
   color: #2c6c50;
@@ -1816,7 +1816,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  color: #59687e;
+  color: var(--project-muted);
   font-size: 12px;
   margin-top: 7px;
 }
@@ -1827,7 +1827,7 @@
 .project-card__description {
   font-size: 13px;
   line-height: 1.75;
-  color: #59687e;
+  color: var(--project-muted);
   margin-top: 17px;
   min-height: 46px;
   display: -webkit-box;
@@ -1849,10 +1849,10 @@
   margin-bottom: 7px;
 }
 .project-card__progress li.is-complete > span {
-  background: #9a8bcd;
+  background: var(--project-progress-complete);
 }
 .project-card__progress li[aria-current] > span {
-  background: #6550d8;
+  background: var(--project-action);
 }
 .project-card__progress small {
   color: #768398;

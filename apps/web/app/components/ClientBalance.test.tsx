@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ClientBalance } from "./ClientBalance";
+import { ClientBalance, ClientRecentOrders } from "./ClientBalance";
 import type { ClientPurchase } from "../lib/client-workspace.server";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -16,38 +16,36 @@ describe("monthly balance dates", () => {
       paidAt: "2026-10-05T23:40:00.000Z", expiresAt: "2026-11-05T23:40:00.000Z",
     };
     const router = createMemoryRouter([{ path: "/", element: createElement(ClientBalance, {
-      purchases: [purchase], hasProfile: true, canStartProjects: true,
+      purchases: [purchase],
     }) }]);
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-    expect(html).toContain("Period ends 11/5/2026");
+    expect(html).toContain("Period ends Nov 5, 2026");
   });
-  it("allows starting a project directly even when creator profile is not set", () => {
+  it("shows available video credit from a paid one-time package", () => {
     const purchase: ClientPurchase = {
       id: "purchase-id", name: "Creator Video", slug: "single-creator", type: "single",
       granted: 1, used: 0, remaining: 1, active: true,
       paidAt: "2026-10-05T23:40:00.000Z", expiresAt: null,
     };
     const router = createMemoryRouter([{ path: "/", element: createElement(ClientBalance, {
-      purchases: [purchase], hasProfile: false, canStartProjects: true,
+      purchases: [purchase],
     }) }]);
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-    expect(html).toContain("Start a project");
-    expect(html).toContain("/dashboard/projects#new-project");
-    expect(html).not.toContain("Complete creator profile");
+    expect(html).toContain("<dt>Video credits</dt><dd>1</dd>");
+    expect(html).not.toContain("Explore packages");
   });
-  it("shows Start a project even when the client has no paid balance yet", () => {
-    const router = createMemoryRouter([{ path: "/", element: createElement(ClientBalance, {
-      purchases: [], hasProfile: false, canStartProjects: true,
-    }) }]);
-    const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-    expect(html).toContain("Start a project");
-    expect(html).toContain("/dashboard/projects#new-project");
-    expect(html).toContain("Your project manager will be assigned after the payment is complete.");
-    expect(html).toContain("No subscription");
-  });
-  it("shows subscription statuses for paid and unpaid orders with payment links", () => {
+  it("shows the package catalog when the client has no available balance", () => {
     const router = createMemoryRouter([{ path: "/", element: createElement(ClientBalance, {
       purchases: [],
+    }) }]);
+    const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
+    expect(html).toContain('href="/pricing"');
+  });
+});
+
+describe("recent orders", () => {
+  it("shows subscription statuses for paid and unpaid orders with payment links", () => {
+    const router = createMemoryRouter([{ path: "/", element: createElement(ClientRecentOrders, {
       subscriptions: [
         {
           id: "sub-unpaid",
@@ -55,6 +53,7 @@ describe("monthly balance dates", () => {
           packageSlug: "short-form-video-editing",
           purchaseType: "single",
           status: "unpaid",
+          packageStatus: null,
           amountCents: 2000,
           currency: "USD",
           createdAt: "2026-12-05T13:00:00.000Z",
@@ -68,6 +67,7 @@ describe("monthly balance dates", () => {
           packageSlug: "single-creator",
           purchaseType: "single",
           status: "paid",
+          packageStatus: "used",
           amountCents: 8000,
           currency: "USD",
           createdAt: "2026-12-01T13:00:00.000Z",
@@ -76,20 +76,18 @@ describe("monthly balance dates", () => {
           manualPaymentUrl: null,
         },
       ],
-      hasProfile: false,
-      canStartProjects: true,
     }) }]);
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
     expect(html).toContain("Short-form Video");
-    expect(html).toContain("Payment verification pending");
+    expect(html).toContain("Unpaid");
     expect(html).toContain('href="https://pay.stripe.com/c/pay/test_1"');
     expect(html).toContain(">Pay<");
     expect(html).toContain("Creator Video");
-    expect(html).toContain("1 paid · 1 unpaid");
+    expect(html).toContain('data-status="paid">Paid</span><span class="client-dashboard__status" data-status="used">Used</span>');
+    expect(html).toContain('data-status="unpaid">Unpaid</span></span><a');
   });
-  it("shows Unpaid until a payment link is generated", () => {
-    const router = createMemoryRouter([{ path: "/", element: createElement(ClientBalance, {
-      purchases: [],
+  it("links to checkout when a payment URL is unavailable", () => {
+    const router = createMemoryRouter([{ path: "/", element: createElement(ClientRecentOrders, {
       subscriptions: [
         {
           id: "sub-unpaid-no-link",
@@ -97,6 +95,7 @@ describe("monthly balance dates", () => {
           packageSlug: "short-form-video-editing",
           purchaseType: "single",
           status: "unpaid",
+          packageStatus: null,
           amountCents: 2000,
           currency: "USD",
           createdAt: "2026-12-05T13:00:00.000Z",
@@ -106,12 +105,9 @@ describe("monthly balance dates", () => {
           paymentUrl: null,
         },
       ],
-      hasProfile: false,
-      canStartProjects: true,
     }) }]);
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
     expect(html).toContain("Unpaid");
-    expect(html).not.toContain("Payment verification pending");
     expect(html).toContain('/checkout/short-form-video-editing?step=payment&amp;subscription=sub-unpaid-no-link');
   });
 });

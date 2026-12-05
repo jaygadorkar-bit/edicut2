@@ -7,7 +7,8 @@ import { SubscriptionList, SubscriptionPagination } from "../components/Subscrip
 import { getDbFromContext } from "../lib/db.server";
 import { destroySession, getSession, requireUserId } from "../lib/session.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
-import { getAllowedDashboardFeatures, getDashboardLandingPath, type DashboardFeature } from "../lib/role-feature-access";
+import { getAllowedDashboardFeatures, getDashboardLandingPath } from "../lib/role-feature-access";
+import { clientNavigation } from "../lib/client-workspace-navigation";
 import { deleteUnpaidSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listCustomerSubscriptions, readSubscriptionForm, subscriptionPage } from "../lib/customer-subscriptions.server";
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
@@ -65,20 +66,12 @@ export async function action(args: ActionFunctionArgs) {
   }
 }
 
-const nav = [
-  ["Dashboard", "dashboard_customize", "/dashboard", "overview"],
-  ["Projects", "video_library", "/dashboard/projects", "projects"],
-  ["Enquiries", "mail", "/dashboard/messages", "support"],
-  ["Subscriptions", "receipt_long", "/dashboard/subscriptions", "billing"],
-  ["Affiliates", "hub", "/dashboard/affiliates", "affiliates"],
-];
-
 export default function SubscriptionsRoute() {
   const { user, features, records, page, hasNext, purchaseHistoryAvailable, eventId } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const reviewsEnabled = features.includes("projects") && features.includes("reviews");
   const canStartProject = features.includes("projects") && ["user", "customer"].includes(user.role);
-  return <WorkspaceShell title="Subscriptions" navItems={nav.filter(item => features.includes(item[3] as DashboardFeature)).map(([label, icon, to]) => ({ label, icon, to, end: to === "/dashboard" }))}
+  return <WorkspaceShell title="Subscriptions" navItems={clientNavigation(features, user.role)}
     account={{ name: user.name || user.email, detail: user.email, imageUrl: user.profileImageUrl }} mobileMenu navigationFeedback hideHeaderTitle profileTo={features.includes("settings") ? "/dashboard/profile" : null} profileNavAtBottom settingsTo={features.includes("settings") ? "/dashboard/settings" : null} startProjectTo={canStartProject ? "/dashboard/projects#new-project" : null} notificationsTo={reviewsEnabled ? "/dashboard/reviews" : null}
     accountAction={<ConfirmSignOutButton buttonClassName="neo-workspace__signout-trigger"><span className="material-symbols-outlined" aria-hidden="true">logout</span></ConfirmSignOutButton>}>
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">

@@ -20,14 +20,16 @@ const mocks = vi.hoisted(() => {
     projectOffset,
     access: vi.fn(async () => ({ db, userId: "owner", user: { name: "Client", email: "client@qa.invalid", role: "user" }, features: ["projects"] })),
     load: vi.fn(async () => ({ profile: null as unknown, purchases: [] as unknown[] })),
+    loadProfile: vi.fn(async () => null as unknown),
     saveProfile: vi.fn(async () => true), create: vi.fn(async () => ({ id: "saved-project" })), createUnpaid: vi.fn(async () => ({ id: "unpaid-project" })), limit: vi.fn(async () => "allowed"),
   };
 });
 vi.mock("../lib/client-workspace-access.server", () => ({ requireClientWorkspace: mocks.access, clientNavigation: () => [] }));
-vi.mock("../lib/client-workspace.server", () => ({ loadClientWorkspace: mocks.load, saveCreatorProfile: mocks.saveProfile, createPurchasedProject: mocks.create, createUnpaidProject: mocks.createUnpaid, isMissingClientWorkspaceSchema: (error: unknown) => (error as { code?: string })?.code === "42P01" }));
+vi.mock("../lib/client-workspace.server", () => ({ loadClientWorkspace: mocks.load, loadCreatorProfile: mocks.loadProfile, saveCreatorProfile: mocks.saveProfile, createPurchasedProject: mocks.create, createUnpaidProject: mocks.createUnpaid, isMissingClientWorkspaceSchema: (error: unknown) => (error as { code?: string })?.code === "42P01" }));
 vi.mock("../lib/usage-protection.server", () => ({ consumeUsageLimit: mocks.limit }));
 import { action as projectAction, loader as projectLoader, shouldRevalidate } from "./dashboard-projects";
-import { action as channelAction, loader as channelLoader } from "./dashboard-channel";
+import { action as legacyChannelAction, loader as legacyChannelLoader } from "./dashboard-channel";
+import { action as channelAction, loader as channelLoader } from "./dashboard-creator-profile";
 const profile = { channelName: "QA Channel", channelUrl: "https://youtube.com/@qa", brandUrl: "" };
 const brief = { intent: "create-project", requestToken: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", subscriptionId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "New video", objective: "Explain a new experiment", videoType: "YouTube video", finishedMinutes: "8", rawMinutes: "60", aspectRatio: "16:9", resolution: "1080p", deadline: "2099-12-01", footageUrl: "https://drive.google.com/drive/folders/qa", instructions: "Keep a steady pace and include captions.", captions: "Burned-in", editingHours: "2" };
 const args = (page: string, body?: Record<string, string>, origin = "http://localhost:3002") => ({ request: new Request(`http://localhost:3002/dashboard/${page}`, body ? { method: "POST", headers: { Origin: origin }, body: new URLSearchParams(body) } : {}), context: {}, params: {} }) as Parameters<typeof projectAction>[0];
@@ -71,12 +73,15 @@ describe("paid client onboarding and project boundaries", () => {
     });
   });
   it("shows a purchase gate for clients with no paid package", async () => { const data = await projectLoader(args("projects")); expect(data.projects).toEqual([]); expect(data.profile).toBeNull(); expect(data.ready).toBe(true); });
-  it("prevents channel setup for clients with no paid package", async () => {
-    try { await channelLoader(args("channel")); } catch (response) { expect((response as Response).headers.get("Location")).toBe("/dashboard/projects"); }
+  it("opens the profile independently of purchase history", async () => {
+    await expect(channelLoader(args("creator-profile"))).resolves.toMatchObject({ profile: null, ready: true });
+    expect(mocks.load).not.toHaveBeenCalled();
   });
-  it("forwards existing channel links to the combined profile page", async () => {
-    mocks.load.mockResolvedValue({ profile: { channelName: "QA Channel", channelUrl: "https://youtube.com/@qa", brandUrl: "" }, purchases: [{ id: "paid" }] });
-    try { await channelLoader(args("channel")); } catch (response) { expect((response as Response).headers.get("Location")).toBe("/dashboard/profile#channel-profile"); }
+  it("forwards old channel bookmarks and form submissions to Creator profile", () => {
+    expect(legacyChannelLoader().headers.get("Location")).toBe("/dashboard/creator-profile");
+    const response = legacyChannelAction(args("channel", { intent: "save-channel", channelName: "Legacy" }));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("Location")).toBe("/dashboard/creator-profile");
   });
   it.each(["channel", "projects"])("rejects cross-site %s actions before any DB access", async page => {
     const result = await (page === "channel" ? channelAction : projectAction)(args(page, { intent: "create-project" }, "https://evil.example"));
@@ -101,12 +106,25 @@ describe("paid client onboarding and project boundaries", () => {
     const result = await channelAction(args("channel", { ...profile, intent: "save-channel", channelUrl: "http://bad.example" }));
     expect(result).toMatchObject({ errors: { channelUrl: expect.any(String) }, values: { channelName: "QA Channel" } }); expect(mocks.saveProfile).not.toHaveBeenCalled();
   });
-  it("saves valid profile details for the authenticated owner then unlocks projects", async () => {
-    const response = await channelAction(args("channel", { ...profile, intent: "save-channel" }));
-    expect(response).toBeInstanceOf(Response); expect((response as Response).headers.get("Location")).toBe("/dashboard/profile#channel-profile");
-    expect(mocks.saveProfile).toHaveBeenCalledWith(mocks.db, "owner", expect.objectContaining(profile));
+  it("saves one optional field for the authenticated owner without a purchase or submitted owner ID", async () => {
+    const brandUrl = "https://drive.google.com/drive/folders/qa";
+    await expect(channelAction(args("creator-profile", { intent: "save-channel", brandUrl, ownerId: "another-user" }))).resolves.toEqual({ success: true });
+    expect(mocks.saveProfile).toHaveBeenCalledWith(mocks.db, "owner", { brandUrl });
   });
-  it("enforces the paid purchase requirement again on a profile POST", async () => { mocks.saveProfile.mockResolvedValueOnce(false); expect(await channelAction(args("channel", { ...profile, intent: "save-channel" }))).toMatchObject({ error: expect.stringContaining("confirmed package") }); });
+  it("allows clearing a saved field and keeps the submitted value on a failed save", async () => {
+    mocks.saveProfile.mockResolvedValueOnce(false);
+    await expect(channelAction(args("creator-profile", { intent: "save-channel", brandUrl: "" }))).resolves.toMatchObject({ error: expect.any(String), values: { brandUrl: "" } });
+    expect(mocks.saveProfile).toHaveBeenCalledWith(mocks.db, "owner", { brandUrl: "" });
+  });
+  it("prevents staff from reading or changing a Creator profile through a client route", async () => {
+    const staff = { db: mocks.db, userId: "staff", user: { name: "Staff", email: "staff@qa.invalid", role: "editor" }, features: ["projects"] };
+    mocks.access.mockResolvedValueOnce(staff);
+    await expect(channelLoader(args("creator-profile"))).rejects.toMatchObject({ status: 403 });
+    mocks.access.mockResolvedValueOnce(staff);
+    await expect(channelAction(args("creator-profile", { intent: "save-channel", channelName: "Staff" }))).rejects.toMatchObject({ status: 403 });
+    expect(mocks.loadProfile).not.toHaveBeenCalled();
+    expect(mocks.saveProfile).not.toHaveBeenCalled();
+  });
   it("requires valid record IDs before attempting a reservation", async () => { expect(await projectAction(args("projects", { ...brief, subscriptionId: "wrong" }))).toHaveProperty("error"); expect(mocks.create).not.toHaveBeenCalled(); });
   it("keeps invalid brief values and skips project creation", async () => { expect(await projectAction(args("projects", { ...brief, footageUrl: "http://example.com" }))).toMatchObject({ errors: { footageUrl: expect.any(String) }, values: { title: "New video" } }); expect(mocks.create).not.toHaveBeenCalled(); });
   it("submits a complete brief for the authenticated owner with its replay token", async () => {

@@ -19,6 +19,7 @@ export type ClientSubscriptionSummary = {
   packageSlug: string;
   purchaseType: "monthly" | "single";
   status: "paid" | "unpaid";
+  packageStatus: "used" | "expired" | "active" | null;
   amountCents: number;
   currency: string;
   createdAt: string;
@@ -64,6 +65,13 @@ export function toClientPurchase(
     expiresAt: expiresAt?.toISOString() ?? null,
     active,
   };
+}
+
+function getPackageStatus(purchase: ClientPurchase | undefined, now: Date): ClientSubscriptionSummary["packageStatus"] {
+  if (!purchase) return null;
+  if (purchase.granted > 0 && purchase.used >= purchase.granted) return "used";
+  if (purchase.expiresAt && Date.parse(purchase.expiresAt) <= now.getTime()) return "expired";
+  return purchase.remaining > 0 ? "active" : null;
 }
 
 export async function loadActivePurchasesByOwners(
@@ -270,8 +278,8 @@ export function isMissingClientWorkspaceSchema(error: unknown) {
   return false;
 }
 export async function loadClientWorkspace(db: DatabaseClient, ownerId: string, now = new Date()) {
-  const [profiles, allRows] = await Promise.all([
-    db.select({ details: creatorProfiles.details }).from(creatorProfiles).where(eq(creatorProfiles.ownerId, ownerId)).limit(1),
+  const [profile, allRows] = await Promise.all([
+    loadCreatorProfile(db, ownerId),
     db.select({
       subscription: {
         id: customerSubscriptions.id,
@@ -301,6 +309,7 @@ export async function loadClientWorkspace(db: DatabaseClient, ownerId: string, n
       e,
       now,
     ));
+  const creditsById = new Map(credits.map(credit => [credit.id, credit]));
   const subscriptions: ClientSubscriptionSummary[] = allRows.map(({ subscription: s }) => {
     const manualPaymentUrl = s.paymentProvider !== "cryptomus" ? (s.manualPaymentUrl ?? null) : null;
     const paymentUrl = s.status === "unpaid"
@@ -314,6 +323,7 @@ export async function loadClientWorkspace(db: DatabaseClient, ownerId: string, n
       packageSlug: s.packageSlug,
       purchaseType: (s.purchaseType === "monthly" ? "monthly" : "single"),
       status: s.status === "paid" ? "paid" : "unpaid",
+      packageStatus: getPackageStatus(creditsById.get(s.id), now),
       amountCents: s.amountCents ?? 0,
       currency: s.currency ?? "USD",
       createdAt: (s.createdAt ?? s.paidAt ?? now).toISOString(),
@@ -323,14 +333,24 @@ export async function loadClientWorkspace(db: DatabaseClient, ownerId: string, n
       paymentUrl,
     };
   });
-  return { profile: (profiles[0]?.details as CreatorProfile | undefined) ?? null, purchases: credits, subscriptions };
+  return { profile, purchases: credits, subscriptions };
+}
+
+export async function loadCreatorProfile(db: DatabaseClient, ownerId: string): Promise<CreatorProfile | null> {
+  const [record] = await db.select({ details: creatorProfiles.details }).from(creatorProfiles).where(eq(creatorProfiles.ownerId, ownerId)).limit(1);
+  const details = record?.details;
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  const stored = details as Record<string, unknown>;
+  const profile: CreatorProfile = {};
+  for (const key of ["channelName", "platform", "channelUrl", "brandUrl", "brandNotes", "referenceUrl", "editingStyle"] as const) {
+    if (typeof stored[key] === "string") profile[key] = stored[key];
+  }
+  return profile && Object.values(profile).some(value => typeof value === "string" && value.trim()) ? profile : null;
 }
 export async function saveCreatorProfile(db: DatabaseClient, ownerId: string, profile: CreatorProfile) {
-  // Both the GET and POST gate profiles on at least one confirmed purchase.
   const result = await db.execute(sql`
     INSERT INTO creator_profiles (owner_id, details)
-    SELECT ${ownerId}::uuid, ${JSON.stringify(profile)}::jsonb
-    WHERE EXISTS (SELECT 1 FROM customer_subscriptions WHERE owner_id = ${ownerId} AND status = 'paid' AND deleted_at IS NULL)
+    VALUES (${ownerId}::uuid, ${JSON.stringify(profile)}::jsonb)
     ON CONFLICT (owner_id) DO UPDATE SET details = creator_profiles.details || EXCLUDED.details, updated_at = now()
     RETURNING owner_id
   `);

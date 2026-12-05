@@ -1,0 +1,29 @@
+:root {
+  --project-ink: #1e293b;
+  --project-muted: #59687e;
+  --project-line: #dce3eb;
+  --project-white: #fff;
+  --project-surface: #f8fafc;
+  --project-card-surface: linear-gradient(135deg, var(--project-surface), #f3f6fa);
+  --project-card-shadow: 7px 8px 20px #6e7e9312, -5px -5px 16px #ffffffb3;
+  --project-action: #6550d8;
+  --project-action-hover: #5340bd;
+  --project-action-shadow: 0 4px 12px #6550d824;
+  --project-icon-ink: #66768c;
+  --project-icon-surface: #e9eef5;
+  --project-review-card-surface: linear-gradient(135deg, #faf9ff, #f3f2fb);
+  --project-review-line: #d7cef5;
+  --project-review-icon-ink: #6550ae;
+  --project-review-icon-surface: #eee8fc;
+  --project-progress-complete: #9a8bcd;
+  --project-status-neutral-ink: #475569;
+  --project-status-neutral-surface: #e2e8f0;
+  --project-status-editing-ink: #1d4a92;
+  --project-status-editing-surface: #e0edff;
+  --project-status-review-ink: #5943b7;
+  --project-status-review-surface: #ede8ff;
+  --project-status-revision-ink: #845012;
+  --project-status-revision-surface: #fff0da;
+  --project-status-delivered-ink: #216344;
+  --project-status-delivered-surface: #dff3e8;
+}

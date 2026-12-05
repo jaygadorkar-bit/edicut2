@@ -18,18 +18,24 @@ describe("channel and project intake", () => {
   it("accepts a platform selected from the creator profile dropdown", () => {
     expect(validateCreatorProfile(form({ channelName: "Test creator", platformChoice: "Instagram", channelUrl: channelValues.channelUrl })).value).toMatchObject({ platform: "Instagram" });
   });
-  it("accepts a custom platform and requires its name when Other is selected", () => {
+  it("accepts a custom platform and allows leaving its name empty", () => {
     expect(validateCreatorProfile(form({ channelName: "Test creator", platformChoice: "__other__", customPlatform: "Kick", channelUrl: channelValues.channelUrl })).value).toMatchObject({ platform: "Kick" });
-    expect(validateCreatorProfile(form({ channelName: "Test creator", platformChoice: "__other__", customPlatform: "", channelUrl: channelValues.channelUrl })).errors).toHaveProperty("platform");
+    expect(validateCreatorProfile(form({ platformChoice: "__other__", customPlatform: "" })).value).toEqual({ platform: "" });
   });
   it("infers common legacy platforms and defaults unknown domains to websites", () => {
     expect(inferCreatorPlatform("https://m.youtube.com/@test")).toBe("YouTube");
     expect(inferCreatorPlatform("https://creator.tiktok.com/@test")).toBe("TikTok");
     expect(inferCreatorPlatform("https://example.com/creator")).toBe("Website");
   });
-  it("requires only the creator name and public profile link, inferring a legacy platform", () => {
-    expect(validateCreatorProfile(form({ channelName: "Test creator", channelUrl: "https://www.youtube.com/@test" })).value).toMatchObject({ ...channelValues });
-    expect(Object.keys(validateCreatorProfile(form({})).errors!)).toEqual(expect.arrayContaining(["channelName", "channelUrl"]));
+  it("allows independent fields, explicit clearing, and a blank profile", () => {
+    expect(validateCreatorProfile(form({ channelUrl: channelValues.channelUrl })).value).toEqual({ channelUrl: channelValues.channelUrl });
+    expect(validateCreatorProfile(form({ channelUrl: channelValues.channelUrl, platformChoice: "" })).value).toEqual({ channelUrl: channelValues.channelUrl, platform: "" });
+    expect(validateCreatorProfile(form({ brandUrl: "", editingStyle: "Use simple cuts." })).value).toEqual({ brandUrl: "", editingStyle: "Use simple cuts." });
+    expect(validateCreatorProfile(form({})).value).toEqual({});
+    expect(validateCreatorProfile(form({ referenceUrl: "javascript:alert(1)" })).errors).toHaveProperty("referenceUrl");
+  });
+  it("ignores removed profile fields sent by older forms", () => {
+    expect(validateCreatorProfile(form({ niche: "Travel", language: "English", cadence: "Weekly", audience: "Returning viewers" })).value).toEqual({});
   });
   it("validates a brief without requesting video type, footage length, or editing hours", () => {
     const submitted = form(briefValues);
@@ -72,11 +78,28 @@ describe("channel and project intake", () => {
     expect(notes).not.toContain("Topic:"); expect(notes).not.toContain("Audience:"); expect(notes).not.toContain("Channel style:"); expect(notes).not.toContain("Channel references:");
     expect(notes).not.toContain("raw footage"); expect(notes).not.toContain("undefined");
   });
+  it("does not carry removed profile fields into new project briefs", () => {
+    const olderProfile = { channelName: "Creator", niche: "Travel", language: "English", cadence: "Weekly", audience: "Returning viewers" };
+    const notes = projectBriefNotes(olderProfile, validateProjectBrief(form(briefValues)).value!);
+    expect(notes).not.toContain("Travel");
+    expect(notes).not.toContain("English");
+    expect(notes).not.toContain("Weekly");
+    expect(notes).not.toContain("Returning viewers");
+  });
   it("formats brief notes cleanly when the optional creator profile is omitted", () => {
     const notes = projectBriefNotes(null, validateProjectBrief(form(briefValues)).value!, "single");
     expect(notes).toContain("Creator profile: Not provided (optional)");
     expect(notes).toContain(briefValues.footageUrl);
     expect(notes).toContain("Uses one purchased video credit");
+  });
+  it("includes saved brand assets and editing preferences without a removed audience field", () => {
+    const profile = { brandUrl: "https://example.com/kit", brandNotes: "Use navy captions.", editingStyle: "Use simple cuts.", audience: "New creators" };
+    const notes = projectBriefNotes(profile, validateProjectBrief(form(briefValues)).value!);
+    expect(notes).toContain("Brand assets: https://example.com/kit");
+    expect(notes).toContain("Brand guidelines: Use navy captions.");
+    expect(notes).toContain("Creator editing preferences: Use simple cuts.");
+    expect(notes).not.toContain("Audience: New creators");
+    expect(notes).not.toContain("undefined");
   });
 });
 describe("purchased capacity", () => {

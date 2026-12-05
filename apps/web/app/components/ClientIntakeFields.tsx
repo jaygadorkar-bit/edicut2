@@ -2,15 +2,15 @@ import { Select } from "./Select";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CREATOR_PLATFORM_OPTIONS, OTHER_CREATOR_PLATFORM } from "../lib/client-intake";
 
-export function IntakeField({ name, label, values, errors, hint, children, type = "text", required = true, maxLength = 2000, multiline = false, ...limits }: {
+export function IntakeField({ name, label, values, errors, hint, children, type = "text", required = true, showOptional = true, maxLength = 2000, multiline = false, ...limits }: {
   name: string; label: string; values: Record<string, string>; errors?: Record<string, string>; hint?: string;
-  children?: ReactNode; type?: string; required?: boolean; maxLength?: number; multiline?: boolean;
+  children?: ReactNode; type?: string; required?: boolean; showOptional?: boolean; maxLength?: number; multiline?: boolean;
   min?: number | string; max?: number; step?: number;
 }) {
   const id = `intake-${name}`;
   const input = { id, name, defaultValue: values[name] ?? "", required, "aria-invalid": Boolean(errors?.[name]), "aria-describedby": `${id}-help`,
     className: "neo-workspace__profile-input w-full min-w-0 rounded-xl px-4 py-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-slate-500" };
-  return <div className="min-w-0"><label htmlFor={id} className="mb-2 block text-sm font-bold text-slate-800">{label}{!required ? <span className="ml-2 text-xs font-normal text-slate-500">Optional</span> : null}</label>
+  return <div className="min-w-0"><label htmlFor={id} className="mb-2 block text-sm font-bold text-slate-800">{label}{!required && showOptional ? <span className="ml-2 text-xs font-normal text-slate-500">Optional</span> : null}</label>
     {children ? <Select {...input}>{children}</Select> : multiline ? <textarea {...input} rows={4} maxLength={maxLength} /> : <input {...input} type={type} maxLength={maxLength} {...limits} />}
     <p id={`${id}-help`} className={`mt-2 text-xs leading-5 ${errors?.[name] ? "text-red-700" : "text-slate-600"}`}>{errors?.[name] || hint}</p>
   </div>;
@@ -31,7 +31,7 @@ export function CreatorPlatformField({ values, errors, hint }: {
 }) {
   const savedPlatform = values.platform ?? "";
   const savedChoice = values.platformChoice ?? "";
-  const initialChoice = savedChoice === OTHER_CREATOR_PLATFORM || CREATOR_PLATFORM_OPTIONS.includes(savedChoice as typeof CREATOR_PLATFORM_OPTIONS[number])
+  const initialChoice = values.platformChoice === "" || savedChoice === OTHER_CREATOR_PLATFORM || CREATOR_PLATFORM_OPTIONS.includes(savedChoice as typeof CREATOR_PLATFORM_OPTIONS[number])
     ? savedChoice
     : CREATOR_PLATFORM_OPTIONS.includes(savedPlatform as typeof CREATOR_PLATFORM_OPTIONS[number])
       ? savedPlatform
@@ -55,12 +55,11 @@ export function CreatorPlatformField({ values, errors, hint }: {
         name="platformChoice"
         value={choice}
         onChange={(event) => setChoice(event.target.value)}
-        required
         aria-invalid={Boolean(error)}
         aria-describedby={helpId}
         className="neo-workspace__profile-input neo-workspace__profile-select h-12 w-full min-w-0 rounded-xl py-3 pl-4 pr-11 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
       >
-        <option value="" disabled>Choose a platform</option>
+        <option value="">No platform selected</option>
         {CREATOR_PLATFORM_OPTIONS.map((platform) => <option key={platform} value={platform}>{platform}</option>)}
         <option value={OTHER_CREATOR_PLATFORM}>Other</option>
       </Select>
@@ -73,7 +72,6 @@ export function CreatorPlatformField({ values, errors, hint }: {
         value={customPlatform}
         onChange={(event) => setCustomPlatform(event.target.value)}
         maxLength={80}
-        required
         autoComplete="off"
         placeholder="Enter your platform"
         aria-invalid={Boolean(error)}

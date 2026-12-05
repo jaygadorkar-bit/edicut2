@@ -1,5 +1,6 @@
 import { Select } from "../components/Select";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import { canUseCreatorProfile, creatorProfileNavItem } from "../lib/client-workspace-navigation";
 import { useMemo, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -93,6 +94,7 @@ export function headers() { return { "Cache-Control": "no-store", "Referrer-Poli
 const userNavItems = [
   { label: "Dashboard", icon: "dashboard_customize", path: "/dashboard", feature: "overview" as DashboardFeature },
   { label: "Projects", icon: "video_library", path: "/dashboard/projects", feature: "projects" as DashboardFeature },
+  { label: creatorProfileNavItem.label, icon: creatorProfileNavItem.icon, path: creatorProfileNavItem.to, feature: "projects" as DashboardFeature },
   { label: "Reviews", icon: "rate_review", path: "/dashboard/reviews", feature: "reviews" as DashboardFeature },
   { label: "Files", icon: "upload_file", path: "/dashboard/uploads", feature: "uploads" as DashboardFeature },
   { label: "Enquiries", icon: "mail", path: "/dashboard/messages", feature: "support" as DashboardFeature },
@@ -413,7 +415,9 @@ export default function DashboardWorkspaceSection() {
   const projectsEnabled = allowedFeatures.includes("projects");
   const reviewsEnabled = projectsEnabled && allowedFeatures.includes("reviews");
   const canStartProject = projectsEnabled && ["user", "customer"].includes(user.role);
-  const visibleNavItems = userNavItems.filter((item) => allowedFeatures.includes(item.feature) && (item.feature !== "reviews" || reviewsEnabled));
+  const visibleNavItems = userNavItems.filter((item) => allowedFeatures.includes(item.feature)
+    && (item.feature !== "reviews" || reviewsEnabled)
+    && (item.path !== creatorProfileNavItem.to || canUseCreatorProfile(allowedFeatures, user.role)));
   if (user.role === "project_manager" && allowedFeatures.includes("projects")) visibleNavItems.splice(2, 0, { label: "Clients", icon: "group", path: "/dashboard/clients", feature: "projects" });
   const packageNames = new Map(SUBSCRIPTION_PACKAGES.map((item) => [item.slug, item.name]));
   const projectNames = useMemo(() => new Map(projectOptions.map((project) => [project.id, project.title])), [projectOptions]);

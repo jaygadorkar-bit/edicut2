@@ -23,7 +23,9 @@ import { isMissingReviewSchema } from "../lib/project-review.server";
 import {
   disconnectGoogleDriveStorage,
   getGoogleDriveStorageStatus,
+  googleDriveAccessToken,
   googleDriveOAuthConfig,
+  GoogleDriveReconnectRequired,
   startGoogleDriveConnection,
 } from "../lib/google-drive-storage.server";
 import "../styles/project-review.css";
@@ -73,10 +75,20 @@ export async function loader(args: LoaderFunctionArgs) {
     if (!isMissingReviewSchema(error)) throw error;
     schemaReady = false;
   }
+  let driveAuthorization: "verified" | "reconnect" | "unavailable" = "unavailable";
+  if (driveStorage.connected && config.ready) {
+    try {
+      await googleDriveAccessToken(db, args.context);
+      driveAuthorization = "verified";
+    } catch (error) {
+      if (error instanceof GoogleDriveReconnectRequired) driveAuthorization = "reconnect";
+    }
+  }
   return {
     admin: { name: admin.name, email: admin.email },
     storage,
     driveStorage,
+    driveAuthorization,
     config,
     schemaReady,
     result: new URL(args.request.url).searchParams.get("connection"),
@@ -117,7 +129,7 @@ export async function action(args: ActionFunctionArgs) {
   }
 }
 export default function VideoStorage() {
-  const { admin, storage, driveStorage, config, schemaReady, result, driveResult } =
+  const { admin, storage, driveStorage, driveAuthorization, config, schemaReady, result, driveResult } =
       useLoaderData<typeof loader>(),
     actionData = useActionData<typeof action>();
   const messages: Record<string, string> = {
@@ -180,7 +192,13 @@ export default function VideoStorage() {
                 <CheckCircle2 size={22} />
                 <div>
                   <strong>{driveStorage.channelName}</strong>
-                  <span>Connected · private project playback · selected for new uploads</span>
+                  <span>
+                    {driveAuthorization === "reconnect"
+                      ? "Authorization expired. Reconnect Google Drive to restore playback and uploads."
+                      : driveAuthorization === "verified"
+                        ? "Connected · private project playback · selected for new uploads"
+                        : "Drive authorization couldn’t be verified."}
+                  </span>
                 </div>
               </>
             ) : (

@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { GoogleDriveReconnectRequired } from "../lib/google-drive-storage.server";
 import {
   projectReviewAction,
   projectReviewLoader,
@@ -29,13 +30,17 @@ function routeError(error: unknown, request: Request) {
   return json({ error: message }, error.status, error.headers.has("Set-Cookie") ? { "Set-Cookie": error.headers.get("Set-Cookie")! } : undefined);
 }
 export async function loader(args: LoaderFunctionArgs) {
+  const url = new URL(args.request.url);
   try {
     const result = await projectReviewLoader(
       args,
-      new URL(args.request.url).searchParams.get("scope") === "admin",
+      url.searchParams.get("scope") === "admin",
     );
     return result instanceof Response ? result : json(result);
   } catch (error) {
+    if (url.searchParams.has("media") && !url.searchParams.has("voice") && error instanceof GoogleDriveReconnectRequired) {
+      return json({ error: "An administrator needs to reconnect Google Drive.", code: "drive_reconnect_required" }, error.status);
+    }
     return routeError(error, args.request);
   }
 }

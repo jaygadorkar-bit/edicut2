@@ -30,8 +30,6 @@ const mocks = vi.hoisted(() => {
     findUserById: vi.fn(async () => user),
     getRoleFeatureAccessSettings: vi.fn(async () => mocks.access),
     consumeUsageLimit: vi.fn(async () => "allowed"),
-    loadClientWorkspace: vi.fn(async () => ({ profile: null as unknown, purchases: [] as unknown[] })),
-    saveCreatorProfile: vi.fn(async () => true),
   };
 });
 
@@ -46,11 +44,6 @@ vi.mock("../lib/site-settings.server", () => ({ getRoleFeatureAccessSettings: mo
 vi.mock("../lib/usage-protection.server", () => ({
   consumeUsageLimit: mocks.consumeUsageLimit,
   requestBodyExceedsLimit: () => false,
-}));
-vi.mock("../lib/client-workspace.server", () => ({
-  loadClientWorkspace: mocks.loadClientWorkspace,
-  saveCreatorProfile: mocks.saveCreatorProfile,
-  isMissingClientWorkspaceSchema: () => false,
 }));
 
 import { action, loader } from "./dashboard-profile";
@@ -115,21 +108,10 @@ describe("customer profile settings access", () => {
     expect(mocks.set).toHaveBeenCalledWith(expect.objectContaining({ name: "Updated client", phone: null }));
   });
 
-  it("loads the purchased channel profile alongside account details", async () => {
-    mocks.access = DEFAULT_ROLE_FEATURE_ACCESS;
-    const channelProfile = { channelName: "QA Channel", channelUrl: "https://www.youtube.com/@qa", brandUrl: "" };
-    mocks.loadClientWorkspace.mockResolvedValueOnce({ profile: channelProfile, purchases: [{ id: "paid" }] });
-
-    await expect(loader(loaderArgs())).resolves.toMatchObject({ channelProfile, channelSchemaReady: true, hasConfirmedPurchase: true });
-  });
-
-  it("saves channel details through the Profile page", async () => {
-    mocks.access = DEFAULT_ROLE_FEATURE_ACCESS;
-
-    await expect(action(actionArgs({ intent: "save-channel", channelName: "QA Channel", channelUrl: "https://www.youtube.com/@qa", brandUrl: "" })))
-      .resolves.toMatchObject({ channelSuccess: expect.any(String) });
-    expect(mocks.saveCreatorProfile).toHaveBeenCalledWith(mocks.db, "customer-1", {
-      channelName: "QA Channel", platform: "YouTube", channelUrl: "https://www.youtube.com/@qa", brandUrl: "",
-    });
+  it("forwards legacy creator saves without changing account details", async () => {
+    const response = await action(actionArgs({ intent: "save-channel", channelName: "QA Channel" }));
+    expect(response).toMatchObject({ status: 307 });
+    expect((response as Response).headers.get("Location")).toBe("/dashboard/creator-profile");
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });

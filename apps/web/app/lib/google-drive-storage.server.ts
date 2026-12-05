@@ -11,6 +11,12 @@ const SETTINGS = "/site/node-logmin/video-storage";
 export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const GOOGLE_DRIVE_REVIEW_MAX_BYTES = 10 * 1024 * 1024 * 1024;
 
+export class GoogleDriveReconnectRequired extends Response {
+  constructor() {
+    super("An administrator needs to reconnect Google Drive.", { status: 503 });
+  }
+}
+
 const rows = <T>(result: unknown): T[] =>
   (Array.isArray(result)
     ? result
@@ -150,8 +156,11 @@ export async function googleDriveAccessToken(db: DatabaseClient, context: Loader
   const response = await fetchWithTimeout("https://oauth2.googleapis.com/token", {
     method: "POST", body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, grant_type: "refresh_token", refresh_token: refresh }),
   });
-  const value = await response.json() as { access_token?: string; scope?: string; expires_in?: number };
-  if (!response.ok || !value.access_token) throw new Response("Google Drive authorization expired. An administrator needs to reconnect storage.", { status: 503 });
+  const value = await response.json().catch(() => null) as { access_token?: string; expires_in?: number; error?: string } | null;
+  if (!response.ok && value?.error === "invalid_grant")
+    throw new GoogleDriveReconnectRequired();
+  if (!response.ok || !value?.access_token)
+    throw new Response("Google Drive is temporarily unavailable. Try again.", { status: 503 });
   const lifetimeSeconds = Number.isSafeInteger(value.expires_in) && (value.expires_in ?? 0) > 0 ? value.expires_in! : 300;
   driveAccessTokenCache = {
     refreshTokenCiphertext: stored.refreshToken,
@@ -199,6 +208,8 @@ export async function getGoogleDriveStorageQuota(db: DatabaseClient, context: Lo
       },
     };
   } catch (error) {
+    if (error instanceof GoogleDriveReconnectRequired)
+      return { status: "unavailable", reason: "authorization" };
     if (error instanceof Response) {
       const message = await error.clone().text().catch(() => "");
       return {

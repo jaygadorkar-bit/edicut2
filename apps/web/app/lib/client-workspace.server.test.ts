@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { type SQL } from "drizzle-orm";
 import { creatorProfiles } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
-import { createPurchasedProject, createUnpaidProject, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
+import { createPurchasedProject, createUnpaidProject, loadClientWorkspace, loadCreatorProfile, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
 import type { CreatorProfile, ProjectBrief } from "./client-intake";
 import { SHORT_FORM_PACKAGE_SLUG } from "./subscriptions";
 
@@ -18,6 +18,55 @@ const brief: ProjectBrief = {
   footageUrl: "https://drive.google.com/file/d/abc", scriptUrl: "", referenceUrl: "", instructions: "Keep the pacing clear and friendly.",
   captions: "Burned-in", editingMinutes: 15,
 };
+
+describe("package status on recent orders", () => {
+  it("distinguishes fully used allowances from an expired period and a remaining balance", async () => {
+    const now = new Date("2026-12-05T12:00:00Z");
+    const rows = [
+      { id: "available", paidAt: new Date("2026-11-20T12:00:00Z"), grantedUnits: 60, usedUnits: 20 },
+      { id: "finished", paidAt: new Date("2026-10-05T12:00:00Z"), grantedUnits: 60, usedUnits: 60 },
+      { id: "ended", paidAt: new Date("2026-11-05T12:00:00Z"), grantedUnits: 60, usedUnits: 20 },
+      { id: "pending", paidAt: null, grantedUnits: 60, usedUnits: 0 },
+    ].map(({ id, paidAt, grantedUnits, usedUnits }) => ({
+      subscription: {
+        id, paidAt, status: paidAt ? "paid" : "unpaid", purchaseType: "monthly",
+        packageSlug: "creator-plus", planName: "Growth",
+      },
+      entitlement: { grantedUnits, usedUnits },
+    }));
+    const select = vi.fn(() => ({
+      from: vi.fn().mockReturnThis(), leftJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockResolvedValue(rows), limit: vi.fn().mockResolvedValue([]),
+    }));
+    const workspace = await loadClientWorkspace({ select } as unknown as DatabaseClient, ownerId, now);
+
+    expect(workspace.subscriptions.map(({ id, packageStatus }) => [id, packageStatus])).toEqual([
+      ["available", "active"], ["finished", "used"], ["ended", "expired"], ["pending", null],
+    ]);
+  });
+});
+
+describe("creator profile loading", () => {
+  it("loads only supported fields for the requested owner", async () => {
+    const chain = {
+      from: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([{ details: { channelName: "Studio", audience: "Creators", niche: "Legacy", language: "Legacy", cadence: "Legacy" } }]),
+    };
+    const db = { select: vi.fn(() => chain) } as unknown as DatabaseClient;
+
+    await expect(loadCreatorProfile(db, ownerId)).resolves.toEqual({ channelName: "Studio" });
+    const query = new PgDialect().sqlToQuery(chain.where.mock.calls[0]![0]);
+    expect(query.sql).toContain("owner_id");
+    expect(query.params).toEqual([ownerId]);
+  });
+  it("treats an empty saved profile as absent even if obsolete fields remain in storage", async () => {
+    const chain = {
+      from: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue([{ details: { niche: "Legacy", language: "Legacy", cadence: "Legacy" } }]),
+    };
+    await expect(loadCreatorProfile({ select: vi.fn(() => chain) } as unknown as DatabaseClient, ownerId)).resolves.toBeNull();
+  });
+});
 
 function purchasedProjectDb(packageSlug: string) {
   const selectResults = [
@@ -195,6 +244,7 @@ describe("purchased project concurrency", () => {
     expect(await saveCreatorProfile(db, ownerId, profile)).toBe(true);
     const query = new PgDialect().sqlToQuery(execute.mock.calls[0][0]).sql;
     expect(query).toContain("details = creator_profiles.details || EXCLUDED.details");
+    expect(query).not.toContain("customer_subscriptions");
   });
 });
 
