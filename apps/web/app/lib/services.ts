@@ -399,7 +399,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     questions: [
       { question: "Do you format captions inside TikTok safe zones?", answer: "Yes. We position captions and text overlays clear of TikTok's side icons and bottom description area." },
       { question: "Can you repurpose my YouTube videos or podcasts into TikToks?", answer: "Yes. Share your long-form recording and key moments, and we can cut vertical TikTok clips with captions." },
-      { question: "How fast is the turnaround for TikTok edits?", answer: "Single short-form video orders have a 48-hour first-cut target after your brief and footage are confirmed." },
+      { question: "How fast is the turnaround for TikTok edits?", answer: "Single short-form video orders have a 24-hour first-cut target after your brief and footage are confirmed." },
     ],
     relatedSlugs: ["short-form-video-editing", "instagram-reels-editing", "youtube-video-editing"],
   },
@@ -410,7 +410,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     metaTitle: "Hire an Instagram Reels Video Editor | 9:16 Edits | EdiCut",
     description: "Hire an Instagram Reels editor for vertical 9:16 edits, profile-grid framing, on-brand captions, B-roll, and crisp pacing for creators and brands.",
     focusKeyword: "Instagram Reels video editor",
-    summary: "Send raw clips or long videos—our editors deliver scroll-stopping Instagram Reels, Stories, and feed edits with 9:16 + 4:5 framing, kinetic captions, and crisp audio in 48 hours.",
+    summary: "Send raw clips or long videos—our editors deliver scroll-stopping Instagram Reels, Stories, and feed edits with 9:16 + 4:5 framing, kinetic captions, and crisp audio in 24 hours.",
     introduction: "Instagram Reels need to feel polished both in the Reels feed and on your profile grid. EdiCut edits talking-head Reels, educational tips, lifestyle montages, and repurposed clips with clean typography, consistent color, and balanced pacing.",
     audience: "Creators, personal brands, coaches, and businesses growing through Instagram Reels.",
     format: "Vertical 9:16 Reels",
@@ -434,7 +434,7 @@ export const SERVICE_PAGES: readonly ServicePage[] = [
     questions: [
       { question: "What is included in EdiCut’s Instagram video editing service?", answer: "Every Instagram Reel edit includes hook-first pacing, 9:16 and 4:5 grid-safe framing, custom on-brand captions, dialogue cleanup, music/SFX balancing, a free custom cover/thumbnail, and Creative Director QA review." },
       { question: "Can I order a single Instagram Reel or a monthly Reels package?", answer: "Both. Choose our Short-form Video package from $20 for a single Instagram Reel, or pick a monthly editing plan for consistent weekly Reels, Stories, and ad cuts." },
-      { question: "How fast will I receive my edited Instagram Reel?", answer: "Single short-form and Instagram Reels orders have a 48-hour first-cut target once your footage, brief, and payment are confirmed." },
+      { question: "How fast will I receive my edited Instagram Reel?", answer: "Single short-form and Instagram Reels orders have a 24-hour first-cut target once your footage, brief, and payment are confirmed." },
       { question: "Can you match my Instagram brand fonts, colors, and caption style?", answer: "Yes. Share your font files, hex colors, logo, and 1–2 Reels references in your brief so your dedicated editor keeps every video aligned with your Instagram aesthetic." },
       { question: "Do you turn long YouTube videos or podcasts into Instagram Reels?", answer: "Yes. Send a horizontal YouTube video or podcast recording with timestamps (or ask us to find the best moments), and we will reframe and caption them for 9:16 Reels." },
       { question: "How do you handle Instagram’s 4:5 profile grid crop and 9:16 safe zones?", answer: "We keep speakers, graphics, and captions centered for the 4:5 Instagram profile grid preview while keeping text clear of Reels' right-hand buttons and bottom caption overlay." },

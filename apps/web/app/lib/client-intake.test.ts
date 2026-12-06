@@ -61,23 +61,23 @@ describe("channel and project intake", () => {
     expect(validateProjectBrief(form({ ...briefValues, deadline: "2026-02-30" })).errors).toHaveProperty("deadline");
     expect(validateProjectBrief(form({ ...briefValues, deadline: "2020-01-01" })).errors).toHaveProperty("deadline");
   });
-  it("enforces 48 elapsed hours and rounds date-only delivery up in Bangladesh time", () => {
+  it("enforces 24 elapsed hours and rounds date-only delivery up in Bangladesh time", () => {
     const now = new Date("2026-10-14T10:30:00Z");
-    expect(earliestProjectDeliveryDate(now)).toBe("2026-10-17");
-    expect(validateProjectBrief(form({ ...briefValues, deadline: "2026-10-16" }), now).errors).toHaveProperty("deadline");
-    expect(validateProjectBrief(form({ ...briefValues, deadline: "2026-10-17" }), now).value).toBeDefined();
-    expect(earliestProjectDeliveryDate(new Date("2026-10-14T18:00:00Z"))).toBe("2026-10-17");
-    expect(earliestProjectDeliveryDate(new Date("2026-12-30T17:59:59Z"))).toBe("2027-01-02");
+    expect(earliestProjectDeliveryDate(now)).toBe("2026-10-16");
+    expect(validateProjectBrief(form({ ...briefValues, deadline: "2026-10-15" }), now).errors).toHaveProperty("deadline");
+    expect(validateProjectBrief(form({ ...briefValues, deadline: "2026-10-16" }), now).value).toBeDefined();
+    expect(earliestProjectDeliveryDate(new Date("2026-10-14T18:00:00Z"))).toBe("2026-10-16");
+    expect(earliestProjectDeliveryDate(new Date("2026-12-30T17:59:59Z"))).toBe("2027-01-01");
   });
-  it("resolves 24h ultra fast and 48h standard delivery options cleanly", () => {
+  it("resolves 24h ultra fast and standard delivery options cleanly", () => {
     const now = new Date("2026-12-06T10:00:00Z");
     const ultraFast = validateProjectBrief(form({ ...briefValues, deadline: "24h" }), now);
     expect(ultraFast.value).toMatchObject({ deadline: "2026-12-07", deliverySpeed: "Ultra fast delivery (24 hours)" });
     expect(projectBriefNotes(null, ultraFast.value!)).toContain("Target date: 2026-12-07 (Ultra fast delivery (24 hours))");
 
-    const standard = validateProjectBrief(form({ ...briefValues, deadline: "48h" }), now);
-    expect(standard.value).toMatchObject({ deadline: "2026-12-08", deliverySpeed: "Standard (48 hours)" });
-    expect(projectBriefNotes(null, standard.value!)).toContain("Target date: 2026-12-08 (Standard (48 hours))");
+    const standard = validateProjectBrief(form({ ...briefValues, deadline: "standard24h" }), now);
+    expect(standard.value).toMatchObject({ deadline: "2026-12-07", deliverySpeed: "Standard (24 hours)" });
+    expect(projectBriefNotes(null, standard.value!)).toContain("Target date: 2026-12-07 (Standard (24 hours))");
   });
   it("rejects unsafe footage and unsupported delivery choices", () => {
     expect(validateProjectBrief(form({ ...briefValues, footageUrl: "http://drive.google.com", resolution: "8K", aspectRatio: "other" })).errors).toMatchObject({ footageUrl: expect.any(String), resolution: expect.any(String), aspectRatio: expect.any(String) });

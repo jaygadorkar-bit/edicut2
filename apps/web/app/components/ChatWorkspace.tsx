@@ -3,7 +3,7 @@ import { ChatMessageActions } from "./ChatMessageActions";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from 'react-router';
 import { ArrowLeft, Check, CheckCheck, Headphones, LockKeyhole, MessageCircle, Paperclip, Plus, Search, Send, Smile, Ticket, UserRound, Users, X } from "lucide-react";
-import { canSendChatMessage, chatIsStaff, chatRoleLabel, chatRoomTitle, chatSenderName, formatChatLastActive, isChatParticipantRecentlyActive, mergeChatMessages, validateSupportTicket, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, type ChatActor, type ChatHistory, type ChatMessage, type ChatParticipant, type ChatPerson, type ChatReceipt, type ChatRoom, type ChatSnapshot, type ChatState, type ChatView } from "../lib/chat";
+import { canSendChatMessage, chatIsStaff, chatRoleLabel, chatRoomTitle, chatSenderName, formatChatLastActive, isAdminChatObserver, isChatParticipantRecentlyActive, mergeChatMessages, validateSupportTicket, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, type ChatActor, type ChatHistory, type ChatMessage, type ChatParticipant, type ChatPerson, type ChatReceipt, type ChatRoom, type ChatSnapshot, type ChatState, type ChatView } from "../lib/chat";
 import type { WorkspaceNavigationPanel } from "./WorkspaceShell";
 import { refreshChatUnreadCounts } from "../lib/use-chat-unread-counts";
 import { createChatRefreshQueue, useChatSocket, type ChatLiveEvent } from "../lib/chat-live";
@@ -71,7 +71,8 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
   const ticketView = view === 'tickets', staff = chatIsStaff(actor), location = useLocation();
   const [state, setState] = useState(initialState), [selected, setSelected] = useState<string | null>(() => {
     const requested=new URLSearchParams(location.search).get("room");
-    return initialState.rooms.find(room=>room.id===requested)?.id ?? initialState.rooms[0]?.id ?? null;
+    const group = !staff && !ticketView ? initialState.rooms.find(room => room.kind === "manager") : undefined;
+    return initialState.rooms.find(room=>room.id===requested)?.id ?? group?.id ?? initialState.rooms[0]?.id ?? null;
   });
   const [search, setSearch] = useState(""), [filter, setFilter] = useState("all"), [error, setError] = useState("");
   const [typing, setTyping] = useState<{ roomId: string; name: string; expires: number } | null>(null);
@@ -95,7 +96,10 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
       if ("state" in result) {
         refreshChatUnreadCounts(scope, result.unread);
         setSnapshot(result.history ? { history: result.history, search: historySearch } : null);
-        if (result.historyUnavailable) setSelected(null);
+        if (result.historyUnavailable) {
+          const group = !staff && !ticketView ? next.rooms.find(room => room.kind === "manager") : undefined;
+          setSelected(group?.id ?? null);
+        }
       }
     } catch (e) {
       if (generation !== requestGeneration.current) return;
@@ -106,7 +110,7 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
       }
     }
     finally { clearTimeout(timeout); if (refreshRequest.current === controller) refreshRequest.current = null; }
-  }, [scope, initialState.ready, settledSearch, filter, view, selected, historySearch]);
+  }, [scope, initialState.ready, settledSearch, filter, view, selected, historySearch, staff, ticketView]);
   const previousRefresh = useRef(refreshRooms);
   const scheduleRefresh = useCallback(() => refreshQueue.current?.schedule(), []);
   useEffect(() => {
@@ -129,14 +133,15 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
   const status = useChatSocket(scope, state.ready, onSocket, actor.key);
   useEffect(() => { if (!typing) return; const timer = setTimeout(() => setTyping(null), Math.max(0, typing.expires - Date.now())); return () => clearTimeout(timer); }, [typing]);
   const room = state.rooms.find(r => r.id === selected);
+  const rooms = !staff && !ticketView ? [...state.rooms].sort((a, b) => Number(a.kind === "direct") - Number(b.kind === "direct")) : state.rooms;
   const pickRoom = (id: string) => { if (id === selected) return; setSelected(id); setHistorySearch(""); setError(""); setTyping(null); };
   const navigationPanel: WorkspaceNavigationPanel = ({ collapsed, closeMenu, returnToMainMenu }) => <div className={`chat-navigation chat-workspace ${collapsed ? "chat-navigation--collapsed" : ""}`}>
       <button type="button" className="chat-main-menu" title={collapsed ? "Back to main menu" : undefined} onClick={returnToMainMenu}><ArrowLeft size={18} aria-hidden="true" /><span className={collapsed ? "sr-only" : ""}>Back to main menu</span></button>
       <div className="chat-rooms">
-        <div className="chat-rooms-heading"><h2 className={collapsed ? "sr-only" : ""}>{ticketView ? staff ? 'Support queue' : 'Your tickets' : actor.admin ? "Client groups" : staff ? "Conversations" : "Your conversations"}</h2>{(ticketView ? !staff : actor.admin) && !collapsed ? <button className="chat-icon-button" title={ticketView ? 'Start a ticket' : 'Start a conversation'} aria-label={ticketView ? 'Start a ticket' : 'Start a conversation'} disabled={!state.ready} onClick={() => { closeMenu(); setShowNew(true); }}>{ticketView ? <Plus size={19} /> : <Users size={19} />}</button> : null}</div>
+        <div className="chat-rooms-heading"><h2 className={collapsed ? "sr-only" : ""}>{ticketView ? staff ? 'Support queue' : 'Your tickets' : actor.admin ? "Client conversations" : staff ? "Conversations" : "Your conversations"}</h2>{(ticketView ? !staff : actor.admin) && !collapsed ? <button className="chat-icon-button" title={ticketView ? 'Start a ticket' : 'Start a conversation'} aria-label={ticketView ? 'Start a ticket' : 'Start a conversation'} disabled={!state.ready} onClick={() => { closeMenu(); setShowNew(true); }}>{ticketView ? <Plus size={19} /> : <Users size={19} />}</button> : null}</div>
         {staff || ticketView ? <label className="chat-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label={ticketView ? 'Search tickets' : 'Search conversations'} placeholder={ticketView ? 'Search tickets' : 'Search conversations'} value={search} maxLength={120} onChange={e => { setSearch(e.target.value); }} /></label> : null}
         {ticketView && !collapsed ? <label className="ticket-filter"><span>Ticket status</span><Select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All tickets ({state.ticketCounts?.all ?? 0})</option><option value="open">Open tickets</option>{Object.entries(TICKET_STATUSES).map(([value, label]) => <option key={value} value={value}>{label} ({state.ticketCounts?.[value as keyof typeof TICKET_STATUSES] ?? 0})</option>)}</Select></label> : null}
-        <div className="chat-room-list">{state.rooms.map(item => {
+        <div className="chat-room-list">{rooms.map(item => {
           const groupParticipants = item.participants ?? [];
           const showCurrentManager = item.kind === "manager" && actor.role === "project_manager" && item.managerId === actor.id
             && !groupParticipants.some(participant => participant.key === actor.key);
@@ -160,13 +165,15 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
                 {!item.managerActive && !staff ? <span className="chat-room-pending">Manager pending</span> : null}
               </span>
             </> : <>
-              <Initials name={staff ? item.clientName : item.managerName ?? "Project manager"} support={item.kind === "support" && !staff} />
+              {item.kind === "direct" ? <span className="chat-avatar" aria-hidden="true"><LockKeyhole size={18} /></span>
+                : <Initials name={staff ? item.clientName : item.managerName ?? "Project manager"} support={item.kind === "support" && !staff} />}
               <span className="chat-room-copy">
                 <span className="chat-room-heading"><span className="chat-room-title">{chatRoomTitle(actor, item)}</span>
                   {item.kind === 'manager' && !item.projectUnlocked ? <LockKeyhole size={14} aria-hidden="true" /> : null}
                   {item.unreadCount > 0 ? <span className="chat-unread" aria-label={`${item.unreadCount} unread messages`}>{item.unreadCount > 99 ? "99+" : item.unreadCount}</span> : null}
                 </span>
                 {item.kind === 'support' ? <span className="chat-room-label">{item.ticket ? `#${item.ticket.number} · ${TICKET_STATUSES[item.ticket.status]}` : 'Support ticket'}</span> : null}
+                {item.kind === 'direct' ? <span className="chat-room-label">{actor.admin ? "Read only" : staff ? "Manager chat" : item.managerName ?? "Project manager"}</span> : null}
               </span>
               {item.ticket && staff ? <span className="chat-room-detail">{item.clientName} · {TICKET_PRIORITIES[item.ticket.priority]} priority</span> : null}
               <span className="chat-room-preview"><span>{item.kind === 'manager' ? 'Available after a purchase' : item.lastMessagePreview ?? 'Start the conversation'}</span></span>
@@ -180,7 +187,7 @@ export function ChatWorkspace({ actor, initialState, view = 'projects', renderSh
       </div>
     </div>;
   const content = <div className={`chat-workspace ${ticketView ? 'chat-workspace--tickets' : actor.admin ? 'chat-workspace--admin' : !staff ? 'chat-workspace--client-project' : ''}`}>
-    {ticketView || (staff && !actor.admin) ? <div className="chat-page-heading"><div><h2 className="site-section-title">{ticketView ? 'Support tickets' : "Team inbox"}</h2><p>{ticketView ? staff ? 'Help customers, follow up, and resolve issues.' : 'Tell us what’s happening. Our support team will help.' : 'Customers, admins, and the assigned project manager, together.'}</p></div>
+    {ticketView || (staff && !actor.admin) ? <div className="chat-page-heading"><div><h2 className="site-section-title">{ticketView ? 'Support tickets' : "Team inbox"}</h2><p>{ticketView ? staff ? 'Help customers, follow up, and resolve issues.' : 'Tell us what’s happening. Our support team will help.' : 'Project groups and direct client conversations.'}</p></div>
       {ticketView && !staff ? <button type="button" className="chat-primary-button ticket-new-button" disabled={!state.ready} onClick={() => setShowNew(true)}><Plus size={17} aria-hidden="true" />Start a ticket</button> :
       <span className={`chat-connection ${status === "Live" ? "is-live" : ""}`} role="status"><span aria-hidden="true" />{status}</span>}</div> : null}
     {!state.ready ? <p className="chat-notice" role="status">Chat is being set up. Conversations will be available once setup is complete.</p> : null}
@@ -315,16 +322,24 @@ function ChatConversation({ actor, roomId, room: initialRoom, scope, snapshot, s
   };
   const sendAllowed = Boolean(room && canSendChatMessage(actor, room));
   const showManagerTools = actor.admin && room?.kind === "manager";
+  const direct = room?.kind === "direct";
+  const readOnly = room ? isAdminChatObserver(actor, room) : false;
+  const staff = chatIsStaff(actor);
+  let conversationSubtitle = "Loading conversation…";
+  if (room?.ticket) conversationSubtitle = `#${room.ticket.number} · ${TICKET_CATEGORIES[room.ticket.category]}${staff ? ` · ${room.clientName}` : ""}`;
+  else if (direct) conversationSubtitle = readOnly ? `${room.managerName ?? "Project manager"} · Read only`
+    : staff ? "Admins can view this conversation" : `With ${room.managerName ?? "your project manager"} · Admins can view`;
+  else if (room) conversationSubtitle = `${staff ? `${room.clientName} · ` : ""}Admin team${room.managerActive ? ` · ${room.managerName ?? "Project manager"}` : " · Manager joining soon"}`;
   const conversationSearch = showSearch ? <label className="chat-search chat-message-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Search this conversation" placeholder="Search this conversation" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label> : null;
   return <div className="chat-conversation">
     <span className="sr-only" role="status" aria-live="polite">{announcement}</span>
-    <header className={`chat-conversation-header${showManagerTools ? " has-manager-tools" : ""}`}><Initials name={room ? chatIsStaff(actor) ? room.clientName : room.managerName ?? "Project group" : "Conversation"} support={room?.kind === "support"} /><div className="chat-conversation-title"><h2>{room ? chatRoomTitle(actor, room) : "Conversation"}</h2><p>{room ? room.ticket ? `#${room.ticket.number} · ${TICKET_CATEGORIES[room.ticket.category]}${chatIsStaff(actor) ? ` · ${room.clientName}` : ''}` : `${chatIsStaff(actor) ? `${room.clientName} · ` : ''}Admin team${room.managerActive ? ` · ${room.managerName ?? 'Project manager'}` : ' · Manager joining soon'}` : "Loading conversation…"}</p></div><button className="chat-icon-button" aria-label={showSearch ? "Close message search" : "Search messages"} aria-expanded={showSearch} onClick={() => { setShowSearch(v => !v); setSearch(""); }}><Search size={19} /></button>{showManagerTools && room ? <ManagerAssignment key={`${room.id}:${room.managerId ?? ""}`} scope={scope} room={room} onChange={onChange} /> : null}</header>
+    <header className={`chat-conversation-header${showManagerTools ? " has-manager-tools" : ""}`}><Initials name={room ? staff ? room.clientName : room.managerName ?? "Project group" : "Conversation"} support={room?.kind === "support"} /><div className="chat-conversation-title"><h2>{room ? chatRoomTitle(actor, room) : "Conversation"}</h2><p>{conversationSubtitle}</p></div><button className="chat-icon-button" aria-label={showSearch ? "Close message search" : "Search messages"} aria-expanded={showSearch} onClick={() => { setShowSearch(v => !v); setSearch(""); }}><Search size={19} /></button>{showManagerTools && room ? <ManagerAssignment key={`${room.id}:${room.managerId ?? ""}`} scope={scope} room={room} onChange={onChange} /> : null}</header>
     {room?.ticket ? <TicketControls actor={actor} scope={scope} room={room} onChange={updated => { setRoom(updated); onChange(); }} /> : null}
     {conversationSearch}
     <div className="chat-timeline" ref={listRef} onScroll={event => { const list = event.currentTarget; nearBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 70; setAtBottom(nearBottomRef.current); if (nearBottomRef.current) setHasNew(false); }} aria-label="Message history" aria-busy={loading}>
       {hasOlder ? <button className="chat-text-button chat-load-more" disabled={loadingOlder} onClick={() => { setLoadingOlder(true); void fetchHistory(true).catch(e => setError((e as Error).message)).finally(() => setLoadingOlder(false)); }}>{loadingOlder ? "Loading history…" : "Load older messages"}</button> : null}
       {loading ? <p className="chat-history-status" role="status">Loading conversation…</p> : null}
-      {!loading && !messages.length ? <div className="chat-empty-thread"><span className="chat-empty-icon">{room?.kind === "support" ? <Headphones size={30} aria-hidden="true" /> : <MessageCircle size={30} aria-hidden="true" />}</span><h3>{settledSearch ? "No matching messages." : 'Your project team is here.'}</h3><p>{settledSearch ? "Try another word or clear your search." : 'Message the admin team now. Your project manager will join this same group once assigned.'}</p></div> : null}
+      {!loading && !messages.length ? <div className="chat-empty-thread"><span className="chat-empty-icon">{room?.kind === "support" ? <Headphones size={30} aria-hidden="true" /> : <MessageCircle size={30} aria-hidden="true" />}</span><h3>{settledSearch ? "No matching messages." : readOnly ? "No messages yet" : direct ? "Start the conversation" : "Your project team is here."}</h3><p>{settledSearch ? "Try another word or clear your search." : readOnly ? "Messages between the client and their manager will appear here." : direct ? staff ? "Send a message to your client." : "Send a message to your project manager." : "Message the admin team now. Your project manager will join this same group once assigned."}</p></div> : null}
       {messages.map((message, index) => { const own = message.actorKey === actor.key, senderName = chatSenderName(message.senderRole, message.senderName), day = new Date(message.createdAt).toLocaleDateString("en-US"), previousDay = messages[index - 1] ? new Date(messages[index - 1].createdAt).toLocaleDateString("en-US") : null;
         if (message.senderRole === 'system') return <div key={message.id} className={`ticket-activity ${message.actorKey === 'system:assignment' ? 'chat-activity--assignment' : ''}`}><p>{message.actorKey === 'system:assignment' ? <Users size={15} aria-hidden="true" /> : null}<span>{message.body}</span></p><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></div>;
         const seen = receipts.filter(r => r.lastReadAt > message.createdAt || (r.lastReadAt === message.createdAt && (r.lastReadId ?? "") >= message.id)), readerNames = [...new Set(seen.map(r => chatSenderName(r.role, r.name)))]; const download = `/api/chat?${new URLSearchParams({ scope, operation: "attachment", roomId, messageId: message.id })}`;
@@ -344,7 +359,7 @@ function ChatConversation({ actor, roomId, room: initialRoom, scope, snapshot, s
     <p className="chat-typing" role="status" aria-live="polite">{typing ? `${typing} is typing…` : ""}</p>
     {cleanupPending ? <div className="chat-conversation-error" role="status">The attachment is hidden from the conversation. Storage cleanup is still pending.<button type="button" className="chat-text-button" disabled={busy} onClick={() => void changeMessage(cleanupPending.intent, cleanupPending.messageId)}>{busy ? "Retrying…" : "Retry storage cleanup"}</button></div> : null}
     {error && !deleteId && !removeAttachmentId ? <div className="chat-conversation-error" role="alert">{error}<button className="chat-text-button" onClick={() => void fetchHistory().catch(e => setError((e as Error).message))}>Refresh conversation</button>{error.includes("unavailable") ? <button className="chat-text-button" onClick={onUnavailable}>Return to inbox</button> : null}</div> : null}
-    {edit ? <form className="chat-edit-form" onSubmit={e => { e.preventDefault(); void changeMessage("edit", edit.id, editBody); }}><label htmlFor="chat-edit-body">Edit your message</label><textarea id="chat-edit-body" autoFocus value={editBody} maxLength={4000} onChange={e => setEditBody(e.target.value)} /><div><button type="button" className="chat-text-button" onClick={() => setEdit(null)} disabled={busy}>Cancel</button><button className="chat-primary-button" disabled={busy || !editBody.trim()}>Save edit</button></div></form> : <form className="chat-composer" onSubmit={send}>
+    {readOnly ? null : edit ? <form className="chat-edit-form" onSubmit={e => { e.preventDefault(); void changeMessage("edit", edit.id, editBody); }}><label htmlFor="chat-edit-body">Edit your message</label><textarea id="chat-edit-body" autoFocus value={editBody} maxLength={4000} onChange={e => setEditBody(e.target.value)} /><div><button type="button" className="chat-text-button" onClick={() => setEdit(null)} disabled={busy}>Cancel</button><button className="chat-primary-button" disabled={busy || !editBody.trim()}>Save edit</button></div></form> : <form className="chat-composer" onSubmit={send}>
       {file ? <div className="chat-file-draft"><Paperclip size={16} aria-hidden="true" /><span>{file.name}<small>{formatFileSize(file.size)} · Uncompressed · shared 10 GB client limit</small></span><button type="button" aria-label="Remove attachment" disabled={busy} onClick={() => { setFile(null); nonceRef.current = null; uploadIdRef.current = null; setUploadProgress(null); clearSavedChatUpload(actor.key, roomId); }}><X size={16} /></button></div> : null}
       {emoji ? <div className="chat-emoji-picker" aria-label="Choose an emoji">{["😊", "👍", "❤️", "🎉", "🙏", "✅", "👋", "🔥"].map(item => <button key={item} type="button" aria-label={`Insert ${item}`} onClick={() => { updateDraft(`${draft}${item}`); setEmoji(false); composerRef.current?.focus(); }}>{item}</button>)}</div> : null}
       <label className="sr-only" htmlFor="chat-draft">{room?.ticket ? 'Ticket reply' : 'Message'}</label><textarea id="chat-draft" ref={composerRef} value={draft} rows={2} maxLength={4000} disabled={busy || !sendAllowed} placeholder={sendAllowed ? room?.ticket ? 'Write a reply…' : "Write a message…" : room?.ticket?.status === 'closed' ? 'This ticket is closed. Reopen it to reply.' : room?.clientActive === false ? "This client account is inactive" : "Project manager is available after purchasing a subscription"} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />

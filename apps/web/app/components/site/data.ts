@@ -29,7 +29,7 @@ export const workflow = [
 ];
 
 export const faqs = [
-  ["How fast can you deliver my edited videos?", "Your very first edit takes up to 48 hours while we dial in your channel’s style and pacing. After that, we deliver first drafts for standard long-form videos—and finished short-form edits—within 24 hours."],
+  ["How fast can you deliver my edited videos?", "Your very first edit takes up to 24 hours while we dial in your channel’s style and pacing. After that, we deliver first drafts for standard long-form videos—and finished short-form edits—within 24 hours."],
   ["What content types do you edit?", "Talking-head videos, podcasts, gaming, education, vlogs, product reviews, Shorts, Reels, and TikToks."],
   ["What is your revision policy?", "Single-video packages include the listed revision rounds. Monthly editing and revisions use your reserved editing hours. We agree the scope before production starts."],
   ["Can I change my editing package?", "Contact us to discuss a different package for your next project or billing period. We confirm any changes to scope, price, and timing before you pay."],

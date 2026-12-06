@@ -36,7 +36,7 @@ import { getYouTubeStorageStatus } from "./youtube-storage.server";
 import { youtubeUploadChunk, youtubeUploadForm } from "./youtube-review-upload.server";
 import { getGoogleDriveStorageStatus, GOOGLE_DRIVE_REVIEW_MAX_BYTES } from "./google-drive-storage.server";
 import { googleDriveUploadChunk, googleDriveUploadForm } from "./google-drive-review-upload.server";
-import { addReviewVoiceComment, streamReviewVoice } from "./review-voice.server";
+import { addProjectVoiceMessage, addReviewVoiceComment, streamProjectMessageVoice, streamReviewVoice } from "./review-voice.server";
 import { createChatStore } from "./chat-store.server";
 import { importMissingClientProjectManagers } from "./client-project-managers.server";
 import { notifyProjectLifecycleEvent, runMailTask } from "./mail-templates.server";
@@ -63,7 +63,7 @@ export async function projectReviewLoader(
   const projectId = args.params.projectId ?? "";
   const url = new URL(args.request.url);
   try {
-    if (url.searchParams.get("media") || url.searchParams.has("voice")) {
+    if (url.searchParams.get("media") || url.searchParams.has("voice") || url.searchParams.has("projectVoice")) {
       const limit = await consumeUsageLimit({
         ...args,
         bindingName: "USER_ACTION_LIMITER",
@@ -75,6 +75,7 @@ export async function projectReviewLoader(
         throw new Response("Please wait a minute before reloading the video.", {
           status: 429,
         });
+      if (url.searchParams.has("projectVoice")) return streamProjectMessageVoice(args, db, actor, projectId, url.searchParams.get("projectVoice") ?? "");
       if (url.searchParams.has("voice")) return streamReviewVoice(args, db, actor, projectId, url.searchParams.get("voice") ?? "");
       const versionId = url.searchParams.get("media")!;
       if (!isWorkspaceRecordId(projectId) || !isWorkspaceRecordId(versionId))
@@ -157,6 +158,8 @@ export async function projectReviewAction(
     const uploadIntent = String(form.get("intent"));
     if (multipart && uploadIntent === "add-comment" && form.has("voice"))
       return await addReviewVoiceComment(args, db, actor, project.id, form);
+    if (multipart && uploadIntent === "add-project-message" && form.has("voice"))
+      return await addProjectVoiceMessage(args, db, actor, project.id, form);
     if (multipart && !actor.admin && !["editor", "project_manager"].includes(actor.role))
       throw new Response("Only the project editor can upload video versions.", { status: 403 });
     if (uploadIntent === "init-video-upload") return form.get("provider") === "google_drive" ? await googleDriveUploadForm(args,db,actor,projectId,form) : await youtubeUploadForm(args,db,actor,projectId,form);
@@ -228,6 +231,7 @@ export async function projectReviewAction(
         notifyProjectLifecycleEvent(db, args.context, {
           projectId,
           event: "video_ready_for_review",
+          reviewId: savedId,
           versionTitle: title,
         }),
       );

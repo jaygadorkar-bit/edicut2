@@ -10,7 +10,7 @@ export type ChatView = "projects" | "tickets";
 export type ChatParticipant = { key: string; name: string; role: string; avatarUrl: string | null; lastActiveAt: string | null };
 export type ChatRoom = {
   id: string; clientId: string; clientName: string; clientEmail: string | null; clientActive: boolean;
-  kind: "manager" | "support"; managerId: string | null; managerName: string | null;
+  kind: "manager" | "direct" | "support"; managerId: string | null; managerName: string | null;
   managerActive: boolean; lastMessageAt: string | null; lastMessagePreview: string | null;
   lastMessageActorKey?: string | null; lastMessageRead?: boolean;
   participants?: ChatParticipant[];
@@ -43,13 +43,19 @@ export const CHAT_HISTORY_SIZE = 50;
 export const chatId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export const chatIsStaff = (actor: ChatActor) => actor.admin || ["project_manager", "customer_support"].includes(actor.role);
 export const canModerateChat = (actor: ChatActor) => actor.admin && actor.role === "admin";
+export const isAdminChatObserver = (actor: ChatActor, room: ChatRoom) => actor.admin && room.kind === "direct";
 /** Removed file metadata stays server-side for idempotent storage cleanup. */
 export const chatAttachmentIsRemoved = (attachment: ChatAttachment | null) => Boolean(attachment && "removedAt" in attachment && attachment.removedAt);
 export function canDeleteChatMessage(actor: ChatActor, room: ChatRoom, message: ChatMessage) {
-  return !message.deletedAt && message.senderRole !== "system" && canReadChatRoom(actor, room)
+  return !isAdminChatObserver(actor, room) && !message.deletedAt && message.senderRole !== "system" && canReadChatRoom(actor, room)
     && (canModerateChat(actor) || message.actorKey === actor.key && canSendChatMessage(actor, room));
 }
 export function canReadChatRoom(actor: ChatActor, room: ChatRoom) {
+  if (room.kind === "direct") {
+    if (!room.clientActive || !room.projectUnlocked || !room.managerActive) return false;
+    if (actor.admin) return canModerateChat(actor);
+    return actor.role === "project_manager" ? room.managerId === actor.id : !chatIsStaff(actor) && room.clientId === actor.id;
+  }
   if (actor.admin) return room.kind === "support" ? Boolean(room.ticket) : room.projectUnlocked;
   if (!room.clientActive) return false;
   if (actor.role === "project_manager") return room.kind === "manager" && room.projectUnlocked && room.managerId === actor.id && room.managerActive;
@@ -57,7 +63,8 @@ export function canReadChatRoom(actor: ChatActor, room: ChatRoom) {
   return room.clientId === actor.id && (room.kind === 'manager' || Boolean(room.ticket));
 }
 export function canSendChatMessage(actor: ChatActor, room: ChatRoom) {
-  return canReadChatRoom(actor, room) && room.clientActive && (room.kind === "support" ? Boolean(room.ticket && room.ticket.status !== "closed") : room.projectUnlocked);
+  return !isAdminChatObserver(actor, room) && canReadChatRoom(actor, room) && room.clientActive
+    && (room.kind === "support" ? Boolean(room.ticket && room.ticket.status !== "closed") : room.projectUnlocked);
 }
 export function validateSupportTicket(subject: string, category: string, body: string, priority: string, nonce: string) {
   if (subject.trim().length < 3 || subject.trim().length > 160) return "Give your ticket a subject between 3 and 160 characters.";
@@ -75,6 +82,7 @@ export function mergeChatMessages(existing: ChatMessage[], incoming: ChatMessage
   return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 export function chatRoomTitle(actor: ChatActor, room: ChatRoom) {
+  if (room.kind === "direct") return chatIsStaff(actor) ? `${room.clientName} · ${actor.admin ? "Manager chat" : "Direct chat"}` : "Manager chat";
   return room.ticket ? room.ticket.subject : chatIsStaff(actor) ? room.clientName : "Project group";
 }
 export const chatSenderName = (role: string, name: string | null | undefined) => {

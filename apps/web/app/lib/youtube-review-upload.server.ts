@@ -317,6 +317,7 @@ export async function youtubeUploadForm(
       notifyProjectLifecycleEvent(db, args.context, {
         projectId,
         event: "video_ready_for_review",
+        reviewId: saved,
         versionTitle: session.title,
       }),
     );

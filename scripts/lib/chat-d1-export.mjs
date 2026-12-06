@@ -4,15 +4,20 @@ export const chatD1Tables = [
   { name: "users", columns: ["id", "email", "name", "role", "active", "deleted_at"], query: "SELECT id, email, name, role, active, deleted_at FROM users ORDER BY id" },
   { name: "admin_users", columns: ["id", "email", "name", "role", "active"], query: "SELECT id, email, name, role, active FROM admin_users ORDER BY id" },
   { name: "chat_client_access", columns: ["client_id", "project_unlocked"], query: "SELECT u.id AS client_id, EXISTS (SELECT 1 FROM customer_subscriptions s WHERE s.owner_id = u.id AND s.status = 'paid' AND s.deleted_at IS NULL) AS project_unlocked FROM users u ORDER BY u.id" },
-  { name: "chat_rooms", columns: ["id", "client_id", "kind", "manager_id", "last_message_at", "last_message_preview", "created_at", "updated_at"], query: "SELECT id, client_id, kind, manager_id, last_message_at, last_message_preview, created_at, updated_at FROM chat_rooms ORDER BY id" },
+  { name: "chat_rooms", columns: ["id", "client_id", "kind", "manager_id", "last_message_at", "last_message_preview", "created_at", "updated_at", "direct_manager_id"], query: "SELECT id, client_id, kind, manager_id, last_message_at, last_message_preview, created_at, updated_at, direct_manager_id FROM chat_rooms ORDER BY id" },
   { name: "chat_messages", columns: ["id", "room_id", "actor_key", "sender_user_id", "sender_admin_id", "sender_name", "sender_role", "body", "attachment", "edited_at", "deleted_at", "client_nonce", "created_at"], query: "SELECT id, room_id, actor_key, sender_user_id, sender_admin_id, sender_name, sender_role, body, attachment, edited_at, deleted_at, client_nonce, created_at FROM chat_messages ORDER BY id" },
   { name: "chat_reads", columns: ["room_id", "actor_key", "last_read_at", "last_read_id"], query: "SELECT room_id, actor_key, last_read_at, last_read_id FROM chat_reads ORDER BY room_id, actor_key" },
   { name: "support_tickets", columns: ["room_id", "ticket_number", "subject", "category", "priority", "status", "closed_at", "closed_by", "updated_at"], query: "SELECT room_id, ticket_number, subject, category, priority, status, closed_at, closed_by, updated_at FROM support_tickets ORDER BY room_id" },
 ];
 
+const legacyChatD1Tables = chatD1Tables.map(table => table.name === "chat_rooms"
+  ? { ...table, columns: table.columns.filter(column => column !== "direct_manager_id") }
+  : table);
+export const chatD1VerificationTables = manifest => manifest.managerDirectChat ? chatD1Tables : legacyChatD1Tables;
+
 const dateColumns = new Set(["deleted_at", "last_message_at", "created_at", "updated_at", "edited_at", "last_read_at", "closed_at"]);
 export function normalizeChatD1Row(table, row) {
-  if (!chatD1Tables.includes(table)) throw new Error("Unknown export table");
+  if (!chatD1Tables.includes(table) && !legacyChatD1Tables.includes(table)) throw new Error("Unknown export table");
   return Object.fromEntries(table.columns.map(column => {
     let value = row[column];
     if (value === undefined) throw new Error("Missing export column");

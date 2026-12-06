@@ -84,8 +84,8 @@ describe("monthly package estimates", () => {
   const creator = SUBSCRIPTION_PACKAGES[0];
 
   it("keeps the published package price fixed when legacy coverage flags are present", () => {
-    expect(getCheckoutTotal(creator, { runtime: true, raw: true })).toBe(1719.2);
-    expect(getCheckoutTotal(creator, { runtime: true })).toBe(1719.2);
+    expect(getCheckoutTotal(creator, { runtime: true, raw: true })).toBe(400);
+    expect(getCheckoutTotal(creator, { runtime: true })).toBe(400);
   });
 
   it("marks legacy extra coverage as separately quoted without overwriting customer notes", () => {

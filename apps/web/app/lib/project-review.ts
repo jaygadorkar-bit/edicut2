@@ -95,6 +95,7 @@ export type ProjectMessage = {
   authorName: string;
   authorRole: string;
   body: string;
+  voice?: ReviewVoiceNote | null;
   createdAt: string;
 };
 export type ReviewData = {

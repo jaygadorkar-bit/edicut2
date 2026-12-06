@@ -43,13 +43,16 @@
   padding: 14px 22px 28px;
 }
 .project-review--proofing .review-project-heading {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 .project-review--proofing .review-project-heading__actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: 58%;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 .project-review--proofing .review-version-toolbar__select {
   min-width: 0;
@@ -65,19 +68,45 @@
   white-space: nowrap;
 }
 .project-review--proofing .review-project-title {
-  gap: 12px;
+  gap: 8px;
+}
+.project-review--proofing .review-project-title .review-back {
+  min-height: 36px;
+  font-size: 16px;
+  font-weight: 550;
+  color: var(--review-muted);
+  transition: color 140ms ease;
+}
+.project-review--proofing .review-project-title .review-back:hover {
+  color: var(--review-ink);
 }
 .project-review--proofing .review-project-title h1 {
-  font-size: 21px;
-  letter-spacing: -0.6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 .project-review--proofing .review-tabs {
-  margin: 0 0 12px;
-  gap: 24px;
+  margin: 0;
+  border-bottom: 0;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--review-line);
+  border-radius: 10px;
+  background: #f8f9fc;
 }
 .project-review--proofing .review-tabs button {
-  min-height: 40px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 0;
+  border-radius: 7px;
   font-size: 12px;
+  gap: 6px;
+}
+.project-review--proofing .review-tabs button.is-active {
+  background: #ffffff;
+  color: #5141a9;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 .project-review--proofing .review-version-toolbar {
   margin-bottom: 12px;
@@ -409,6 +438,15 @@
   background: #fbfcfe;
   border-bottom: 1px solid var(--review-line);
 }
+.project-review--proofing .review-feedback__version--tabs {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 10px;
+  background: #f8f9fc;
+  border-bottom: 0;
+}
 .project-review--proofing .review-feedback__version .review-version-toolbar {
   display: flex;
   align-items: center;
@@ -563,7 +601,7 @@
   flex: 0 0 auto;
   margin-top: auto;
   padding: 0;
-  min-height: 92px;
+  min-height: 103px;
   box-sizing: border-box;
   border: 0;
   border-top: 1px solid var(--review-line);
@@ -573,10 +611,11 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 8px;
+  align-content: space-between;
+  gap: 4px 8px;
   width: 100%;
-  min-height: 92px;
-  padding: 5px 12px;
+  min-height: 102px;
+  padding: 8px 12px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -972,15 +1011,23 @@
 .review-voice__recording {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: 8px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: #bb3948;
+}
+.project-review--proofing .review-composer__actions.w-full > .review-voice {
+  flex: 1 1 auto;
+  width: 100%;
 }
 .review-voice__recording .review-button {
   min-height: 30px;
-  padding: 4px 7px;
-  font-size: 10px;
+  padding: 4px 10px;
+  font-size: 11px;
 }
 .review-voice__dot {
   width: 7px;
@@ -1092,9 +1139,10 @@
   }
   .project-review--proofing .review-project-title .review-back {
     width: auto;
+    font-size: 16px;
   }
   .project-review--proofing .review-project-title h1 {
-    font-size: 20px;
+    font-size: 16px;
   }
   .project-review--proofing .review-tabs {
     gap: 16px;

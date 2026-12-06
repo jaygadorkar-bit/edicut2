@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import dotenv from "dotenv";
-import { chatD1Tables, normalizeChatD1Row } from "./lib/chat-d1-export.mjs";
+import { chatD1VerificationTables, normalizeChatD1Row } from "./lib/chat-d1-export.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url)), account = "f2c46bb116722bcb7dc4be44e500154b";
 const args = process.argv.slice(2), fields = ["--database-id", "--expected-name", "--export"];
 if (args.length !== 6 || fields.some(field => args.filter(value => value === field).length !== 1)) throw new Error("Use --database-id <UUID> --expected-name <name> --export <private export directory>");
@@ -34,7 +34,7 @@ async function query(sql, params = []) {
 const metadata = await api();
 if (metadata.uuid !== database || metadata.name !== name) throw new Error("D1 account/database identity differs");
 let checks = 0;
-for (const table of chatD1Tables) {
+for (const table of chatD1VerificationTables(manifest)) {
   const digest = createHash("sha256"), keys = table.name === "chat_reads" ? ["room_id", "actor_key"] : [table.columns[0]];
   let count = 0, cursor;
   while (true) {

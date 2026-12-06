@@ -219,7 +219,28 @@ export async function loadReviewTeamSummaries(
   );
 }
 const commentColumns = sql`c.id, c.version_id AS "versionId", c.parent_id AS "parentId", c.actor_key AS "actorKey", c.author_name AS "authorName", c.author_role AS "authorRole", c.body, c.timestamp_ms AS "timestampMs", c.end_ms AS "endMs", c.annotation, c.category, c.priority, c.resolved, c.created_at AS "createdAt", c.updated_at AS "updatedAt"`;
-const projectMessageColumns = sql`m.id, m.project_id AS "projectId", m.actor_key AS "actorKey", m.author_name AS "authorName", m.author_role AS "authorRole", m.body, m.created_at AS "createdAt"`;
+const projectMessageColumns = sql`m.id, m.project_id AS "projectId", m.actor_key AS "actorKey", m.author_name AS "authorName", m.author_role AS "authorRole", m.body, m.voice, m.created_at AS "createdAt"`;
+
+function publicProjectVoice(raw: unknown): StoredReviewVoiceNote | null {
+  const voice = raw as StoredReviewVoiceNote | null | undefined;
+  if (
+    !voice ||
+    typeof voice.driveFileId !== "string" ||
+    typeof voice.digest !== "string" ||
+    !/^[A-Za-z0-9_-]{10,240}$/.test(voice.driveFileId) ||
+    !/^[a-f0-9]{64}$/.test(voice.digest) ||
+    !["audio/webm", "audio/ogg", "audio/mp4"].includes(voice.mime) ||
+    !Number.isSafeInteger(voice.bytes) ||
+    voice.bytes < 16 ||
+    voice.bytes > 2 * 1024 * 1024 ||
+    !Number.isSafeInteger(voice.durationMs) ||
+    voice.durationMs < 1 ||
+    voice.durationMs > 120_000
+  ) {
+    return null;
+  }
+  return voice;
+}
 
 async function ensureProjectMessagesTable(db: DatabaseClient) {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS project_messages (
@@ -229,19 +250,28 @@ async function ensureProjectMessagesTable(db: DatabaseClient) {
     author_name varchar(120) NOT NULL,
     author_role varchar(24) NOT NULL,
     body text NOT NULL,
+    voice jsonb,
     created_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await db.execute(sql`ALTER TABLE project_messages ADD COLUMN IF NOT EXISTS voice jsonb`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS project_messages_project_created_idx ON project_messages (project_id, created_at, id)`);
 }
 
 async function loadProjectMessages(db: DatabaseClient, actor: ReviewActor, projectId: string): Promise<ProjectMessage[]> {
   try {
     await ensureProjectMessagesTable(db);
-    return reviewRows<ProjectMessage>(
+    const items = reviewRows<Omit<ProjectMessage, "voice"> & { voice?: unknown }>(
       await db.execute(
         sql`SELECT ${projectMessageColumns} FROM project_messages m JOIN workspace_projects p ON p.id=m.project_id WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY m.created_at ASC, m.id ASC LIMIT 500`,
       ),
     );
+    return items.map((item) => {
+      const voice = publicProjectVoice(item.voice);
+      return {
+        ...item,
+        voice: voice ? { mime: voice.mime, bytes: voice.bytes, durationMs: voice.durationMs } : null,
+      };
+    });
   } catch {
     return [];
   }
@@ -559,7 +589,8 @@ export async function mutateProjectReview(
       : { error: "Project access changed or the 100-file limit was reached." };
   }
   if (intent === "add-project-message") {
-    const body = String(form.get("body") ?? "").trim();
+    const rawBody = String(form.get("body") ?? "").trim();
+    const body = rawBody || (voice ? "Voice message" : "");
     const rawMessageId = String(form.get("messageId") ?? "").trim();
     const messageId = rawMessageId || crypto.randomUUID();
     if (!body || [...body].length > 4000) {
@@ -572,8 +603,8 @@ export async function mutateProjectReview(
     const result = await db.execute(sql`WITH eligible AS MATERIALIZED (
       SELECT p.id FROM workspace_projects p WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} FOR UPDATE
     ), inserted AS (
-      INSERT INTO project_messages (id, project_id, actor_key, author_name, author_role, body)
-      SELECT ${messageId}::uuid, p.id, ${actor.key}, ${actor.name}, ${actor.role}, ${body}
+      INSERT INTO project_messages (id, project_id, actor_key, author_name, author_role, body, voice)
+      SELECT ${messageId}::uuid, p.id, ${actor.key}, ${actor.name}, ${actor.role}, ${body}, ${voice ? JSON.stringify(voice) : null}::jsonb
       FROM eligible p
       WHERE (SELECT count(*) FROM project_messages m WHERE m.project_id = p.id) < 500
       ON CONFLICT (id) DO NOTHING

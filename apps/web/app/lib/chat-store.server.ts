@@ -46,7 +46,7 @@ export function createChatStore(db: DatabaseClient, context?: unknown): ChatStor
   if (backend !== "postgres" && backend !== "d1") throw new Response("Chat storage configuration is unavailable.", { status: 503 });
   const binding = backend === "d1" ? chatD1Binding(context) : undefined;
   if (backend === "d1" && !binding) throw new Response("Chat database binding is unavailable.", { status: 503 });
-  const store = binding ? createD1ChatStore(binding, actor => loadChatAuthority(db, actor)) : createPostgresChatStore(db);
+  const store = binding ? createD1ChatStore(binding, actor => loadChatAuthority(db, actor), binding.supportsManagerChat) : createPostgresChatStore(db);
   if (chatMigrationPaused(context)) return { ...store, ensureClientChatRooms: async () => {} };
   return store;
 }

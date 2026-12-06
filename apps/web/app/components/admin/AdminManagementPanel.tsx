@@ -1290,7 +1290,7 @@ function PackageForm({
           <input name="badge" defaultValue={pkg?.badge || ""} className={inputClass} placeholder="Most popular" />
         </Field>
         <Field label="Turnaround">
-          <input name="turnaround" defaultValue={pkg?.turnaround || ""} className={inputClass} placeholder="48 hours" />
+          <input name="turnaround" defaultValue={pkg?.turnaround || ""} className={inputClass} placeholder="24 hours" />
         </Field>
         <Field label="Revisions">
           <input name="revisions" defaultValue={pkg?.revisions || ""} className={inputClass} placeholder="2 revision rounds" />

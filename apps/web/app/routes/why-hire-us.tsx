@@ -42,7 +42,7 @@ export const meta: MetaFunction = (args) => {
         "@type": "Service",
         name: "Dedicated YouTube Video Editor & Studio Team",
         serviceType: "Managed video editing studio",
-        description: "A dedicated video editor, creative director review, and project manager for YouTube channels with a 48-hour first-cut target.",
+        description: "A dedicated video editor, creative director review, and project manager for YouTube channels with a 24-hour first-cut target.",
         url: "https://edicut.com/why-hire-us",
         areaServed: "Worldwide",
         provider: { "@id": "https://edicut.com/#organization" },
@@ -52,11 +52,11 @@ export const meta: MetaFunction = (args) => {
       "script:ld+json": createHowToStructuredData({
         name: "How EdiCut edits your YouTube videos",
         description: "Send your footage and brief to your dedicated editor, get creative director QA review, and approve your final export.",
-        totalTime: "PT48H",
+        totalTime: "PT24H",
         steps: [
           { name: "Choose your editing plan", text: "Select a single-video or monthly editing package that fits your channel schedule." },
           { name: "Share footage and channel brief", text: "Upload your sharing link, references, and notes into your EdiCut workspace." },
-          { name: "Review first cut and approve", text: "Receive your creative-director-reviewed first cut within 48 hours and leave timestamped notes." },
+          { name: "Review first cut and approve", text: "Receive your creative-director-reviewed first cut within 24 hours and leave timestamped notes." },
         ],
       }),
     },
@@ -74,7 +74,7 @@ export const meta: MetaFunction = (args) => {
 
 const comparisonRows = [
   { category: "Your editor", solo: "One person, with limited backup", studio: "A dedicated editor, backed by a full team" },
-  { category: "First cut", solo: "Depends on individual availability", studio: "A 48-hour target from your confirmed brief" },
+  { category: "First cut", solo: "Depends on individual availability", studio: "A 24-hour target from your confirmed brief" },
   { category: "Quality control", solo: "You review every detail yourself", studio: "Editor review + creative director sign-off" },
   { category: "Project management", solo: "Files and feedback across different chats", studio: "One workspace for briefs, files, and feedback" },
   { category: "Pricing", solo: "Hourly rates and changing estimates", studio: "Clear packages, revision rounds, and add-ons" },
@@ -84,7 +84,7 @@ const comparisonRows = [
 const benefits = [
   { artwork: TeamArtwork, title: "An editor who knows your channel.", copy: "Your dedicated editor learns your pacing, references, and personality. A shared style guide keeps your videos consistent, even when a backup editor steps in.", note: "Dedicated editor + replacement coverage", icon: UsersRound },
   { artwork: QualityArtwork, title: "A second pair of expert eyes.", copy: "Your creative director checks the story, sound, captions, and brand details before a draft reaches you. Spend your review time on the creative decisions.", note: "Two stages of internal review", icon: ShieldCheck },
-  { artwork: DeliveryArtwork, title: "An upload schedule you can keep.", copy: "A clear first-cut timeline and one place for your footage and feedback keep production moving. Each video edit includes a custom thumbnail; add Shorts or podcast edits as your channel grows.", note: "48-hour first-cut target", icon: Clock },
+  { artwork: DeliveryArtwork, title: "An upload schedule you can keep.", copy: "A clear first-cut timeline and one place for your footage and feedback keep production moving. Each video edit includes a custom thumbnail; add Shorts or podcast edits as your channel grows.", note: "24-hour first-cut target", icon: Clock },
 ];
 
 const faqs = [
@@ -107,7 +107,7 @@ export default function WhyHireUsPage() {
           </div>
         </div>
         <ul className="studio-proof" aria-label="What comes with the studio">
-          <li className="neo-card"><span className="studio-proof__icon neo-icon-badge"><Clock aria-hidden="true" /></span><div><strong>48-hour</strong><span>First-cut target</span></div></li>
+          <li className="neo-card"><span className="studio-proof__icon neo-icon-badge"><Clock aria-hidden="true" /></span><div><strong>24-hour</strong><span>First-cut target</span></div></li>
           <li className="neo-card"><span className="studio-proof__icon neo-icon-badge"><UsersRound aria-hidden="true" /></span><div><strong>Your editor</strong><span>With a full team behind them</span></div></li>
           <li className="neo-card"><span className="studio-proof__icon neo-icon-badge"><BriefcaseBusiness aria-hidden="true" /></span><div><strong>Your manager</strong><span>Dedicated to your projects</span></div></li>
           <li className="neo-card"><span className="studio-proof__icon neo-icon-badge"><Check aria-hidden="true" /></span><div><strong>Clear pricing</strong><span>Know your scope from day one</span></div></li>

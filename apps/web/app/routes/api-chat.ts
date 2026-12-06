@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import type { LoaderContext } from "../types";
 import { requireChatActor } from "../lib/chat-access.server";
-import { canModerateChat, canSendChatMessage, chatAttachmentIsRemoved, chatId, chatMessagePayloadMatches, chatSenderName, validateChatMessage, validateSupportTicket, TICKET_STATUSES, TICKET_PRIORITIES, type TicketCategory, type TicketPriority, type TicketStatus } from "../lib/chat";
+import { canModerateChat, canSendChatMessage, chatAttachmentIsRemoved, chatId, chatMessagePayloadMatches, chatSenderName, isAdminChatObserver, validateChatMessage, validateSupportTicket, TICKET_STATUSES, TICKET_PRIORITIES, type TicketCategory, type TicketPriority, type TicketStatus } from "../lib/chat";
 import { createChatStore, isMissingChatSchema, chatMigrationPaused } from "../lib/chat-store.server";
 import { downloadChatFile } from "../lib/chat-files.server";
 import { claimChatAttachmentForSend, finalizeChatAttachmentUpload, markChatAttachmentSaved, receiveChatAttachmentChunk, reconcileChatAttachmentUpload, startChatAttachmentUpload } from "../lib/chat-attachment-uploads.server";
@@ -127,7 +127,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         const saved = await chat.findChatMessageByNonce(actor, roomId, nonce);
         if (!saved || saved.id !== upload.upload.messageId || !chatMessagePayloadMatches(saved, body, attachment) || saved.attachment?.driveFileId !== attachment?.driveFileId)
           throw new Response("This uploaded file has already been sent. Attach it again to start a new message.", { status: 409 });
-        deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId)));
+        deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId, undefined, true)));
         return { message: saved };
       }
       if (upload) {
@@ -136,7 +136,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         if (existing) {
           if (!chatMessagePayloadMatches(existing, body, attachment) || existing.attachment?.driveFileId !== attachment?.driveFileId) throw new Response("Message reference already used. Refresh before sending.", { status: 409 });
           await markChatAttachmentSaved(db, actor, uploadId, nonce, existing.id);
-          deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId)));
+          deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId, undefined, true)));
           return { message: existing };
         }
       }
@@ -144,7 +144,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         const message = await chat.sendChatMessage(actor, roomId, body, nonce, attachment);
         if (upload && message.attachment?.driveFileId !== attachment?.driveFileId) throw new Response("Message reference already used. Refresh before sending.", { status: 409 });
         if (upload) await markChatAttachmentSaved(db, actor, uploadId, nonce, message.id);
-        deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId)));
+        deferChatNotification(context as LoaderContext, async () => notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId, undefined, true)));
         return { message };
       } catch (error) {
         // Never delete an attachment after an uncertain commit: a retry uses the
@@ -153,6 +153,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
       }
     }
     const room = await chat.getChatRoom(actor, roomId);
+    const readOnly = isAdminChatObserver(actor, room);
+    if (readOnly && intent !== "read") throw new Response("Manager chat is read only for administrators.", { status: 403 });
     if (intent === 'ticket-update') {
       const status = String(form.get('status') ?? ''), priority = String(form.get('priority') ?? ''), expected = String(form.get('expectedUpdatedAt') ?? '');
       if (!Object.hasOwn(TICKET_STATUSES, status) || !Object.hasOwn(TICKET_PRIORITIES, priority) || !Number.isFinite(Date.parse(expected)) || new Date(expected).toISOString() !== expected) throw new Response('Choose a valid ticket status and refresh before updating.', { status: 400 });
@@ -177,7 +179,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
     if (intent === "read") {
       if (!chatId(messageId)) throw new Response("Invalid message", { status: 400 });
       await chat.markChatRead(actor, roomId, messageId);
-      await notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId)); return { ok: true };
+      if (!readOnly) await notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId));
+      return { ok: true };
     }
     if (intent === "edit" || intent === "delete" || intent === "remove-attachment") {
       if (intent === "remove-attachment" && !canModerateChat(actor)) throw new Response("Only administrators can remove attachments.", { status: 403 });
@@ -194,7 +197,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         try { await chat.finishChatAttachmentCleanup(roomId, messageId, attachment); }
         catch { cleanupPending = true; console.warn("Chat attachment cleanup confirmation needs retry"); }
       }
-      await notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId));
+      await notifyChatActors(context as LoaderContext, await chat.chatRecipients(roomId, undefined, true));
       return { message: { ...message, attachment: message.deletedAt || chatAttachmentIsRemoved(message.attachment) ? null : message.attachment }, cleanupPending };
     }
     throw new Response("Unknown chat action.", { status: 400 });

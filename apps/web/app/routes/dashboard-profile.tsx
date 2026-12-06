@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { eq } from "drizzle-orm";
 import { users } from "@edicut/db/schema";
-import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Form, Link, redirect, useActionData, useFetcher, useLoaderData, useNavigation } from "react-router";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { ConfirmSignOutButton } from "../components/ConfirmSignOutButton";
 import { destroySession, getSession, requireUserId } from "../lib/session.server";
@@ -17,6 +17,8 @@ import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protect
 import { toPublicUser } from "../lib/admin-public";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import { canUseCreatorProfile, clientNavigation, CREATOR_PROFILE_PATH } from "../lib/client-workspace-navigation";
+import { normalizeWhatsAppPhone } from "../lib/whatsapp-cloud.server";
+import { getWhatsAppPreference, getWhatsAppPreferenceAvailability, saveWhatsAppOptIn, saveWhatsAppOptOut } from "../lib/whatsapp-notifications.server";
 
 type ProfileActionData = {
   error?: string;
@@ -33,6 +35,10 @@ export function headers() { return { "Cache-Control": "no-store", "Referrer-Poli
 function readText(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+function canManageWhatsApp(context: unknown, role: string) {
+  return (role === "customer" || role === "user") && getWhatsAppPreferenceAvailability(context);
 }
 
 export async function loader({ request, url, context }: LoaderFunctionArgs) {
@@ -53,7 +59,8 @@ export async function loader({ request, url, context }: LoaderFunctionArgs) {
     throw redirect(getDashboardLandingPath(allowedFeatures));
   }
 
-  return { user: toPublicUser(user), allowedFeatures };
+  const whatsapp = canManageWhatsApp(context, user.role) ? await getWhatsAppPreference(db, userId).catch(() => null) : null;
+  return { user: toPublicUser(user), allowedFeatures, whatsapp };
 }
 
 export async function action({ request, url, context }: ActionFunctionArgs): Promise<ProfileActionData | Response> {
@@ -74,7 +81,8 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
   }
 
   if (intent === "save-channel") return redirect(CREATOR_PROFILE_PATH, 307);
-  if (intent !== "save-profile") return { error: "Choose a profile action." };
+  const isWhatsAppAction = intent === "whatsapp-enable" || intent === "whatsapp-disable";
+  if (intent !== "save-profile" && !isWhatsAppAction) return { error: "Choose a profile action." };
 
   const userId = await requireUserId(request, context, url);
   const db = getDbFromContext(context);
@@ -103,6 +111,22 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
       ? "You have submitted several requests. Wait a minute and try again."
       : "Usage protection is temporarily unavailable. Please try again shortly.";
     return { error: message };
+  }
+
+  if (isWhatsAppAction) {
+    if (!canManageWhatsApp(context, user.role)) return { error: "WhatsApp settings are unavailable." };
+    const enabling = intent === "whatsapp-enable";
+    const phone = normalizeWhatsAppPhone(readText(formData, "whatsappPhone"));
+    if (enabling && (!phone || formData.get("whatsappConsent") !== "yes")) {
+      return { error: "Enter your WhatsApp number with its country code and confirm your consent." };
+    }
+    try {
+      if (enabling && phone) await saveWhatsAppOptIn(db, userId, phone);
+      else await saveWhatsAppOptOut(db, userId);
+    } catch {
+      return { error: "WhatsApp settings could not be saved. Try again shortly." };
+    }
+    return { success: enabling ? "WhatsApp updates enabled." : "WhatsApp updates turned off." };
   }
 
   const name = readText(formData, "name");
@@ -150,7 +174,7 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
 }
 
 export default function DashboardProfileRoute() {
-  const { user, allowedFeatures } = useLoaderData<typeof loader>();
+  const { user, allowedFeatures, whatsapp } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -189,6 +213,7 @@ export default function DashboardProfileRoute() {
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">video_library</span>
             Creator profile
           </Link> : null}
+          {whatsapp ? <a href="#whatsapp-updates" className="inline-flex min-h-11 items-center rounded-full border border-[var(--workspace-line)] bg-white/55 px-4 text-sm font-bold text-[#30445a] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7157ed]">WhatsApp updates</a> : null}
         </nav>
 
         <section id="account-profile" className="neo-workspace__panel scroll-mt-28 rounded-[26px] p-5 sm:p-7" aria-labelledby="profile-settings-title">
@@ -287,8 +312,44 @@ export default function DashboardProfileRoute() {
           </Form>
         </section>
 
+        {whatsapp ? <WhatsAppPreferences phone={whatsapp.phone} enabled={whatsapp.enabled} /> : null}
+
       </div>
     </WorkspaceShell>
+  );
+}
+
+function WhatsAppPreferences({ phone, enabled }: { phone: string; enabled: boolean }) {
+  const preference = useFetcher<typeof action>();
+  const saving = preference.state !== "idle";
+
+  return (
+    <section id="whatsapp-updates" className="neo-workspace__panel mt-5 scroll-mt-28 rounded-[26px] p-5 sm:p-7" aria-labelledby="whatsapp-title">
+      <h2 id="whatsapp-title" className="neo-workspace__module-title site-section-title">WhatsApp updates</h2>
+      <p className="neo-workspace__module-copy mt-1">Get payment confirmations and a message when a video is ready for review.</p>
+      {preference.data?.error ? <p className="mt-3 text-sm font-bold text-red-700" role="alert">{preference.data.error}</p> : null}
+      {preference.data?.success ? <p className="mt-3 text-sm font-bold text-emerald-700" role="status">{preference.data.success}</p> : null}
+      {enabled ? (
+        <preference.Form method="post" className="mt-4 grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+          <p className="text-sm font-semibold neo-ink">Updates are on for {phone}.</p>
+          <button className="neo-workspace__secondary-action min-h-11 rounded-xl px-4 text-sm font-bold disabled:opacity-60" name="intent" value="whatsapp-disable" disabled={saving}>Turn off WhatsApp updates</button>
+        </preference.Form>
+      ) : (
+        <preference.Form method="post" className="mt-4 grid gap-3">
+          <input type="hidden" name="intent" value="whatsapp-enable" />
+          <label className="grid max-w-sm gap-2 text-sm font-bold neo-ink">
+            Your WhatsApp number
+            <input className="neo-workspace__profile-input h-12 w-full rounded-xl px-4 text-sm outline-none" name="whatsappPhone" type="tel" maxLength={32} autoComplete="tel" required defaultValue={phone} aria-describedby="whatsapp-phone-hint" />
+            <span id="whatsapp-phone-hint" className="neo-muted text-xs font-medium">Include your country code, such as +880.</span>
+          </label>
+          <label className="flex min-h-11 items-center gap-3 text-sm neo-ink">
+            <input className="h-4 w-4 shrink-0" type="checkbox" name="whatsappConsent" value="yes" required />
+            I agree to receive EdiCut order and project updates on my WhatsApp number.
+          </label>
+          <button type="submit" className="neo-workspace__profile-submit min-h-11 rounded-xl px-4 text-sm font-bold disabled:opacity-60 sm:justify-self-start" disabled={saving}>Enable WhatsApp updates</button>
+        </preference.Form>
+      )}
+    </section>
   );
 }
 

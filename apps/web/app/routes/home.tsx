@@ -198,8 +198,8 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 
   const homeHowToSchema = createHowToStructuredData({
     name: "How to get your video edited with EdiCut",
-    description: "Choose a video editing plan, share your raw footage link, and review your first cut within 48 hours.",
-    totalTime: "PT48H",
+    description: "Choose a video editing plan, share your raw footage link, and review your first cut within 24 hours.",
+    totalTime: "PT24H",
     steps: workflow.map(([, name, text]) => ({ name, text })),
   });
 

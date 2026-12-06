@@ -27,7 +27,7 @@ if (!args.length || args.includes("--help")) {
     await fs.mkdir(output, { mode: 0o700 }); // Refuse to overwrite an existing export.
     const dump = await fs.open(path.join(output, "data.sql"), "wx", 0o600);
     const db = postgres(target.toString(), { max: 1, prepare: false, onnotice: () => {} });
-    const manifest = { schemaVersion: 1, snapshotAt: "", ticketSequence: 0, complete: false, tables: {}, sqlSha256: "" };
+    const manifest = { schemaVersion: 1, managerDirectChat: true, snapshotAt: "", ticketSequence: 0, complete: false, tables: {}, sqlSha256: "" };
     const sqlHash = createHash("sha256");
     const write = async statement => { const line = `${statement}\n`; sqlHash.update(line); await dump.write(line); };
     try {

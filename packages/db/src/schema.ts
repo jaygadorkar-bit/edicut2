@@ -50,6 +50,26 @@ export const adminUsers = pgTable("admin_users", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const whatsappNotificationPreferences = pgTable("whatsapp_notification_preferences", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  phone: varchar("phone", { length: 16 }).notNull(),
+  optedInAt: timestamp("opted_in_at", { withTimezone: true }).defaultNow().notNull(),
+  optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
+}, table => [
+  check("whatsapp_notification_preferences_phone_check", sql`${table.phone} ~ '^[+][1-9][0-9]{6,14}$'`),
+  index("whatsapp_notification_preferences_phone_idx").on(table.phone).where(sql`${table.optedOutAt} IS NULL`),
+]).enableRLS();
+
+export const whatsappNotificationSends = pgTable("whatsapp_notification_sends", {
+  eventKey: varchar("event_key", { length: 90 }).primaryKey(),
+  reservedAt: timestamp("reserved_at", { withTimezone: true }).defaultNow().notNull(),
+  messageId: varchar("message_id", { length: 255 }),
+  status: varchar("status", { length: 12 }).notNull().default("reserved"),
+}, table => [
+  check("whatsapp_notification_sends_status_check", sql`${table.status} IN ('reserved', 'accepted', 'unknown')`),
+  index("whatsapp_notification_sends_reserved_at_idx").on(table.reservedAt),
+]).enableRLS();
+
 /** Per-admin read state for admin workspace events, keyed by event and viewer. */
 export const adminWorkspaceEventReads = pgTable("admin_workspace_event_reads", {
   eventId: varchar("event_id", { length: 180 }).notNull(),
@@ -137,16 +157,19 @@ export const chatRooms = pgTable("chat_rooms", {
   clientId: uuid("client_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   kind: varchar("kind", { length: 16 }).notNull(),
   managerId: uuid("manager_id").references(() => users.id, { onDelete: "set null" }),
+  directManagerId: uuid("direct_manager_id"),
   lastMessageAt: timestamp("last_message_at", { withTimezone: true, precision: 3 }),
   lastMessagePreview: varchar("last_message_preview", { length: 180 }),
   createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).defaultNow().notNull(),
 }, table => [
   uniqueIndex("chat_rooms_manager_client_idx").on(table.clientId).where(sql`${table.kind} = 'manager'`),
+  uniqueIndex("chat_rooms_direct_pair_idx").on(table.clientId, table.directManagerId).where(sql`${table.directManagerId} IS NOT NULL`),
   index("chat_rooms_client_updated_idx").on(table.clientId, table.updatedAt),
   index("chat_rooms_manager_updated_idx").on(table.managerId, table.updatedAt),
   index("chat_rooms_updated_idx").on(table.updatedAt),
   check("chat_rooms_kind_check", sql`${table.kind} IN ('manager', 'support') AND (${table.kind} = 'manager' OR ${table.managerId} IS NULL)`),
+  check("chat_rooms_direct_kind_check", sql`${table.directManagerId} IS NULL OR ${table.kind} = 'support'`),
 ]);
 
 // The Supabase-backed assignment is the source of truth for which client
@@ -729,6 +752,7 @@ export const projectMessages = pgTable("project_messages", {
   authorName: varchar("author_name", { length: 120 }).notNull(),
   authorRole: varchar("author_role", { length: 24 }).notNull(),
   body: text("body").notNull(),
+  voice: jsonb("voice").$type<{ driveFileId: string; mime: string; bytes: number; durationMs: number; digest: string } | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, table => [
   index("project_messages_project_created_idx").on(table.projectId, table.createdAt, table.id),

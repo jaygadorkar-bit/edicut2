@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 const serviceBenefits = [
-  "48-hour first-cut target",
+  "24-hour turnaround time",
   "Custom dashboard for all your videos",
   "Free thumbnail with every video",
   "Full refund within 14 days if you’re not satisfied",

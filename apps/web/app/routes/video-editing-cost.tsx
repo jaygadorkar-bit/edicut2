@@ -20,7 +20,7 @@ import "../styles/services.css";
 const costFaqs = [
   {
     question: "How much does YouTube video editing cost per video?",
-    answer: "Short-form edits (Shorts, Reels, TikTok) typically cost far less than long-form 10–20 minute YouTube videos. On EdiCut, single-video packages have clear upfront pricing with a free custom thumbnail and 48-hour first-cut target.",
+    answer: "Short-form edits (Shorts, Reels, TikTok) typically cost far less than long-form 10–20 minute YouTube videos. On EdiCut, single-video packages have clear upfront pricing with a free custom thumbnail and 24-hour first-cut target.",
   },
   {
     question: "When is a monthly video editing plan cheaper than paying per video?",

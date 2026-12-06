@@ -294,7 +294,7 @@ describe("pre-cut messages and timestamped files", () => {
           element: (
             <ProjectReviewWorkspace
               data={{ ...awaitingData, ...override }}
-              mediaUrl={() => "/media"}
+              mediaUrl={(id) => `/api/project-reviews/project?media=${id}`}
               onAction={send}
               onVersion={() => {}}
             />
@@ -304,7 +304,24 @@ describe("pre-cut messages and timestamped files", () => {
       await act(async () => root.render(createElement(RouterProvider, { router })));
     };
 
-    await renderAwaiting();
+    await renderAwaiting({
+      storage: { provider: "google_drive", connected: true, maxBytes: 1000 },
+      projectMessages: [
+        {
+          id: "33333333-3333-4333-8333-333333333333",
+          projectId: "project",
+          actorKey: "user:client",
+          authorName: "Client",
+          authorRole: "customer",
+          body: "Voice message",
+          voice: { mime: "audio/webm", bytes: 512, durationMs: 3000 },
+          createdAt: "2026-12-06T12:15:00.000Z",
+        },
+      ],
+    });
+    expect(host.querySelector('button[aria-label="Record instructions"]')).toBeTruthy();
+    const audioEl = host.querySelector<HTMLAudioElement>('audio[aria-label="Voice message from Client"]');
+    expect(audioEl?.getAttribute("src")).toContain("projectVoice=33333333-3333-4333-8333-333333333333");
     const msgInput = host.querySelector<HTMLTextAreaElement>("#project-message-body")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
@@ -394,5 +411,91 @@ describe("pre-cut messages and timestamped files", () => {
     expect(host.textContent).not.toContain("c98ad1ad-dc52-499a-9c77-ef1fbb2301fa");
     expect(host.textContent).not.toContain("Not provided (optional)");
     expect(host.textContent).not.toContain("Uses one purchased video credit");
+  });
+
+  it("hides Timestamped automatically while recording and supports Cancel or Send voice message", async () => {
+    const send = vi.fn(async () => ({ success: "Message sent." }));
+    const stopTrack = vi.fn();
+    let activeRecorder: {
+      state: string;
+      mimeType: string;
+      ondataavailable?: (e: { data: Blob }) => void;
+      onstop?: () => void;
+      start: () => void;
+      stop: () => void;
+    } | null = null;
+
+    class MockMediaRecorder {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable?: (e: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {
+        this.state = "recording";
+        activeRecorder = this;
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(32)], { type: "audio/webm" }) });
+        this.onstop?.();
+      }
+    }
+
+    vi.stubGlobal("MediaRecorder", MockMediaRecorder);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn(async () => ({
+          getTracks: () => [{ stop: stopTrack }],
+          getAudioTracks: () => [{ addEventListener: vi.fn() }],
+        })),
+      },
+    });
+
+    const router = createMemoryRouter([
+      {
+        path: "/",
+        element: (
+          <ProjectReviewWorkspace
+            data={{
+              ...data,
+              versions: [],
+              selectedVersionId: null,
+              storage: { provider: "google_drive", connected: true, maxBytes: 1000 },
+            }}
+            mediaUrl={(id) => `/api/project-reviews/project?media=${id}`}
+            onAction={send}
+            onVersion={() => {}}
+          />
+        ),
+      },
+    ]);
+    await act(async () => root.render(createElement(RouterProvider, { router })));
+
+    expect(host.textContent).toContain("Timestamped automatically");
+    const micBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Record instructions"]')!;
+    await act(async () => micBtn.click());
+
+    expect(activeRecorder?.state).toBe("recording");
+    expect(host.textContent).not.toContain("Timestamped automatically");
+    const cancelBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Cancel recording"]');
+    const sendVoiceBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Send voice message"]');
+    expect(cancelBtn).toBeTruthy();
+    expect(sendVoiceBtn).toBeTruthy();
+
+    await act(async () => cancelBtn!.click());
+    expect(send).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Timestamped automatically");
+
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Record instructions"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Send voice message"]')!.click());
+    expect(send).toHaveBeenCalledTimes(1);
+    const submitted = send.mock.calls[0][0] as FormData;
+    expect(submitted.get("intent")).toBe("add-project-message");
+    expect(submitted.get("voice")).toBeInstanceOf(File);
+    expect(Number(submitted.get("voiceDurationMs"))).toBeGreaterThan(0);
+
+    vi.unstubAllGlobals();
   });
 });

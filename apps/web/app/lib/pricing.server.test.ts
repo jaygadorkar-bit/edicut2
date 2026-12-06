@@ -38,7 +38,7 @@ describe("configured public editing catalog", () => {
       [24, { minimum: 4, maximum: 6 }], [24, { minimum: 8, maximum: 12 }], [24, { minimum: 16, maximum: 24 }],
     ]);
     expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "monthly").map((item) => [item.regularPrice, item.basePrice, item.saleDiscountPercent])).toEqual([
-      [2149, 1719.2, 20], [900, 720, 20], [1800, 1440, 20],
+      [500, 400, 20], [900, 720, 20], [1800, 1440, 20],
     ]);
     expect(configuredPublicEditingPackages(defaultPricingPackages).filter((item) => item.packageType === "single").map((item) => [item.regularPrice, item.basePrice, item.saleDiscountPercent])).toEqual([
       [25, 20, 20], [100, 80, 20], [250, 200, 20],
@@ -108,7 +108,7 @@ describe("configured public editing catalog", () => {
 
     expect(packages).toHaveLength(6);
     expect(packages.map((item) => item.slug)).toEqual(["creator", "creator-plus", "creator-pro", "short-form-video-editing", "single-creator", "single-feature"]);
-    expect(packages.map((item) => item.price)).toEqual(["$2,149", "$900", "$1,800", "$25", "$100", "$250"]);
+    expect(packages.map((item) => item.price)).toEqual(["$500", "$900", "$1,800", "$25", "$100", "$250"]);
     expect(packages[0]).toMatchObject({ packageType: "monthly", editingHoursPerMonth: 96, editingHoursPerWorkday: 4, turnaround: "4 editing hours per workday across 24 working days" });
     expect(packages.find((item) => item.slug === "creator-plus")?.active).toBe(false);
     expect(packages.find((item) => item.slug === "creator-plus")?.features).not.toContain("Old package feature");
@@ -161,7 +161,7 @@ describe("configured public editing catalog", () => {
     const packages = await getPricingPackages(null);
 
     expect(packages.map((item) => item.slug)).toEqual(order);
-    expect(packages.find((item) => item.slug === "creator")?.price).toBe("$2,149");
+    expect(packages.find((item) => item.slug === "creator")?.price).toBe("$500");
     expect(packages.find((item) => item.slug === "single-creator")?.price).toBe("$239");
     expect(configuredPublicEditingPackages(packages).map((item) => item.slug)).toEqual(order);
   });

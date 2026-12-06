@@ -27,12 +27,12 @@ describe("Premium SEO tools", () => {
     const high = evaluateSeoContentScore({
       path: "/services/youtube-video-editing",
       title: "YouTube Video Editing Service for Creators | EdiCut",
-      description: "Looking for a YouTube video editing service? EdiCut edits tutorials, vlogs, and podcasts with a 48-hour first cut and free custom thumbnail.",
+      description: "Looking for a YouTube video editing service? EdiCut edits tutorials, vlogs, and podcasts with a 24-hour first cut and free custom thumbnail.",
       focusKeyword: "YouTube video editing",
       canonicalUrl: "https://edicut.com/services/youtube-video-editing",
       indexable: true,
       socialTitle: "YouTube Video Editing Service | EdiCut",
-      socialDescription: "Professional YouTube video editing with 48-hour turnaround.",
+      socialDescription: "Professional YouTube video editing with 24-hour turnaround.",
       socialImageUrl: "https://edicut.com/images/edicut-homepage-share-2026.png",
     });
     expect(high.score).toBe(100);
@@ -91,14 +91,14 @@ describe("Premium SEO tools", () => {
     const howTo = createHowToStructuredData({
       name: "How to edit with EdiCut",
       description: "Three simple steps.",
-      totalTime: "PT48H",
+      totalTime: "PT24H",
       steps: [
         { name: "Choose plan", text: "Pick a plan." },
         { name: "Share footage", text: "Send link." },
       ],
     });
     expect(howTo["@type"]).toBe("HowTo");
-    expect(howTo.totalTime).toBe("PT48H");
+    expect(howTo.totalTime).toBe("PT24H");
     expect(howTo.step).toHaveLength(2);
     expect(howTo.step[1].position).toBe(2);
   });

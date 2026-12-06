@@ -1,4 +1,7 @@
 import { fetchWithTimeout } from "@edicut/shared/server-fetch";
+import type { DatabaseClient } from "@edicut/db/client";
+import { getTelegramTemplate } from "./telegram-templates.server";
+import { renderTelegramTemplate, TELEGRAM_INBOX_LABEL, TELEGRAM_TEMPLATE_EVENTS, type TelegramTemplate, type TelegramTemplateKey, type TelegramTemplateValues } from "./telegram-templates";
 
 const TELEGRAM_API_TIMEOUT_MS = 5_000;
 
@@ -53,26 +56,44 @@ function formatAmount(amountCents: number, currency: string) {
   return `${currencyCode} ${amount}`;
 }
 
-export function formatTelegramOrderNotice(order: TelegramOrderNotice) {
+function renderTelegramNotice(key: TelegramTemplateKey, template: TelegramTemplate, values: TelegramTemplateValues) {
+  if (!template.enabled) return null;
+  const message = renderTelegramTemplate(key, template, values);
+  const body = message.body.map(({ text, style }) => {
+    const escaped = escapeHtml(text);
+    if (style === "code") return `<code>${escaped}</code>`;
+    if (style === "bold") return `<b>${escaped}</b>`;
+    return escaped;
+  }).join("");
+  return `<b>${escapeHtml(message.title)}</b>\n${body}`;
+}
+
+export function formatTelegramOrderNotice(order: TelegramOrderNotice, template?: TelegramTemplate) {
   if (!order.orderId || !order.summary || !Number.isSafeInteger(order.amountCents) || order.amountCents < 0) {
     return null;
   }
 
-  const kindLabel = order.kind === "project" ? "project request" : order.kind === "single" ? "single-video order request" : "monthly package order request";
-  const amountLabel = order.kind === "project" ? "Estimate" : "Amount due";
-  const status = order.kind === "project" ? "Quote requested" : "Awaiting payment";
+  const amount = formatAmount(order.amountCents, order.currency);
+  if (order.kind !== "project") {
+    return renderTelegramNotice(order.kind, template ?? TELEGRAM_TEMPLATE_EVENTS[order.kind].defaultTemplate, {
+      order_id: order.orderId,
+      summary: order.summary,
+      amount,
+    });
+  }
   return [
-    `🛍️ <b>New EdiCut ${kindLabel}</b>`,
+    "🛍️ <b>New EdiCut project request</b>",
     `Order: <code>${escapeHtml(order.orderId)}</code>`,
     `Details: ${escapeHtml(order.summary)}`,
-    `${amountLabel}: <b>${escapeHtml(formatAmount(order.amountCents, order.currency))}</b>`,
-    `Status: ${status}`,
+    `Estimate: <b>${escapeHtml(amount)}</b>`,
+    "Status: Quote requested",
   ].join("\n");
 }
 
 export function formatTelegramContactInquiryNotice(
   inquiry: TelegramContactInquiryNotice,
   appUrl = "https://edicut.com",
+  template: TelegramTemplate = TELEGRAM_TEMPLATE_EVENTS.inquiry.defaultTemplate,
 ) {
   const messageId = inquiry.messageId.trim();
   if (!messageId || messageId.length > 64) return null;
@@ -86,20 +107,25 @@ export function formatTelegramContactInquiryNotice(
     return null;
   }
 
-  return [
-    "📬 <b>New EdiCut contact inquiry</b>",
-    `Reference: <code>${escapeHtml(messageId)}</code>`,
-    `<a href="${escapeHtml(inboxUrl.toString())}">Open the admin inbox</a>`,
-  ].join("\n");
+  const message = renderTelegramNotice("inquiry", template, { reference: messageId });
+  return message ? `${message}\n<a href="${escapeHtml(inboxUrl.toString())}">${TELEGRAM_INBOX_LABEL}</a>` : null;
 }
 
-async function sendTelegramText(env: Record<string, string | undefined>, text: string | null, failureLabel: string) {
+function telegramDestination(env: Record<string, string | undefined>) {
   const token = env.TELEGRAM_BOT_TOKEN?.trim();
   const chatId = env.TELEGRAM_CHAT_ID?.trim();
   const validChatId = chatId && (/^-?\d+$/.test(chatId) || /^@[A-Za-z0-9_]{5,32}$/.test(chatId));
-  if (!token || !/^[0-9]+:[A-Za-z0-9_-]+$/.test(token) || !validChatId || !text) {
-    return false;
-  }
+  return token && /^[0-9]+:[A-Za-z0-9_-]+$/.test(token) && chatId && validChatId ? { token, chatId } : null;
+}
+
+export function isTelegramNotificationConfigured(context?: RuntimeContext) {
+  return Boolean(telegramDestination(runtimeEnvironment(context)));
+}
+
+async function sendTelegramText(env: Record<string, string | undefined>, text: string | null, failureLabel: string) {
+  const destination = telegramDestination(env);
+  if (!destination || !text) return false;
+  const { token, chatId } = destination;
 
   try {
     const response = await fetchWithTimeout(
@@ -132,39 +158,41 @@ async function sendTelegramText(env: Record<string, string | undefined>, text: s
 export function sendTelegramOrderNotice(
   env: Record<string, string | undefined>,
   order: TelegramOrderNotice,
+  template?: TelegramTemplate,
 ) {
-  return sendTelegramText(env, formatTelegramOrderNotice(order), "Telegram order notification");
+  return sendTelegramText(env, formatTelegramOrderNotice(order, template), "Telegram order notification");
 }
 
 export function sendTelegramContactInquiryNotice(
   env: Record<string, string | undefined>,
   inquiry: TelegramContactInquiryNotice,
+  template?: TelegramTemplate,
 ) {
   return sendTelegramText(
     env,
-    formatTelegramContactInquiryNotice(inquiry, env.APP_URL?.trim() || "https://edicut.com"),
+    formatTelegramContactInquiryNotice(inquiry, env.APP_URL?.trim() || "https://edicut.com", template),
     "Telegram contact inquiry notification",
   );
 }
 
-export function queueTelegramOrderNotice(context: RuntimeContext, order: TelegramOrderNotice) {
+function queueTelegramNotice(context: RuntimeContext, send: (env: Record<string, string | undefined>) => Promise<boolean>) {
   const env = runtimeEnvironment(context);
-  const delivery = sendTelegramOrderNotice(env, order);
+  if (!telegramDestination(env)) return;
+  const delivery = send(env).catch(() => {
+    // A settings failure must not override a disabled template or block a submission.
+    console.error("Telegram notification settings could not be loaded.");
+  });
   const executionContext = context.cloudflare?.ctx ?? context.cf?.ctx;
   if (executionContext?.waitUntil) {
     executionContext.waitUntil(delivery);
-  } else {
-    void delivery;
   }
 }
 
-export function queueTelegramContactInquiryNotice(context: RuntimeContext, inquiry: TelegramContactInquiryNotice) {
-  const env = runtimeEnvironment(context);
-  const delivery = sendTelegramContactInquiryNotice(env, inquiry);
-  const executionContext = context.cloudflare?.ctx ?? context.cf?.ctx;
-  if (executionContext?.waitUntil) {
-    executionContext.waitUntil(delivery);
-  } else {
-    void delivery;
-  }
+export function queueTelegramOrderNotice(context: RuntimeContext, order: TelegramOrderNotice, db: DatabaseClient) {
+  queueTelegramNotice(context, async (env) => sendTelegramOrderNotice(env, order,
+    order.kind === "project" ? undefined : await getTelegramTemplate(db, order.kind, context)));
+}
+
+export function queueTelegramContactInquiryNotice(context: RuntimeContext, inquiry: TelegramContactInquiryNotice, db: DatabaseClient) {
+  queueTelegramNotice(context, async (env) => sendTelegramContactInquiryNotice(env, inquiry, await getTelegramTemplate(db, "inquiry", context)));
 }

@@ -33,7 +33,7 @@ describe("D1 chat message write batching", () => {
       users: [{ id: actorId, email: "alex@example.test", name: actor.name, role: actor.role, active: true, deletedAt: null, paid: true }], admins: [],
     }));
     await createD1ChatStore({ prepare, batch } as unknown as D1Database, authority).ensureClientChatRooms(actor);
-    expect(batch).toHaveBeenCalledOnce(); expect(batch.mock.calls[0][0]).toHaveLength(5);
+    expect(batch).toHaveBeenCalledOnce(); expect(batch.mock.calls[0][0]).toHaveLength(6);
     const repair = prepare.mock.calls.at(-1)! as unknown as [string];
     expect(repair[0]).toContain("chat_rooms.id IN (SELECT r.id");
     expect(repair[0]).toContain("r.client_id=?");

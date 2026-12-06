@@ -281,6 +281,20 @@
       "when": 1796510000000,
       "tag": "0039_project_source_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796563200000,
+      "tag": "0040_manager_direct_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796568738000,
+      "tag": "0041_whatsapp_notifications",
+      "breakpoints": true
     }
   ]
 }

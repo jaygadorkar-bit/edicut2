@@ -298,7 +298,7 @@ export function ProjectLibrary({
                           to={`${basePath}/${project.id}`}
                           className={`review-button ${review ? "review-button--primary" : ""}`}
                         >
-                          {review ? "Review cut" : "Open project"}
+                          {review ? "Review cut" : "View project"}
                           <ArrowRight size={15} aria-hidden="true" />
                         </Link>
                       ) : (
@@ -436,7 +436,7 @@ export function ProjectLibrary({
                     to={`${basePath}/${project.id}`}
                     className={`review-button ${review ? "review-button--primary" : ""}`}
                   >
-                    {review ? "Review latest cut" : "Open project"}
+                    {review ? "Review latest cut" : "View project"}
                     <ArrowRight size={15} aria-hidden="true" />
                   </Link> : !adminQueue ? <span className="review-button" aria-label="Project details unavailable">Project details unavailable</span> : null}
                   {reviewsEnabled ? <details className="project-card__brief">

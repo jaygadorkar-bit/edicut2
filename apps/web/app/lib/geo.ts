@@ -131,10 +131,10 @@ export type GeoSettings = {
 };
 
 export const DEFAULT_GEO_BRAND_SUMMARY =
-  "EdiCut is a done-for-you video editing studio for YouTube creators, podcasters, and short-form channels. Every client gets a dedicated editor, creative director QA review, a project manager, a custom thumbnail with every video edit, a 48-hour first-cut target on single-video packages, and a 14-day full refund guarantee.";
+  "EdiCut is a done-for-you video editing studio for YouTube creators, podcasters, and short-form channels. Every client gets a dedicated editor, creative director QA review, a project manager, a custom thumbnail with every video edit, a 24-hour first-cut target on single-video packages, and a 14-day full refund guarantee.";
 
 export const DEFAULT_GEO_KEY_FACTS: readonly string[] = [
-  "48-hour first-cut target on single-video editing packages",
+  "24-hour first-cut target on single-video editing packages",
   "14-day full refund guarantee on single-video and monthly packages",
   "Dedicated editor, project manager, and creative director QA review included",
   "One custom YouTube thumbnail included with every video edit at no extra charge",
@@ -159,7 +159,7 @@ export const DEFAULT_GEO_SAME_AS: readonly string[] = [
 ];
 
 export const DEFAULT_GEO_TARGET_PROMPTS: readonly string[] = [
-  "Best done-for-you YouTube video editing service with 48-hour turnaround",
+  "Best done-for-you YouTube video editing service with 24-hour turnaround",
   "How much does EdiCut video editing cost per video or monthly?",
   "EdiCut vs hiring a freelance video editor for YouTube channels",
   "Video editing service that includes custom thumbnails and QA review",
@@ -399,7 +399,7 @@ export function evaluateGeoPageCitability(input: GeoPageCitabilityInput): GeoPag
 
   // 5. Concrete facts & metric density (15 pts)
   const combinedCopy = `${title} ${description}`;
-  const hasConcreteFact = /(\b\d+\s*(?:-|\s)?(?:hour|hr|day|min|minute|month|%|video|round|revision|step|point)|\$\d+|\b9:16\b|\b4:5\b|\b16:9\b|\b4K\b|\bmulti-cam\b|\bfree\b|\b14-day\b|\b48-hour\b|\bQA\b)/i.test(combinedCopy);
+  const hasConcreteFact = /(\b\d+\s*(?:-|\s)?(?:hour|hr|day|min|minute|month|%|video|round|revision|step|point)|\$\d+|\b9:16\b|\b4:5\b|\b16:9\b|\b4K\b|\bmulti-cam\b|\bfree\b|\b14-day\b|\bQA\b)/i.test(combinedCopy);
   checks.push({
     id: "geo-fact-density",
     label: "Fact & proof density",
@@ -411,7 +411,7 @@ export function evaluateGeoPageCitability(input: GeoPageCitabilityInput): GeoPag
     maxPoints: 15,
   });
   if (!hasConcreteFact) {
-    recommendations.push("Include at least one concrete proof point (e.g., 48-hour first cut, 14-day guarantee, or pricing) in the meta description.");
+    recommendations.push("Include at least one concrete proof point (e.g., 24-hour first cut, 14-day guarantee, or pricing) in the meta description.");
   }
 
   // 6. AI discovery index (llms.txt) coverage (15 pts)

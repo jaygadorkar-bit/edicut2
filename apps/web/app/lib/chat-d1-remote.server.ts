@@ -1,6 +1,9 @@
+type DevChatD1 = D1Database & { supportsManagerChat?: () => Promise<boolean> };
+const devChatSchemas = new Map<string, { expiresAt: number; ready: Promise<boolean> }>();
+
 /** Node development only. The live Worker uses its native CHAT_D1 binding,
  * with no management token in the deployed environment. */
-export function createRemoteChatD1(account: string, database: string, token: string): D1Database {
+export function createRemoteChatD1(account: string, database: string, token: string): DevChatD1 {
   if (!/^[0-9a-f]{32}$/.test(account) || !/^[0-9a-f-]{36}$/.test(database) || !token) throw new Error("Development D1 configuration is unavailable");
   type Query = { sql: string; params: unknown[] };
   const statements = new WeakMap<object, Query>();
@@ -26,15 +29,26 @@ export function createRemoteChatD1(account: string, database: string, token: str
     statements.set(statement, { sql, params });
     return statement;
   }
-  return { prepare, batch: (batch: D1PreparedStatement[]) => execute(batch.map(statement => {
+  function supportsManagerChat() {
+    const key = `${account}/${database}`;
+    const cached = devChatSchemas.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.ready;
+    // Localhost can point at a deployed database that has yet to receive the migration.
+    const ready = prepare("PRAGMA table_info(chat_rooms)").all<{ name: string }>()
+      .then(result => result.results.some(column => column.name === "direct_manager_id"))
+      .catch(error => { devChatSchemas.delete(key); throw error; });
+    devChatSchemas.set(key, { ready, expiresAt: Date.now() + 60_000 });
+    return ready;
+  }
+  return { prepare, supportsManagerChat, batch: (batch: D1PreparedStatement[]) => execute(batch.map(statement => {
     const query = statements.get(statement); if (!query) throw new Error("Foreign D1 development statement"); return query;
-  })) } as D1Database;
+  })) } as DevChatD1;
 }
 
 export function chatEnvironment(context?: unknown): Record<string, unknown> {
   return (context as { cf?: { env?: Record<string, unknown> } } | undefined)?.cf?.env ?? globalThis.process?.env ?? {};
 }
-export function chatD1Binding(context?: unknown): D1Database | undefined {
+export function chatD1Binding(context?: unknown): DevChatD1 | undefined {
   const env = chatEnvironment(context);
   if (env.CHAT_D1 && typeof (env.CHAT_D1 as D1Database).prepare === "function") return env.CHAT_D1 as D1Database;
   if (globalThis.process?.env?.NODE_ENV === "development" && env.CHAT_D1_REMOTE === "true") return createRemoteChatD1(String(env.CLOUDFLARE_ACCOUNT_ID ?? ""), String(env.CHAT_D1_DATABASE_ID ?? ""), String(env.CLOUDFLARE_CHAT_DEV_API_TOKEN ?? ""));

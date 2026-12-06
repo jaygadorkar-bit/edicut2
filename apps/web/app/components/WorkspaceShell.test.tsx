@@ -31,6 +31,7 @@ describe("workspace shell header", () => {
     expect(html).toContain('href="/site/node-logmin/marketing-time"');
     expect(html).toContain("Marketing Time");
     expect(html).toContain('href="/site/node-logmin/mail-templates"');
+    expect(html).toContain('href="/site/node-logmin/telegram-templates"');
     expect(html).toContain("Mail templates");
   });
 

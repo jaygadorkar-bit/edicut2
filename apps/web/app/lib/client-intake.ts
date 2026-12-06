@@ -10,7 +10,7 @@ export type CreatorProfile = Partial<Record<keyof typeof CREATOR_PROFILE_TEXT_FI
 export const PROJECT_TYPE_OPTIONS = ["Video", "Reel"] as const;
 export type ProjectType = (typeof PROJECT_TYPE_OPTIONS)[number];
 export const DELIVERY_SPEED_OPTIONS = [
-  { value: "48h", label: "Standard (48 hours)", hours: 48 },
+  { value: "standard24h", label: "Standard (24 hours)", hours: 24 },
   { value: "24h", label: "Ultra fast delivery (24 hours)", hours: 24 },
 ] as const;
 export type ProjectBrief = {
@@ -91,9 +91,9 @@ export function inferCreatorPlatform(urlValue: string) {
   return match?.[1] ?? "Website";
 }
 // A date-only request represents the start of that day in the service timezone.
-// Round up so even its earliest delivery time is at least 48 elapsed hours away.
+// Round up so even its earliest delivery time is at least 24 elapsed hours away.
 export function earliestProjectDeliveryDate(now = new Date()) {
-  const cutoff = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  const cutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(cutoff);
   const part = (type: string) => parts.find(value => value.type === type)!.value;
   const date = `${part("year")}-${part("month")}-${part("day")}`;

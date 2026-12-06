@@ -11,12 +11,12 @@ const roomId = "20000000-0000-4000-8000-000000000002", messageId = "30000000-000
 const admin = { id: "admin", key: "admin:admin", role: "admin", admin: true, name: "Admin" };
 const file = { publicId: "fixture", name: "brief.pdf", mime: "application/pdf", bytes: 100 };
 const room = { id: roomId, kind: "support", clientActive: true, ticket: { status: "closed" } };
-let store: { getChatRoom: ReturnType<typeof vi.fn>; changeChatMessage: ReturnType<typeof vi.fn>; removeChatAttachment: ReturnType<typeof vi.fn>; finishChatAttachmentCleanup: ReturnType<typeof vi.fn>; chatRecipients: ReturnType<typeof vi.fn> };
+let store: { getChatRoom: ReturnType<typeof vi.fn>; changeChatMessage: ReturnType<typeof vi.fn>; removeChatAttachment: ReturnType<typeof vi.fn>; finishChatAttachmentCleanup: ReturnType<typeof vi.fn>; chatRecipients: ReturnType<typeof vi.fn>; markChatRead: ReturnType<typeof vi.fn> };
 beforeEach(() => {
   vi.resetAllMocks();
   store = { getChatRoom: vi.fn().mockResolvedValue(room), changeChatMessage: vi.fn().mockResolvedValue({ id: messageId, body: "", deletedAt: "2026-10-23", attachment: file }),
     removeChatAttachment: vi.fn().mockResolvedValue({ message: { id: messageId, body: "Keep this", attachment: null, deletedAt: null }, attachment: file }),
-    finishChatAttachmentCleanup: vi.fn(), chatRecipients: vi.fn().mockResolvedValue([admin.key]) };
+    finishChatAttachmentCleanup: vi.fn(), chatRecipients: vi.fn().mockResolvedValue([admin.key]), markChatRead: vi.fn() };
   mocks.actor.mockResolvedValue({ actor: admin, db: {} }); mocks.store.mockReturnValue(store);
   mocks.limit.mockResolvedValue("allowed"); mocks.cleanup.mockResolvedValue(false);
 });
@@ -45,6 +45,17 @@ it("rejects attachment moderation from a non-admin even if its role string says 
 });
 it("does not give administrators editing access to closed ticket messages", async () => {
   expect((await run("edit")).status).toBe(403); expect(store.changeChatMessage).not.toHaveBeenCalled();
+});
+it("allows admin unread tracking without publishing activity or changing a manager chat", async () => {
+  store.getChatRoom.mockResolvedValue({ ...room, kind: "direct", ticket: null });
+  for (const intent of ["edit", "delete", "remove-attachment", "typing"]) {
+    expect((await run(intent)).status).toBe(403);
+  }
+  expect((await run("read")).status).toBe(200);
+  expect(store.markChatRead).toHaveBeenCalledWith(admin, roomId, messageId);
+  expect(store.changeChatMessage).not.toHaveBeenCalled();
+  expect(store.removeChatAttachment).not.toHaveBeenCalled();
+  expect(mocks.notify).not.toHaveBeenCalled();
 });
 it("rejects cross-site and malformed mutation requests before deleting anything", async () => {
   expect((await run("delete", "https://attacker.example")).status).toBe(403);

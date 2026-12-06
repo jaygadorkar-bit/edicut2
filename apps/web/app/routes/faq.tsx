@@ -39,7 +39,7 @@ const allFaqs = [
   {
     category: "Workflow",
     question: "What is your turnaround time for first cuts and revisions?",
-    answer: "Single-video packages have a 48-hour first-cut target after the brief, footage access, and payment are confirmed. We agree timing for larger or custom projects before editing starts. Send revision feedback as timestamped notes; revision timing depends on the agreed scope.",
+    answer: "Single-video packages have a 24-hour first-cut target after the brief, footage access, and payment are confirmed. We agree timing for larger or custom projects before editing starts. Send revision feedback as timestamped notes; revision timing depends on the agreed scope.",
   },
   {
     category: "Pricing",

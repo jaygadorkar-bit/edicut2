@@ -90,9 +90,9 @@ const comparisonRows = [
   },
   {
     feature: "First-cut turnaround",
-    agency: "5–7 business days (extra fee for 48h rush)",
+    agency: "5–7 business days (rush delivery may cost extra)",
     diy: "Hours of your own nights & weekends",
-    edicut: "48-hour first cut included standard",
+    edicut: "24-hour first cut included standard",
   },
   {
     feature: "Who edits your Reels",

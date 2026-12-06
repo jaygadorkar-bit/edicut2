@@ -980,8 +980,9 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
     if (!expectedUpdatedAt) return { error: "This project changed while you were reviewing it. Refresh and try again." };
     if (status === "review" && !reviewUrl) return { error: "Add the HTTPS preview link before moving a project to customer review." };
     try {
+      let reviewId: string | undefined;
       if (status === "review" && reviewUrl) {
-        const result = await db.execute(sql`
+        const result = await db.execute<{ id: string }>(sql`
           WITH updated AS (
             UPDATE workspace_projects
             SET status = ${status}, updated_at = now()
@@ -994,7 +995,8 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
           FROM updated
           RETURNING id
         `);
-        if (!hasReturnedRows(result)) return { error: "This project changed while you were reviewing it. Refresh and try again." };
+        reviewId = result[0]?.id;
+        if (!reviewId) return { error: "This project changed while you were reviewing it. Refresh and try again." };
       } else {
         const [updated] = await db.update(workspaceProjects)
           .set({ status, updatedAt: new Date() })
@@ -1018,6 +1020,7 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
           notifyProjectLifecycleEvent(db, context, {
             projectId,
             event: "video_ready_for_review",
+            reviewId,
             versionTitle: "Review cut",
           }),
         );

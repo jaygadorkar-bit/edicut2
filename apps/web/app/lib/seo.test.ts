@@ -197,7 +197,7 @@ describe("SEO helpers", () => {
   });
 
   it("builds FAQPage and BreadcrumbList JSON-LD structures", () => {
-    const faqSchema = createFaqStructuredData([{ question: "How fast?", answer: "48 hours." }]);
+    const faqSchema = createFaqStructuredData([{ question: "How fast?", answer: "24 hours." }]);
     expect(faqSchema["@type"]).toBe("FAQPage");
     expect(faqSchema.mainEntity).toHaveLength(1);
 

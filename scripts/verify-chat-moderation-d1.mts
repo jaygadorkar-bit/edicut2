@@ -17,7 +17,7 @@ let checks=0;const check=(value:unknown,label:string)=>{assert.ok(value,label);c
 const denied=async(run:()=>Promise<unknown>,status:number)=>{await assert.rejects(run,error=>error instanceof Response&&error.status===status);checks++;};
 try{
  const db=await app.getD1Database("CHAT_D1") as D1Database;
- const statements=(await Promise.all(["0001_chat.sql","0002_chat_search.sql","0003_chat_room_search.sql"].map(name=>readFile(new URL(`../packages/db/d1/chat/${name}`,import.meta.url),"utf8")))).join("\n").split("\n").filter(line=>!line.trim().startsWith("--")).join(" ").split(";").map(s=>s.trim()).filter(Boolean);
+ const statements=(await Promise.all(["0001_chat.sql","0002_chat_search.sql","0003_chat_room_search.sql","0004_manager_direct_chat.sql"].map(name=>readFile(new URL(`../packages/db/d1/chat/${name}`,import.meta.url),"utf8")))).join("\n").split("\n").filter(line=>!line.trim().startsWith("--")).join(" ").split(";").map(s=>s.trim()).filter(Boolean);
  await db.batch(statements.map(statement=>db.prepare(statement)));
  const store=createD1ChatStore(db,async()=>structuredClone(source));
  await store.ensureClientChatRooms(admin);

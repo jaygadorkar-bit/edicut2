@@ -332,7 +332,7 @@ describe("payment-first checkout", () => {
     }));
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, expect.objectContaining({
       kind: "single", summary: "Single video edit: Creator Video", amountCents: 8000,
-    }));
+    }), expect.anything());
   });
 
   it("saves the standalone short-form edit at its 20% sale price with the correct one-video allowance", async () => {
@@ -349,7 +349,7 @@ describe("payment-first checkout", () => {
     }));
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, expect.objectContaining({
       kind: "single", summary: "Single video edit: Short-form Video", amountCents: 2000,
-    }));
+    }), expect.anything());
   });
 
   it("saves a Feature Video checkout at its 20% sale price", async () => {
@@ -458,7 +458,7 @@ describe("payment-first checkout", () => {
     expect(mocks.profileUpdateSet).not.toHaveBeenCalled();
     expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith({}, {
       orderId: "saved-id", kind: "subscription", summary: "Monthly editing package: Max", amountCents: 144000, currency: "USD",
-    });
+    }, expect.anything());
   });
 
   it("revalidates a coupon on save and does not trust posted discounts", async () => {
@@ -600,7 +600,7 @@ describe("payment-first checkout", () => {
       kind: "single",
       summary: expect.stringContaining("Card payment link requested"),
       amountCents: 8000,
-    }));
+    }), expect.anything());
   });
 
   it("rejects incomplete card billing details without updating the profile", async () => {

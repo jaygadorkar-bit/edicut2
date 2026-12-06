@@ -32,7 +32,7 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
     return {
       projectType: activeSlug === SHORT_FORM_PACKAGE_SLUG ? "Reel" : "Video",
       aspectRatio: activeSlug === SHORT_FORM_PACKAGE_SLUG ? "9:16" : "16:9",
-      resolution: "1080p", captions: "Burned-in", deadline: "48h",
+      resolution: "1080p", captions: "Burned-in", deadline: "standard24h",
       subscriptionId: hasBalance ? (purchases[0]?.id ?? "") : "",
       packageSlug: "",
       ...saved,
@@ -440,7 +440,7 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
           <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.aspectRatio || "16:9"}</span>
           <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.resolution || "1080p"}</span>
           <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.captions === "Burned-in" ? "Captions on" : values.captions || "Captions"}</span>
-          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.deadline === "24h" ? "24h ultra fast" : "48h standard"}</span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.deadline === "24h" ? "24h ultra fast" : "24h standard"}</span>
         </div>
       </div>
     </fieldset>

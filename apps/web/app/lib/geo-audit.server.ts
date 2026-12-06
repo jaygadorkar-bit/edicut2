@@ -349,7 +349,7 @@ async function auditGeoPage(path: string, fetchImpl: SeoAuditFetch, timeoutMs: n
   const bodyMatch = res.text.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i);
   const visibleText = stripTags((bodyMatch ? bodyMatch[1] : res.text).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " "));
   const wordCount = visibleText ? visibleText.split(/\s+/).filter(Boolean).length : 0;
-  const hasConcreteFacts = /(\b\d+\s*(?:-|\s)?(?:hour|hr|day|min|minute|month|%|video|revision)|\$\d+|\b14-day\b|\b48-hour\b)/i.test(visibleText);
+  const hasConcreteFacts = /(\b\d+\s*(?:-|\s)?(?:hour|hr|day|min|minute|month|%|video|revision)|\$\d+|\b14-day\b)/i.test(visibleText);
   const robotsMeta = extractMetaContent(res.text, "robots");
   const indexable = !/(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robotsMeta);
 

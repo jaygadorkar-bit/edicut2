@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
-  ArrowLeft,
   ArrowUp,
   ChevronRight,
   Circle,
@@ -32,13 +31,13 @@ import {
 import { FormSelect } from "./FormSelect";
 import { ReviewPlayer, type ReviewPlayerHandle } from "./ReviewPlayer";
 import { ReviewFeedback, type ReviewSubmit } from "./ReviewFeedback";
+import { ReviewVoiceRecorder, type ReviewVoiceDraft } from "./ReviewVoiceRecorder";
 import { ReviewUpload } from "./ReviewUpload";
 import { ProjectAssignment } from "./ProjectAssignment";
 import { AdminProjectPackageAssignment } from "./AdminProjectPackageAssignment";
 import { ProjectUploadAuditPanel } from "./ProjectUploadAuditPanel";
 import {
   projectBriefSections,
-  projectStatusLabel,
   validateReviewComment,
   type FrameAnnotation,
   type ProjectMessage,
@@ -91,11 +90,13 @@ function formatPreferredDeliveryLabel(rawValue: string | undefined, fallbackDate
   });
   const speed = isoMatch[2]?.trim();
   if (!speed) return formattedDate;
-  const shortSpeed = /24\s*hours/i.test(speed)
-    ? "24h ultra fast"
-    : /48\s*hours/i.test(speed)
-      ? "48h standard"
-      : speed;
+  const shortSpeed = /standard\s*\(\s*24\s*hours\s*\)/i.test(speed)
+    ? "24h standard"
+    : /24\s*hours/i.test(speed)
+      ? "24h ultra fast"
+      : /48\s*hours/i.test(speed)
+        ? "24h standard"
+        : speed;
   return `${formattedDate} · ${shortSpeed}`;
 }
 
@@ -179,6 +180,8 @@ export function ProjectReviewWorkspace({
   const [draftBody, setDraftBody] = useState("");
   const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
   const [projectMessageBody, setProjectMessageBody] = useState("");
+  const [projectVoice, setProjectVoice] = useState<ReviewVoiceDraft | null>(null);
+  const [projectRecording, setProjectRecording] = useState(false);
   const [localProjectMessages, setLocalProjectMessages] = useState<ProjectMessage[]>([]);
   const savedProjectMessages = useMemo(
     () => data.projectMessages ?? [],
@@ -262,29 +265,42 @@ export function ProjectReviewWorkspace({
   const inFlight = useRef(false),
     player = useRef<ReviewPlayerHandle | null>(null),
     composer = useRef<HTMLTextAreaElement>(null);
-  async function submitProjectMessage() {
+  async function submitProjectMessage(overrideVoice?: ReviewVoiceDraft | null) {
     const trimmed = projectMessageBody.trim();
-    if (!trimmed || busy) return;
+    const activeVoice = overrideVoice !== undefined ? overrideVoice : projectVoice;
+    if ((!trimmed && !activeVoice) || busy || (overrideVoice === undefined && projectRecording)) return;
     const messageId = crypto.randomUUID();
-    const optimistic: ProjectMessage = {
-      id: messageId,
-      projectId: project.id,
-      actorKey: actor.key,
-      authorName: actor.name,
-      authorRole: actor.role,
-      body: trimmed,
-      createdAt: new Date().toISOString(),
-    };
-    setLocalProjectMessages((current) => [...current, optimistic]);
+    const sentVoice = activeVoice;
+    const bodyText = trimmed || "Voice message";
+    if (!sentVoice) {
+      const optimistic: ProjectMessage = {
+        id: messageId,
+        projectId: project.id,
+        actorKey: actor.key,
+        authorName: actor.name,
+        authorRole: actor.role,
+        body: bodyText,
+        createdAt: new Date().toISOString(),
+      };
+      setLocalProjectMessages((current) => [...current, optimistic]);
+    }
     setProjectMessageBody("");
+    setProjectVoice(null);
     const form = new FormData();
     form.set("intent", "add-project-message");
     form.set("messageId", messageId);
-    form.set("body", trimmed);
+    form.set("body", bodyText);
+    if (sentVoice) {
+      form.set("voice", sentVoice.file);
+      form.set("voiceDurationMs", String(sentVoice.durationMs));
+    }
     const response = await submit(form);
     if (response.error) {
-      setLocalProjectMessages((current) => current.filter((item) => item.id !== messageId));
+      if (!sentVoice) {
+        setLocalProjectMessages((current) => current.filter((item) => item.id !== messageId));
+      }
       setProjectMessageBody(trimmed);
+      setProjectVoice(sentVoice);
     }
   }
   async function handleDirectFileUpload(selectedFiles: File[]) {
@@ -496,6 +512,14 @@ export function ProjectReviewWorkspace({
       </div>
     );
   }
+  const projectVoiceUrl = useCallback(
+    (messageId: string) =>
+      `${mediaUrl(messageId).replace(/([?&])media=[^&]*/, "$1projectVoice=" + encodeURIComponent(messageId))}`,
+    [mediaUrl],
+  );
+  const voiceAvailable = Boolean(
+    data.storage?.connected && data.storage.provider === "google_drive",
+  );
   function renderProjectMessagesThread() {
     return visibleProjectMessages.length ? (
       <div className="space-y-2.5">
@@ -533,6 +557,15 @@ export function ProjectReviewWorkspace({
                 ) : null}
               </div>
               <p className="review-comment__body">{msg.body}</p>
+              {msg.voice ? (
+                <audio
+                  className="review-comment__voice"
+                  controls
+                  preload="none"
+                  src={projectVoiceUrl(msg.id)}
+                  aria-label={`Voice message from ${msg.authorName}`}
+                />
+              ) : null}
             </article>
           );
         })}
@@ -716,15 +749,36 @@ export function ProjectReviewWorkspace({
               }
             }}
           >
-            <ArrowLeft size={16} />
             Projects
           </Link>
+          <ChevronRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
           <h1>{project.title}</h1>
-          <span className={`review-status review-status--${project.status}`}>
-            {projectStatusLabel(project.status)}
-          </span>
         </div>
         <div className="review-project-heading__actions">
+          <nav className="review-tabs" aria-label="Project sections">
+            {[
+              ["review", "Review", MessageSquare],
+              ["brief", "Brief", ClipboardList],
+              ["history", "Versions & team", History],
+            ].map(([key, label, Icon]) => (
+              <button
+                type="button"
+                key={String(key)}
+                aria-current={tab === key ? "page" : undefined}
+                className={tab === key ? "is-active" : ""}
+                onClick={() => {
+                  player.current?.pause();
+                  setTab(String(key));
+                }}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {String(label)}
+                {key === "history" && versions.length ? (
+                  <span>{versions.length}</span>
+                ) : null}
+              </button>
+            ))}
+          </nav>
           {canUpload ? (
             <button
               type="button"
@@ -741,30 +795,6 @@ export function ProjectReviewWorkspace({
           ) : null}
         </div>
       </header>
-      <nav className="review-tabs" aria-label="Project sections">
-        {[
-          ["review", "Review", MessageSquare],
-          ["brief", "Brief", ClipboardList],
-          ["history", "Versions & team", History],
-        ].map(([key, label, Icon]) => (
-          <button
-            type="button"
-            key={String(key)}
-            aria-current={tab === key ? "page" : undefined}
-            className={tab === key ? "is-active" : ""}
-            onClick={() => {
-              player.current?.pause();
-              setTab(String(key));
-            }}
-          >
-            <Icon size={17} aria-hidden="true" />
-            {String(label)}
-            {key === "history" && versions.length ? (
-              <span>{versions.length}</span>
-            ) : null}
-          </button>
-        ))}
-      </nav>
       {result?.error ? (
         <div className="review-notice is-error" role="alert">
           <span>{result.error}</span>
@@ -983,35 +1013,31 @@ export function ProjectReviewWorkspace({
               </section>
             </div>
             <section className="review-feedback" aria-label="Project messages and files">
-              <div className="review-feedback__version">
-                <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1">
+              <div className="review-feedback__version review-feedback__version--tabs">
+                <div className="flex w-full items-center gap-1.5">
                   <button
                     type="button"
                     aria-pressed={awaitingPane === "messages"}
                     onClick={() => setAwaitingPane("messages")}
-                    className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${awaitingPane === "messages" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+                    className={`inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-[#6b52e8] ${awaitingPane === "messages" ? "bg-[#7660da]/12 text-[#5141a9]" : "text-slate-600 hover:bg-[#eef0f7] hover:text-slate-900"}`}
                   >
-                    <MessageSquare size={13} aria-hidden="true" />
+                    <MessageSquare size={14} aria-hidden="true" />
                     Messages{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
                   </button>
+                  <span className="h-[18px] w-px shrink-0 bg-[#e2e5ec]" aria-hidden="true" />
                   <button
                     type="button"
                     aria-pressed={awaitingPane === "files"}
                     onClick={() => setAwaitingPane("files")}
-                    className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${awaitingPane === "files" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+                    className={`inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-[#6b52e8] ${awaitingPane === "files" ? "bg-[#7660da]/12 text-[#5141a9]" : "text-slate-600 hover:bg-[#eef0f7] hover:text-slate-900"}`}
                   >
-                    {paymentLocked ? <Lock size={12} aria-hidden="true" /> : <HardDrive size={13} aria-hidden="true" />}
+                    {paymentLocked ? <Lock size={13} aria-hidden="true" /> : <HardDrive size={14} aria-hidden="true" />}
                     Files{orderedProjectFiles.length ? ` (${orderedProjectFiles.length})` : ""}
                   </button>
                 </div>
               </div>
               {awaitingPane === "messages" ? <>
                 <div className="review-feedback__threads">
-                  <div className="review-feedback__heading">
-                    <div>
-                      <h2>Project messages</h2>
-                    </div>
-                  </div>
                   <div className="review-feedback__list" aria-label="Project messages">
                     {renderProjectMessagesThread()}
                   </div>
@@ -1030,7 +1056,7 @@ export function ProjectReviewWorkspace({
                     <textarea
                       id="project-message-body"
                       rows={1}
-                      required
+                      required={!projectVoice}
                       maxLength={4000}
                       readOnly={busy}
                       value={projectMessageBody}
@@ -1044,20 +1070,34 @@ export function ProjectReviewWorkspace({
                       placeholder="Leave a message for your editing team…"
                     />
                     <div className="review-composer__footer">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                        <Clock3 size={12} aria-hidden="true" />
-                        Timestamped automatically
-                      </span>
-                      <div className="review-composer__actions">
-                        <button
-                          type="submit"
-                          className="review-button review-button--primary review-composer__submit"
-                          disabled={busy || !projectMessageBody.trim()}
-                          aria-label={busy ? "Sending message" : "Send message"}
-                          title={busy ? "Sending message" : "Send message"}
-                        >
-                          <ArrowUp size={18} aria-hidden="true" />
-                        </button>
+                      {!projectRecording && !projectVoice ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                          <Clock3 size={12} aria-hidden="true" />
+                          Timestamped automatically
+                        </span>
+                      ) : null}
+                      <div className={`review-composer__actions ${projectRecording || projectVoice ? "w-full flex-1" : ""}`}>
+                        <ReviewVoiceRecorder
+                          value={projectVoice}
+                          onChange={setProjectVoice}
+                          onRecordingChange={setProjectRecording}
+                          disabled={busy}
+                          available={voiceAvailable}
+                          active={tab === "review" && awaitingPane === "messages"}
+                          onPause={() => {}}
+                          onSend={(draft) => submitProjectMessage(draft)}
+                        />
+                        {!projectRecording ? (
+                          <button
+                            type="submit"
+                            className="review-button review-button--primary review-composer__submit"
+                            disabled={busy || (!projectMessageBody.trim() && !projectVoice)}
+                            aria-label={busy ? "Sending message" : "Send message"}
+                            title={busy ? "Sending message" : "Send message"}
+                          >
+                            <ArrowUp size={18} aria-hidden="true" />
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   </form>

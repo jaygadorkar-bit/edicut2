@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DatabaseClient } from "@edicut/db/client";
+import { parseTelegramTemplate, TELEGRAM_TEMPLATE_EVENTS, type TelegramTemplate } from "./telegram-templates";
 import {
   formatTelegramContactInquiryNotice,
   formatTelegramOrderNotice,
@@ -8,6 +10,10 @@ import {
   sendTelegramOrderNotice,
 } from "./telegram-notifications.server";
 
+const settings = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock("./site-settings.server", () => ({ getSiteSetting: settings.read }));
+const db = {} as DatabaseClient;
+beforeEach(() => settings.read.mockReset());
 afterEach(() => vi.unstubAllGlobals());
 
 const order = {
@@ -88,11 +94,12 @@ describe("Telegram order notifications", () => {
         env: { TELEGRAM_BOT_TOKEN: "12345:secret_token", TELEGRAM_CHAT_ID: "123" },
         ctx: { waitUntil: promise => pending.push(promise) },
       },
-    }, order);
+    }, order, db);
 
     expect(pending).toHaveLength(1);
     await pending[0];
     expect(fetch).toHaveBeenCalledOnce();
+    expect(settings.read).toHaveBeenCalledWith(db, "telegram_template_subscription", expect.anything(), { failOnError: true });
   });
 
   it("does not throw when Telegram rejects or cannot receive the notification", async () => {
@@ -150,7 +157,7 @@ describe("Telegram contact inquiry notifications", () => {
         },
         ctx: { waitUntil: promise => pending.push(promise) },
       },
-    }, inquiry);
+    }, inquiry, db);
 
     expect(pending).toHaveLength(1);
     await pending[0];
@@ -163,5 +170,40 @@ describe("Telegram contact inquiry notifications", () => {
 
     expect(await sendTelegramContactInquiryNotice({}, inquiry)).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("saved Telegram templates", () => {
+  const env = { TELEGRAM_BOT_TOKEN: "12345:test_token", TELEGRAM_CHAT_ID: "123" };
+
+  async function deliver(template: TelegramTemplate) {
+    settings.read.mockResolvedValueOnce(JSON.stringify(template));
+    const pending: Promise<unknown>[] = [];
+    queueTelegramOrderNotice({ cf: { env, ctx: { waitUntil: promise => pending.push(promise) } } }, order, db);
+    expect(pending).toHaveLength(1);
+    await pending[0];
+  }
+
+  it("renders saved copy using allowed fields and escapes both template text and values", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    await deliver({ enabled: true, title: "Order update", body: "<b>{{summary}}</b>\n{{order_id}} · {{amount}}" });
+    const payload = JSON.parse(String(fetch.mock.calls[0][1].body));
+    expect(payload.text).toBe("<b>Order update</b>\n&lt;b&gt;Studio &lt;Pro&gt;&lt;/b&gt;\n<code>order-123</code> · <b>USD 1,549.00</b>");
+  });
+
+  it("does not send a disabled alert", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await deliver({ ...TELEGRAM_TEMPLATE_EVENTS.subscription.defaultTemplate, enabled: false });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects fields from another event and messages that can exceed Telegram's limit", () => {
+    const template = { ...TELEGRAM_TEMPLATE_EVENTS.inquiry.defaultTemplate };
+    expect(parseTelegramTemplate("inquiry", { ...template, body: "{{email}}" })).toBeNull();
+    expect(parseTelegramTemplate("inquiry", { ...template, body: "{{order_id}}" })).toBeNull();
+    expect(parseTelegramTemplate("single", { ...template, body: "{{summary}}\n".repeat(7) })).toBeNull();
+    expect(parseTelegramTemplate("inquiry", template)).toEqual(template);
   });
 });

@@ -24,7 +24,7 @@ const sections = [
   {
     icon: "rate_review",
     title: "3. Revisions, Approvals & Turnaround",
-    copy: "The first cut is delivered within 48 hours, and each package includes the listed revision rounds. Send revision feedback with timestamps; approval of a final deliverable confirms project stage completion.",
+    copy: "The first cut is delivered within 24 hours, and each package includes the listed revision rounds. Send revision feedback with timestamps; approval of a final deliverable confirms project stage completion.",
   },
   {
     icon: "credit_card",

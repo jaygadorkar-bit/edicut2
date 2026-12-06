@@ -19,7 +19,7 @@ async function api(who:string,operation="rooms",values:Record<string,string>={},
 async function attachmentRetry(who:string,roomId:string,body:string,nonce:string){const form=new FormData();form.set("intent","send");form.set("roomId",roomId);form.set("body",body);form.set("nonce",nonce);form.set("file",new Blob([Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0])],{type:"image/png"}),"reference.png");const request=new Request(`${origin}/api/chat?scope=${who.startsWith("admin")?"admin":"client"}`,{method:"POST",headers:{Cookie:cookies[who]??"",Origin:origin},body:form});const response=await action({request,context,params:{}} as never);return {status:response.status,body:await response.json()};}
 try {
   const d1=await app.getD1Database("CHAT_D1") as D1Database;env.CHAT_D1=d1;
-  const schema=(await Promise.all(["0001_chat.sql","0002_chat_search.sql","0003_chat_room_search.sql"].map(name=>fs.readFile(new URL(`../packages/db/d1/chat/${name}`,import.meta.url),"utf8")))).join("\n").split("\n").filter(line=>!line.trim().startsWith("--")).join(" ").split(";").filter(sql=>sql.trim());
+  const schema=(await Promise.all(["0001_chat.sql","0002_chat_search.sql","0003_chat_room_search.sql","0004_manager_direct_chat.sql"].map(name=>fs.readFile(new URL(`../packages/db/d1/chat/${name}`,import.meta.url),"utf8")))).join("\n").split("\n").filter(line=>!line.trim().startsWith("--")).join(" ").split(";").filter(sql=>sql.trim());
   await d1.batch(schema.map(sql=>d1.prepare(sql)));
   check((await api("anonymous")).status===401,"D1 API requires authentication");
   const group=(await api("client")).body.rooms[0];check(group.projectUnlocked,"Authoritative paid customer is unlocked");check(group.clientEmail===null,"D1 client chat payload omits the client's email");

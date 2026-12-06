@@ -5,7 +5,7 @@ import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { chatD1Tables, chatD1Insert, chatD1Finalize, normalizeChatD1Row } from "./lib/chat-d1-export.mjs";
+import { chatD1Tables, chatD1Insert, chatD1Finalize, chatD1VerificationTables, normalizeChatD1Row } from "./lib/chat-d1-export.mjs";
 
 const web = createRequire(new URL("../apps/web/package.json", import.meta.url)), runtime = createRequire(web.resolve("wrangler"));
 const { Miniflare, convertV4MiniflareOptions } = runtime("miniflare");
@@ -16,7 +16,7 @@ const table = name => chatD1Tables.find(value => value.name === name);
 const at = "2026-10-09T00:00:00.123Z";
 try {
   const db = await app.getD1Database("CHAT_D1");
-  const source = (await Promise.all(["0001_chat.sql", "0002_chat_search.sql","0003_chat_room_search.sql"].map(name => fs.readFile(new URL(`../packages/db/d1/chat/${name}`, import.meta.url), "utf8")))).join("\n");
+  const source = (await Promise.all(["0001_chat.sql", "0002_chat_search.sql","0003_chat_room_search.sql","0004_manager_direct_chat.sql"].map(name => fs.readFile(new URL(`../packages/db/d1/chat/${name}`, import.meta.url), "utf8")))).join("\n");
   const schema = source.split("\n").filter(line => !line.trim().startsWith("--")).join(" ").split(";").map(value => value.trim()).filter(Boolean);
   await db.batch(schema.map(statement => db.prepare(statement)));
   check((await db.prepare("PRAGMA foreign_keys").first("foreign_keys")) === 1, "D1 enforces foreign keys");
@@ -38,7 +38,7 @@ try {
       if (statements.length === 50) { await db.batch(statements); statements = []; }
     }
     if (statements.length) await db.batch(statements);
-    for (const mapping of chatD1Tables) {
+    for (const mapping of chatD1VerificationTables(manifest)) {
       const digest = createHash("sha256"); let count = 0, cursor;
       const keys = mapping.name === "chat_reads" ? ["room_id", "actor_key"] : [mapping.columns[0]];
       while (true) {
@@ -65,7 +65,11 @@ try {
       users: [{ id: "client", email: "client@example.test", name: "Alex", role: "customer", active: true, deleted_at: null, password_hash: "DO_NOT_EXPORT_SECRET" }, { id: "manager", email: "manager@example.test", name: "Maya", role: "project_manager", active: true, deleted_at: null }],
       admin_users: [{ id: "admin", email: "admin@example.test", name: "Admin", role: "admin", active: true }],
       chat_client_access: [{ client_id: "client", project_unlocked: true }, { client_id: "manager", project_unlocked: false }],
-      chat_rooms: [{ id: "project", client_id: "client", kind: "manager", manager_id: "manager", last_message_at: at, last_message_preview: "Message", created_at: at, updated_at: at }, { id: "ticket", client_id: "client", kind: "support", manager_id: null, last_message_at: null, last_message_preview: null, created_at: at, updated_at: at }],
+      chat_rooms: [
+        { id: "project", client_id: "client", kind: "manager", manager_id: "manager", direct_manager_id: null, last_message_at: at, last_message_preview: "Message", created_at: at, updated_at: at },
+        { id: "ticket", client_id: "client", kind: "support", manager_id: null, direct_manager_id: null, last_message_at: null, last_message_preview: null, created_at: at, updated_at: at },
+        { id: "direct", client_id: "client", kind: "support", manager_id: null, direct_manager_id: "manager", last_message_at: null, last_message_preview: null, created_at: at, updated_at: at },
+      ],
       chat_messages: [1, 2].map(index => ({ id: `message-${index}`, room_id: "project", actor_key: "admin:admin", sender_user_id: null, sender_admin_id: "admin", sender_name: "Admin", sender_role: "admin", body: "It's a message; DROP TABLE users;\nবাংলা 😊", attachment: index === 2 ? { publicId: "edicut/chat/private", name: "Customer's file.pdf", mime: "application/pdf", bytes: 100 } : null, edited_at: null, deleted_at: null, client_nonce: `nonce-${index}`, created_at: at })),
       chat_reads: [{ room_id: "project", actor_key: "user:client", last_read_at: at, last_read_id: "message-1" }],
       support_tickets: [{ room_id: "ticket", ticket_number: 7, subject: "Billing question", category: "billing", priority: "normal", status: "waiting_support", closed_at: null, closed_by: null, updated_at: at }],
@@ -77,7 +81,9 @@ try {
     check((await db.prepare("SELECT active FROM users WHERE id = 'client'").first("active")) === 1, "Booleans are converted to SQLite integers");
     check(JSON.parse(await db.prepare("SELECT attachment FROM chat_messages WHERE id = 'message-2'").first("attachment")).name === "Customer's file.pdf", "Private attachment metadata survives import");
     check((await db.prepare("SELECT count(*) AS count FROM chat_messages msg JOIN chat_reads rd ON rd.room_id = msg.room_id WHERE (msg.created_at,msg.id) > (rd.last_read_at,rd.last_read_id)").first("count")) === 1, "Tied timestamp read cursors remain ordered by ID");
-    await assert.rejects(db.prepare("INSERT INTO chat_rooms SELECT 'duplicate',client_id,kind,manager_id,last_message_at,last_message_preview,created_at,updated_at FROM chat_rooms WHERE id='project'").run()); checks++;
+    await assert.rejects(db.prepare("INSERT INTO chat_rooms (id,client_id,kind,manager_id,created_at,updated_at) SELECT 'duplicate',client_id,kind,manager_id,created_at,updated_at FROM chat_rooms WHERE id='project'").run()); checks++;
+    check((await db.prepare("SELECT direct_manager_id FROM chat_rooms WHERE id='direct'").first("direct_manager_id")) === "manager", "Private room manager survives export and import");
+    await assert.rejects(db.prepare("INSERT INTO chat_rooms (id,client_id,kind,direct_manager_id,created_at,updated_at) SELECT 'duplicate-direct',client_id,kind,direct_manager_id,created_at,updated_at FROM chat_rooms WHERE id='direct'").run()); checks++;
     await assert.rejects(db.prepare("INSERT INTO chat_messages SELECT 'duplicate',room_id,actor_key,sender_user_id,sender_admin_id,sender_name,sender_role,body,attachment,edited_at,deleted_at,client_nonce,created_at FROM chat_messages WHERE id='message-1'").run()); checks++;
     await assert.rejects(db.batch([db.prepare("UPDATE users SET name='Should roll back' WHERE id='client'"), db.prepare("UPDATE support_tickets SET status='closed' WHERE room_id='ticket'")])); checks++;
     check((await db.prepare("SELECT name FROM users WHERE id='client'").first("name")) === "Alex", "A failed D1 batch rolls back prior changes");

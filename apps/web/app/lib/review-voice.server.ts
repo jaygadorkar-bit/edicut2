@@ -190,3 +190,127 @@ export async function streamReviewVoice(
     throw new Response("Voice instruction not found.", { status: 404 });
   return streamGoogleDriveReviewVideo(voice, args.request, db, args.context);
 }
+
+export async function addProjectVoiceMessage(
+  args: ActionFunctionArgs,
+  db: DatabaseClient,
+  actor: ReviewActor,
+  projectId: string,
+  form: FormData,
+): Promise<ReviewResult> {
+  const file = form.get("voice"),
+    durationMs = Number(form.get("voiceDurationMs")),
+    messageId = String(form.get("messageId") ?? "").trim() || crypto.randomUUID();
+  if (!(file instanceof File) || !isWorkspaceRecordId(messageId)) {
+    return { error: "Record a voice message before sending." };
+  }
+  const invalid = await validateReviewVoice(file, durationMs);
+  if (invalid) return { error: invalid };
+  const project = reviewRows<{ id: string }>(
+    await db.execute(
+      sql`SELECT p.id FROM workspace_projects p WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} LIMIT 1`,
+    ),
+  )[0];
+  if (!project) throw new Response("Project not found.", { status: 404 });
+  const rawBody = String(form.get("body") ?? "").trim();
+  if (rawBody.length > 4000) {
+    return { error: "Keep your message between 1 and 4,000 characters." };
+  }
+  const buffer = await file.arrayBuffer();
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)))
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+  const token = await googleDriveAccessToken(db, args.context);
+  const extension =
+    file.type === "audio/mp4" ? "m4a" : file.type === "audio/ogg" ? "ogg" : "webm";
+  const session = await beginGoogleDriveUpload(
+    token,
+    file.size,
+    file.type,
+    `EdiCut project voice - ${messageId}.${extension}`,
+  );
+  const response = await sendGoogleDriveUpload(
+    session,
+    token,
+    `bytes 0-${file.size - 1}/${file.size}`,
+    buffer,
+    file.type,
+  );
+  if (!response.ok) {
+    throw new Response(
+      "The voice message could not be uploaded. Your recording is still in the draft.",
+      { status: 502 },
+    );
+  }
+  const uploaded = (await response.json()) as { id?: string };
+  if (!safeGoogleDriveFileId(uploaded.id)) {
+    throw new Response("The recording upload could not be confirmed.", { status: 502 });
+  }
+  const voice: StoredReviewVoiceNote = {
+    driveFileId: uploaded.id,
+    mime: file.type,
+    bytes: file.size,
+    durationMs,
+    digest,
+  };
+  let saveStarted = false;
+  let committed = false;
+  try {
+    await verifyGoogleDriveFile(uploaded.id, file.size, file.type, token);
+    saveStarted = true;
+    const savedForm = new FormData();
+    savedForm.set("intent", "add-project-message");
+    savedForm.set("messageId", messageId);
+    savedForm.set("body", rawBody || "Voice message");
+    const result = await mutateProjectReview(db, actor, projectId, savedForm, voice, args.context);
+    if (result.error) saveStarted = false;
+    else committed = true;
+    return result;
+  } finally {
+    if (!committed && !saveStarted) {
+      try {
+        const removed = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(voice.driveFileId)}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        if (!removed.ok && removed.status !== 404) throw new Error("Cleanup unavailable");
+      } catch {
+        console.error("A project voice upload needs orphan cleanup.");
+      }
+    }
+  }
+}
+
+export async function streamProjectMessageVoice(
+  args: LoaderFunctionArgs,
+  db: DatabaseClient,
+  actor: ReviewActor,
+  projectId: string,
+  messageId: string,
+) {
+  if (!isWorkspaceRecordId(projectId) || !isWorkspaceRecordId(messageId)) {
+    throw new Response("Voice message not found.", { status: 404 });
+  }
+  const message = reviewRows<{ voice: unknown }>(
+    await db.execute(
+      sql`SELECT m.voice FROM project_messages m JOIN workspace_projects p ON p.id=m.project_id WHERE p.id=${projectId}::uuid AND m.id=${messageId}::uuid AND ${projectReviewAccessSql(actor)} LIMIT 1`,
+    ),
+  )[0];
+  const raw = message?.voice as StoredReviewVoiceNote | null | undefined;
+  const valid =
+    raw &&
+    typeof raw.driveFileId === "string" &&
+    safeGoogleDriveFileId(raw.driveFileId) &&
+    ["audio/webm", "audio/ogg", "audio/mp4"].includes(raw.mime) &&
+    Number.isSafeInteger(raw.bytes) &&
+    raw.bytes >= 16 &&
+    raw.bytes <= REVIEW_VOICE_MAX_BYTES;
+  if (!valid) {
+    throw new Response("Voice message not found.", { status: 404 });
+  }
+  return streamGoogleDriveReviewVideo(raw, args.request, db, args.context);
+}

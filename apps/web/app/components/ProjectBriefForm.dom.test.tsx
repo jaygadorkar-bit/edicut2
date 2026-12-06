@@ -99,8 +99,8 @@ describe("ProjectBriefForm interaction and submission", () => {
 
     const deadlineCombobox = host.querySelector('#brief-deadline[role="combobox"]');
     const deadlineNative = host.querySelector<HTMLSelectElement>("#brief-deadline-native");
-    expect(deadlineCombobox?.textContent).toContain("Standard (48 hours)");
-    expect(deadlineNative?.value).toBe("48h");
+    expect(deadlineCombobox?.textContent).toContain("Standard (24 hours)");
+    expect(deadlineNative?.value).toBe("standard24h");
     expect(host.textContent).toContain("Ultra fast delivery (24 hours)");
     await setFieldValue("#brief-deadline-native", "24h");
     expect(host.textContent).toContain("Launch teaser reel · about 30 seconds");

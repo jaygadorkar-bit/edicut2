@@ -11,9 +11,9 @@ describe("editing package catalog", () => {
     expect(SUBSCRIPTION_PACKAGES.map((item) => [item.editingHoursPerMonth, item.editingHoursPerWorkday, item.workingDaysPerMonth])).toEqual([[96, 4, 24], [192, 8, 24], [384, 16, 24]]);
     expect(SUBSCRIPTION_PACKAGES.map((item) => item.estimatedVideosPerMonth)).toEqual([{ minimum: 4, maximum: 6 }, { minimum: 8, maximum: 12 }, { minimum: 16, maximum: 24 }]);
     expect(ALL_EDITING_PACKAGES.every((item) => item.revisionRounds >= 2)).toBe(true);
-    expect(ALL_EDITING_PACKAGES.map((item) => item.basePrice)).toEqual([1719.2, 720, 1440, 20, 80, 200]);
+    expect(ALL_EDITING_PACKAGES.map((item) => item.basePrice)).toEqual([400, 720, 1440, 20, 80, 200]);
     expect(SUBSCRIPTION_PACKAGES.map((item) => [item.basePrice, item.regularPrice, item.saleDiscountPercent])).toEqual([
-      [1719.2, 2149, 20], [720, 900, 20], [1440, 1800, 20],
+      [400, 500, 20], [720, 900, 20], [1440, 1800, 20],
     ]);
     expect(SINGLE_VIDEO_PACKAGES.map((item) => item.slug)).toEqual([SHORT_FORM_PACKAGE_SLUG, "single-creator", "single-feature"]);
     expect(SINGLE_VIDEO_PACKAGES[0]).toMatchObject({ name: "Short-form Video", finishedLength: "Up to 60 seconds", maxFinishedSeconds: 60, rawFootageLimit: "Up to 15 minutes", revisionRounds: 2, basePrice: 20, regularPrice: 25, saleDiscountPercent: 20 });
@@ -49,7 +49,7 @@ describe("editing package catalog", () => {
 
   it("calculates sale prices to exact cents", () => {
     expect(SINGLE_VIDEO_PACKAGES.map((item) => item.regularPrice && item.basePrice)).toEqual([20, 80, 200]);
-    expect(SUBSCRIPTION_PACKAGES.map((item) => item.basePrice)).toEqual([1719.2, 720, 1440]);
+    expect(SUBSCRIPTION_PACKAGES.map((item) => item.basePrice)).toEqual([400, 720, 1440]);
     expect(formatPackagePrice(20)).toBe("$20");
     expect(formatPackagePrice(200)).toBe("$200");
     expect(formatPackagePrice(2519.2)).toBe("$2,519.20");

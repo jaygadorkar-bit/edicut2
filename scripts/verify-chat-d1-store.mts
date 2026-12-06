@@ -28,12 +28,27 @@ try {
     if (!response.ok || !metadata.success || metadata.result.uuid!==database || metadata.result.name!=="edicut-chat-staging") throw new Error("Staging D1 identity differs");
     db=createRemoteChatD1(account,database,token);
   } else db = await app.getD1Database("CHAT_D1") as D1Database;
-  const schema=(await Promise.all(["0001_chat.sql","0002_chat_search.sql","0003_chat_room_search.sql"].map(name=>fs.readFile(new URL(`../packages/db/d1/chat/${name}`,import.meta.url),"utf8")))).join("\n").split("\n").filter(line=>!line.trim().startsWith("--")).join(" ").split(";").map(s=>s.trim()).filter(Boolean);
-  if (!remote) await db.batch(schema.map(s=>db!.prepare(s)));
-  const store = createD1ChatStore(db, async viewer => ({
+  const authority = async (viewer?: ChatActor): Promise<ChatAuthority> => ({
     users: structuredClone(source.users.filter(user => !viewer || chatIsStaff(viewer) || user.id === viewer.id || ["project_manager", "customer_support"].includes(user.role))),
     admins: structuredClone(source.admins),
-  }));
+  });
+  if (!remote) {
+    const applySchema = async (names: string[]) => {
+      const migrations = await Promise.all(names.map(name => fs.readFile(new URL(`../packages/db/d1/chat/${name}`, import.meta.url), "utf8")));
+      const statements = migrations.join("\n").split("\n").filter(line => !line.trim().startsWith("--")).join(" ").split(";").map(sql => sql.trim()).filter(Boolean);
+      await db!.batch(statements.map(sql => db!.prepare(sql)));
+    };
+    await applySchema(["0001_chat.sql", "0002_chat_search.sql", "0003_chat_room_search.sql"]);
+    const legacy = createD1ChatStore(db, authority, async () => false);
+    await legacy.ensureClientChatRooms(client);
+    const group = (await legacy.listChatRooms(client)).rooms[0];
+    check(group?.kind === "manager", "Remote development can still list project groups before migration");
+    const sent = await legacy.sendChatMessage(client, group.id, "Send before migration", id());
+    await applySchema(["0004_manager_direct_chat.sql"]);
+    check((await createD1ChatStore(db, authority).listChatMessages(client, group.id)).messages.some(message => message.id === sent.id), "Adding manager chat preserves existing messages");
+    await db.prepare("DELETE FROM chat_messages WHERE id=?").bind(sent.id).run();
+  }
+  const store = createD1ChatStore(db, authority);
   await store.ensureClientChatRooms(admin);
   check((await store.listChatRooms(admin)).rooms.length===1,"Only paid customers appear in admin chat");
   await store.ensureClientChatRooms(unpaid);
@@ -42,6 +57,7 @@ try {
   check(!(await store.listChatMessages(unpaid,locked.id)).messages.length,"Unpaid history is empty");
   await denied(()=>store.sendChatMessage(unpaid,locked.id,"Locked",id()),403);
   const project=(await store.listChatRooms(client)).rooms[0];
+  check(!(await store.listChatRooms(client)).rooms.some(room => room.kind === "direct"), "Unassigned clients have no manager chat");
   const adminParticipants=project.participants?.filter(member=>member.role==="admin") ?? [];
   check(adminParticipants.length===1 && adminParticipants[0].key==="admin:team" && adminParticipants[0].name==="EdiCut Admin" && !project.participants?.some(member=>member.key===client.key || member.name?.includes("@example.test")),"Project group shows one privacy-safe EdiCut Admin team entry instead of individual admin accounts");
   check((await store.listChatMessages(client,project.id)).messages[0].body.startsWith("A manager will be assigned"),"Welcome message persists");
@@ -66,7 +82,9 @@ try {
   const retries=await Promise.all([store.sendChatMessage(client,project.id,sent.body,nonce),store.sendChatMessage(client,project.id,sent.body,nonce)]);
   check(retries.every(row=>row.id===sent.id),"Concurrent nonce retries save one message");
   await denied(()=>store.sendChatMessage(client,project.id,"Different",nonce),409);
-  await store.assignChatManager(admin,project.id,managerId,null);
+  const clientIdentity = source.users.find(user => user.id === clientId)!;
+  clientIdentity.projectManagerId = managerId;
+  await store.assignChatManager(admin,project.id,managerId);
   check((await store.getChatRoom(client,project.id)).managerName==="Maya","Assigned manager appears in heading");
   const assignedParticipants=(await store.getChatRoom(client,project.id)).participants ?? [];
   check(assignedParticipants.some(member=>member.role==="project_manager" && member.name==="Maya") && assignedParticipants.filter(member=>member.role==="admin").length===1 && assignedParticipants.some(member=>member.name==="EdiCut Admin"),"Assigned manager and one EdiCut Admin team entry appear in the project group participants");
@@ -74,14 +92,51 @@ try {
   await store.markChatRead(manager,project.id,sent.id);
   check((await store.listChatMessages(client,project.id)).receipts.some(receipt=>receipt.actorKey===manager.key),"Current manager read receipts are visible to group participants");
   const before=(await store.listChatMessages(client,project.id)).messages.length;
-  await store.assignChatManager(admin,project.id,managerId,managerId);
+  await store.assignChatManager(admin,project.id,managerId);
   check((await store.listChatMessages(client,project.id)).messages.length===before,"Unchanged assignment has no duplicate notice");
-  await denied(()=>store.assignChatManager(admin,project.id,replacementId,null),409);
+  await denied(()=>store.assignChatManager(admin,project.id,replacementId),409);
   check((await store.listChatMessages(client,project.id)).messages.length===before,"Stale assignment writes no notice");
-  const competing=await Promise.allSettled([store.assignChatManager(admin,project.id,replacementId,managerId),store.assignChatManager(admin,project.id,null,managerId)]);
-  check(competing.filter(r=>r.status==='fulfilled').length===1,"Only one concurrent expected assignment succeeds");
-  const assigned=(await store.getChatRoom(admin,project.id)).managerId;
-  await store.assignChatManager(admin,project.id,replacementId,assigned);
+  await Promise.all([store.ensureClientChatRooms(client), store.ensureClientChatRooms(manager)]);
+  const directRooms = (await store.listChatRooms(client)).rooms.filter(room => room.kind === "direct");
+  check(directRooms.length === 1 && directRooms[0].managerId === managerId, "The client and manager share one direct room");
+  const direct = directRooms[0];
+  check((await store.listChatRooms(manager)).rooms.some(room => room.id === direct.id), "The manager sees the same direct room");
+  const directFile = { publicId: "fixture-private-file", name: "Private brief.pdf", mime: "application/pdf", bytes: 20 };
+  const privateMessage = await store.sendChatMessage(client, direct.id, "Private project question", id(), directFile);
+  check((await store.listChatMessages(manager, direct.id)).messages[0]?.id === privateMessage.id, "The manager receives the private message");
+  check((await store.getChatAttachment(manager, direct.id, privateMessage.id)).publicId === directFile.publicId, "The manager can read the private attachment");
+  check(direct.unreadCount === 0 && (await store.listChatRooms(manager)).rooms.find(room => room.id === direct.id)?.unreadCount === 1, "Direct messages count as unread for the recipient");
+  await store.markChatRead(manager, direct.id, privateMessage.id);
+  check((await store.listChatMessages(client, direct.id)).receipts.some(receipt => receipt.actorKey === manager.key), "Direct messages receive manager read receipts");
+  check((await store.chatRecipients(direct.id)).sort().join() === [client.key, manager.key].sort().join(), "Typing and read events go only to participants");
+  check((await store.chatRecipients(direct.id, undefined, true)).includes(admin.key), "Message changes refresh administrator inboxes");
+  check((await store.listChatMessages(admin, direct.id)).messages[0]?.id === privateMessage.id, "Admins can read the direct thread");
+  check((await store.getChatAttachment(admin, direct.id, privateMessage.id)).publicId === directFile.publicId, "Admins can view attachments");
+  await denied(() => store.sendChatMessage(admin, direct.id, "Unavailable", id()), 403);
+  await denied(() => store.changeChatMessage(admin, direct.id, privateMessage.id, "Unavailable"), 403);
+  await denied(() => store.changeChatMessage(admin, direct.id, privateMessage.id, null), 403);
+  await denied(() => store.removeChatAttachment(admin, direct.id, privateMessage.id), 404);
+  await store.markChatRead(admin, direct.id, privateMessage.id);
+  check((await store.getChatRoom(admin, direct.id)).unreadCount === 0, "Admin views clear only their own unread count");
+  check(!(await store.listChatMessages(client, direct.id)).receipts.some(receipt => receipt.actorKey === admin.key), "Admin views never appear as read receipts");
+  for (const outsider of [support, unpaid, replacement]) {
+    await denied(() => store.listChatMessages(outsider, direct.id), 404);
+    await denied(() => store.getChatAttachment(outsider, direct.id, privateMessage.id), 404);
+    await denied(() => store.sendChatMessage(outsider, direct.id, "Unavailable", id()), 403);
+  }
+  check((await store.listChatRooms(admin)).rooms.some(room => room.id === direct.id), "The admin inbox lists manager chats");
+  check((await store.listClientChatRooms(admin, clientId)).rooms.some(room => room.id === direct.id), "The admin client directory links to the manager chat");
+  check(!(await store.listChatRooms(client, 1, "", "all", "tickets")).rooms.some(room => room.id === direct.id), "Direct messages are not support tickets");
+  clientIdentity.projectManagerId = replacementId;
+  await store.assignChatManager(admin,project.id,replacementId);
+  await store.ensureClientChatRooms(replacement);
+  const newDirect = (await store.listChatRooms(client)).rooms.find(room => room.kind === "direct");
+  check(newDirect && newDirect.id !== direct.id && (await store.listChatMessages(replacement, newDirect.id)).messages.length === 0, "Replacement managers start with a separate, empty room");
+  await denied(() => store.listChatMessages(replacement, direct.id), 404);
+  await denied(() => store.listChatMessages(manager, direct.id), 404);
+  await denied(() => store.listChatMessages(client, direct.id), 404);
+  await denied(() => store.listChatMessages(admin, direct.id), 404);
+  check(!(await store.chatRecipients(direct.id)).length, "The previous private room stops sending realtime events");
   await denied(()=>store.listChatMessages(manager,project.id),404);
   check(!(await store.listChatMessages(replacement,project.id)).receipts.some(receipt=>receipt.actorKey===manager.key),"Former manager read receipts are hidden after reassignment");
   check((await store.getChatUnreadCounts(manager)).projects===0,"Former manager has no unread content");
@@ -110,7 +165,8 @@ try {
   check((await store.listChatMessages(client,project.id,undefined,"étude")).messages.length===1,"Unicode attachment search ignores case");
   check((await store.listChatRooms(admin,1,"\u00e9cole")).rooms.length===1,"Unicode preview search ignores case");
   source.users.find(user=>user.id===clientId)!.name="\u00c1LEX";
-  check((await store.listChatRooms(admin,1,"\u00e1lex")).rooms.length===1,"Unicode customer name search ignores case");
+  const customerSearch = await store.listChatRooms(admin, 1, "\u00e1lex");
+  check(customerSearch.rooms.some(room => room.id === project.id) && customerSearch.rooms.some(room => room.kind === "direct"), "Unicode customer name search finds both conversation types");
   source.users.find(user=>user.id===clientId)!.name="Alex";
   const indexed=await store.sendChatMessage(client,project.id,"D1 old room search preview",id());
   const futureUpdatedAt=new Date(Date.now()+120_000).toISOString();

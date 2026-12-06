@@ -69,8 +69,9 @@ export async function submitContactInquiry({
   }
 
   let messageId: string;
+  let db: ReturnType<typeof getDbFromContext>;
   try {
-    const db = getDbFromContext(context);
+    db = getDbFromContext(context);
     if (await isContactEmailBlacklisted(db, parsed.data.email)) {
       return redirect(`${returnTo}?error=blocked#contact`);
     }
@@ -89,9 +90,9 @@ export async function submitContactInquiry({
     return redirect(`${returnTo}?error=delivery#contact`);
   }
 
-  queueTelegramContactInquiryNotice(context, { messageId });
+  queueTelegramContactInquiryNotice(context, { messageId }, db);
   await runMailTask(context, () =>
-    notifyEnquiryReceivedEvent(getDbFromContext(context), context, {
+    notifyEnquiryReceivedEvent(db, context, {
       to: parsed.data.email,
       name: parsed.data.name,
       projectType: parsed.data.projectType,

@@ -23,7 +23,7 @@ const comparisonFaqs = [
   },
   {
     question: "How does EdiCut pricing compare to freelance hourly rates?",
-    answer: "Freelance hourly rates can fluctuate with revisions and scope creep. EdiCut offers fixed single-video packages (with a 48-hour first-cut target and included custom thumbnail) and predictable monthly editing-hour plans.",
+    answer: "Freelance hourly rates can fluctuate with revisions and scope creep. EdiCut offers fixed single-video packages (with a 24-hour first-cut target and included custom thumbnail) and predictable monthly editing-hour plans.",
   },
   {
     question: "Can I test EdiCut on one video before committing?",
@@ -65,7 +65,7 @@ const rows = [
   },
   {
     factor: "Turnaround predictability",
-    edicut: "48-hour first-cut target on single-video packages with clear timelines.",
+    edicut: "24-hour first-cut target on single-video packages with clear timelines.",
     freelancer: "Varies widely depending on their other client deadlines.",
   },
   {

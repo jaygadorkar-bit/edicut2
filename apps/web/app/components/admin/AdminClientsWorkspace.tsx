@@ -978,7 +978,9 @@ export function AdminClientsWorkspace({ data }: { data: Data }) {
                                     <strong>
                                       {conversation.ticket
                                         ? `#${conversation.ticket.number} ${conversation.ticket.subject}`
-                                        : "Client project group"}
+                                        : conversation.kind === "direct"
+                                          ? "Manager chat · Read only"
+                                          : "Client project group"}
                                     </strong>
                                     <p>
                                       {conversation.lastMessagePreview ||
@@ -990,7 +992,9 @@ export function AdminClientsWorkspace({ data }: { data: Data }) {
                                             "_",
                                             " ",
                                           )
-                                        : "Project conversation"}{" "}
+                                        : conversation.kind === "direct"
+                                          ? conversation.managerName ?? "Project manager"
+                                          : "Project conversation"}{" "}
                                       · {date(conversation.updatedAt, true)} UTC
                                     </span>
                                   </div>

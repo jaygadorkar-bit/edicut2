@@ -51,7 +51,7 @@ export const differentiators: Differentiator[] = [
   {
     title: "Reliable turnaround",
     description:
-      "First cuts are delivered within 48 hours.",
+      "First cuts are delivered within 24 hours.",
     icon: "timer",
   },
   {

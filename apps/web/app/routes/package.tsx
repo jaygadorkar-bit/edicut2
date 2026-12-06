@@ -146,7 +146,7 @@ export default function PackagePage() {
               {([
                 ["01", "Share the moment", "Send the footage link, timestamps or exact clip, intended platform, and any caption or brand references."],
                 ["02", "We shape the short", "Your editor makes a vertical 9:16 cut with burned-in captions and basic color and audio finishing."],
-                ["03", "Review and approve", `A first-cut target of 48 hours applies after the brief and files are ready. At least ${editingPackage.revisionRounds} revision rounds are included.`],
+                ["03", "Review and approve", `A first-cut target of 24 hours applies after the brief and files are ready. At least ${editingPackage.revisionRounds} revision rounds are included.`],
               ] as const).map(([number, title, description]) => <li key={number} className="neo-inset rounded-2xl p-5">
                 <p className="text-xs font-black tracking-widest text-primary">{number} / SHORT-FORM EDIT</p>
                 <h3 className="mt-2 text-lg font-black neo-ink">{title}</h3>
@@ -161,7 +161,7 @@ export default function PackagePage() {
           items={[
             { question: "How many short videos are included?", answer: "One edited vertical video up to 60 seconds. Place another order for another short; alternate aspect ratios, multiple versions, or several clips from one source need a separate scope." },
             { question: "What footage should I send?", answer: "Share the video files or a secure folder link, up to 15 minutes of source footage, and the exact clip or timestamps to edit. Selecting highlights from an extended recording is not included in this package." },
-            { question: `What does the ${formatPackagePrice(editingPackage.basePrice)} edit include?`, answer: `One 9:16 vertical export, burned-in captions, basic color and audio finishing, at least ${editingPackage.revisionRounds} revision rounds, and a first-cut target of 48 hours once your brief and files are ready.` },
+            { question: `What does the ${formatPackagePrice(editingPackage.basePrice)} edit include?`, answer: `One 9:16 vertical export, burned-in captions, basic color and audio finishing, at least ${editingPackage.revisionRounds} revision rounds, and a first-cut target of 24 hours once your brief and files are ready.` },
             { question: "Will the edit go viral or guarantee more views?", answer: "No. Editing can make a clip easier to follow and publish, but reach depends on the content, audience, publishing choices, and platform distribution." },
           ]}
         />

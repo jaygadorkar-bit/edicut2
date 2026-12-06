@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Trash2 } from "lucide-react";
+import { ArrowUp, Mic, Square, Trash2, X } from "lucide-react";
 import {
   formatReviewTime,
   REVIEW_VOICE_MAX_BYTES,
@@ -15,6 +15,7 @@ export function ReviewVoiceRecorder({
   available,
   active,
   onPause,
+  onSend,
 }: {
   value: ReviewVoiceDraft | null;
   onChange: (value: ReviewVoiceDraft | null) => void;
@@ -23,6 +24,7 @@ export function ReviewVoiceRecorder({
   available: boolean;
   active: boolean;
   onPause: () => void;
+  onSend?: (draft: ReviewVoiceDraft) => void | Promise<void>;
 }) {
   const [state, setState] = useState<"idle" | "requesting" | "recording">(
     "idle",
@@ -33,6 +35,10 @@ export function ReviewVoiceRecorder({
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
     mounted = useRef(true);
+  const discardOnStop = useRef(false);
+  const sendOnStop = useRef(false);
+  const onSendRef = useRef(onSend);
+  onSendRef.current = onSend;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -61,6 +67,16 @@ export function ReviewVoiceRecorder({
   function stop() {
     if (recorder.current?.state === "recording") recorder.current.stop();
   }
+  function cancelRecording() {
+    discardOnStop.current = true;
+    sendOnStop.current = false;
+    stop();
+  }
+  function sendRecording() {
+    discardOnStop.current = false;
+    sendOnStop.current = true;
+    stop();
+  }
   useEffect(() => {
     if (!active) stop();
   }, [active]);
@@ -76,6 +92,8 @@ export function ReviewVoiceRecorder({
       return;
     }
     setError("");
+    discardOnStop.current = false;
+    sendOnStop.current = false;
     setState("requesting");
     onRecordingChange(true);
     onPause();
@@ -132,6 +150,14 @@ export function ReviewVoiceRecorder({
         if (!mounted.current) return;
         setState("idle");
         onRecordingChange(false);
+        const shouldDiscard = discardOnStop.current;
+        const shouldSend = sendOnStop.current;
+        discardOnStop.current = false;
+        sendOnStop.current = false;
+        if (shouldDiscard) {
+          setElapsed(0);
+          return;
+        }
         const durationMs = Math.max(
           1,
           Math.min(REVIEW_VOICE_MAX_DURATION_MS, Date.now() - started),
@@ -149,14 +175,19 @@ export function ReviewVoiceRecorder({
               : type === "audio/ogg"
                 ? "ogg"
                 : "webm";
-        onChange({
+        const draft: ReviewVoiceDraft = {
           file: new File(
             chunks,
             `instruction-${crypto.randomUUID()}.${extension}`,
             { type },
           ),
           durationMs,
-        });
+        };
+        if (shouldSend && onSendRef.current) {
+          void onSendRef.current(draft);
+        } else {
+          onChange(draft);
+        }
       };
       input
         .getAudioTracks()
@@ -207,14 +238,37 @@ export function ReviewVoiceRecorder({
         </div>
       ) : state === "recording" ? (
         <div className="review-voice__recording">
-          <span className="review-voice__dot" />
-          <span role="status">
-            Recording {formatReviewTime(elapsed)} / 2:00
+          <span className="inline-flex items-center gap-1.5" role="status">
+            <span className="review-voice__dot" />
+            <span>{formatReviewTime(elapsed)} / 2:00</span>
           </span>
-          <button type="button" className="review-button" onClick={stop}>
-            <Square size={13} fill="currentColor" />
-            Stop recording
-          </button>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              className="review-button"
+              onClick={cancelRecording}
+              aria-label="Cancel recording"
+            >
+              <X size={13} aria-hidden="true" />
+              Cancel
+            </button>
+            {onSend ? (
+              <button
+                type="button"
+                className="review-button review-button--primary"
+                onClick={sendRecording}
+                aria-label="Send voice message"
+              >
+                <ArrowUp size={13} aria-hidden="true" />
+                Send
+              </button>
+            ) : (
+              <button type="button" className="review-button" onClick={stop}>
+                <Square size={12} fill="currentColor" aria-hidden="true" />
+                Stop
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <button

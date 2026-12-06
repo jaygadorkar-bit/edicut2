@@ -16,6 +16,7 @@ export const adminPanelNavItems = [
   { label: "Enquiries", icon: "mail", tab: "messages" },
   { label: "Send email", icon: "send", tab: "email" },
   { label: "Mail templates", icon: "mark_email_read", tab: "mail-templates" },
+  { label: "Telegram templates", icon: "send", tab: "telegram-templates" },
   { label: "Recruiting forms", icon: "description", tab: "recruiting-forms" },
   { label: "Custom quotes", icon: "description", tab: "quotes" },
   { label: "Role permissions", icon: "shield_person", tab: "roles" },
@@ -67,7 +68,7 @@ export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount,
     label,
     bottomLabel: tab === "overview" ? "Overview" : undefined,
     icon,
-    to: tab === "messages" ? "/dashboard/messages" : ["clients", "orders", "analytics", "error-log", "threat-log", "infrastructure", "update", "subscriptions", "quotes", "recruiting-forms", "marketing-materials", "marketing-time", "email", "mail-templates", "chat", "tickets", "projects", "seo"].includes(tab) ? adminPath(`/${tab}`) : adminPath(`?tab=${tab}`),
+    to: tab === "messages" ? "/dashboard/messages" : ["clients", "orders", "analytics", "error-log", "threat-log", "infrastructure", "update", "subscriptions", "quotes", "recruiting-forms", "marketing-materials", "marketing-time", "email", "mail-templates", "telegram-templates", "chat", "tickets", "projects", "seo"].includes(tab) ? adminPath(`/${tab}`) : adminPath(`?tab=${tab}`),
     active: tab === activeTab,
     unreadCount: tab === "messages"
       ? counts.unreadEnquiryCount

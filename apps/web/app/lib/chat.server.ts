@@ -11,35 +11,48 @@ export function isMissingChatSchema(error: unknown): boolean {
   return (e.code === "42P01" && /chat_(rooms|messages|reads|attachment_uploads)|support_tickets/.test(e.message ?? "")) || Boolean(e.cause && isMissingChatSchema(e.cause));
 }
 const paidClientSql = (client: SQL = sql`r.client_id`) => sql`EXISTS (SELECT 1 FROM customer_subscriptions purchase WHERE purchase.owner_id = ${client} AND purchase.status = 'paid' AND purchase.deleted_at IS NULL)`;
+const activeManagerAssignmentSql = (manager: SQL) => sql`EXISTS (SELECT 1 FROM client_project_managers assignment
+  JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id
+  WHERE assignment.client_id=r.client_id AND assignment.manager_id=${manager}
+    AND assigned_manager.active AND assigned_manager.deleted_at IS NULL AND assigned_manager.role='project_manager')`;
+const directRoomSql = sql`r.direct_manager_id IS NOT NULL`;
+const activeDirectPairSql = sql`${directRoomSql} AND ${paidClientSql()} AND ${activeManagerAssignmentSql(sql`r.direct_manager_id`)}`;
+const ticketRoomSql = sql`r.kind = 'support' AND r.direct_manager_id IS NULL`;
+const roomKindSql = sql`CASE WHEN ${directRoomSql} THEN 'direct' ELSE r.kind END`;
+const canModifyRoomSql = (actor: ChatActor) => actor.admin ? sql`r.direct_manager_id IS NULL` : sql`true`;
 // Always check the current database role, including inside writes. A stale session
 // or a concurrent reassignment must never give a former manager access.
 export function chatAccessSql(actor: ChatActor): SQL {
-  const eligible = sql`((r.kind = 'manager' AND ${paidClientSql()}) OR (r.kind = 'support' AND EXISTS (SELECT 1 FROM support_tickets ticket WHERE ticket.room_id = r.id)))`;
-  if (actor.admin) return sql`${eligible} AND EXISTS (SELECT 1 FROM admin_users a WHERE a.id = ${actor.id}::uuid AND a.active AND a.role = 'admin')`;
+  const ticket = sql`(${ticketRoomSql} AND EXISTS (SELECT 1 FROM support_tickets ticket WHERE ticket.room_id = r.id))`;
+  const eligible = sql`((r.kind = 'manager' AND ${paidClientSql()}) OR ${ticket})`;
+  if (actor.admin) return sql`(${eligible} OR (c.active AND c.deleted_at IS NULL AND ${activeDirectPairSql}))
+    AND EXISTS (SELECT 1 FROM admin_users a WHERE a.id = ${actor.id}::uuid AND a.active AND a.role = 'admin')`;
   const access = actor.role === "project_manager"
-    ? sql`${eligible} AND r.kind = 'manager' AND EXISTS (SELECT 1 FROM client_project_managers assignment JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id WHERE assignment.client_id=r.client_id AND assignment.manager_id=${actor.id}::uuid AND assigned_manager.active AND assigned_manager.deleted_at IS NULL AND assigned_manager.role='project_manager')`
-    : actor.role === "customer_support" ? sql`${eligible} AND r.kind = 'support'` : sql`r.client_id = ${actor.id}::uuid AND (r.kind = 'manager' OR EXISTS (SELECT 1 FROM support_tickets ticket WHERE ticket.room_id = r.id))`;
+    ? sql`(r.kind = 'manager' OR r.direct_manager_id = ${actor.id}::uuid) AND ${paidClientSql()} AND ${activeManagerAssignmentSql(sql`${actor.id}::uuid`)}`
+    : actor.role === "customer_support" ? ticket
+      : sql`r.client_id = ${actor.id}::uuid AND (r.kind = 'manager' OR ${ticket}
+        OR (${activeDirectPairSql}))`;
   return sql`c.active AND c.deleted_at IS NULL AND (${access}) AND EXISTS
     (SELECT 1 FROM users viewer WHERE viewer.id = ${actor.id}::uuid AND viewer.active AND viewer.deleted_at IS NULL AND viewer.role = ${actor.role})`;
 }
-const contentAccessSql = (actor: ChatActor) => sql`(${chatAccessSql(actor)}) AND (r.kind = 'support' OR ${paidClientSql()})`;
+const contentAccessSql = (actor: ChatActor) => sql`(${chatAccessSql(actor)}) AND (${ticketRoomSql} OR ${paidClientSql()})`;
 const unreadMessageSql = (actor: ChatActor) => sql`msg.deleted_at IS NULL AND msg.actor_key <> ${actor.key} AND
   (rd.last_read_at IS NULL OR (msg.created_at, msg.id) > (rd.last_read_at, COALESCE(rd.last_read_id, '00000000-0000-0000-0000-000000000000'::uuid)))`;
-const writableSql = sql`(r.kind = 'manager' AND ${paidClientSql()} OR r.kind = 'support' AND EXISTS (SELECT 1 FROM support_tickets ticket WHERE ticket.room_id = r.id AND ticket.status <> 'closed'))`;
+const writableSql = sql`((r.kind = 'manager' OR ${directRoomSql}) AND ${paidClientSql()} OR ${ticketRoomSql} AND EXISTS (SELECT 1 FROM support_tickets ticket WHERE ticket.room_id = r.id AND ticket.status <> 'closed'))`;
 const roomColumns = (actor: ChatActor) => sql`r.id, r.client_id AS "clientId", COALESCE(c.name, ${actor.admin ? sql`c.email` : sql`'Client'`}) AS "clientName", CASE WHEN ${actor.admin} THEN c.email ELSE NULL END AS "clientEmail",
-  (c.active AND c.deleted_at IS NULL) AS "clientActive", r.kind,
+  (c.active AND c.deleted_at IS NULL) AS "clientActive", ${roomKindSql} AS kind,
   (SELECT assignment.manager_id FROM client_project_managers assignment WHERE assignment.client_id=r.client_id) AS "managerId",
   (SELECT assigned_manager.name FROM client_project_managers assignment JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id WHERE assignment.client_id=r.client_id) AS "managerName",
   EXISTS (SELECT 1 FROM client_project_managers assignment JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id WHERE assignment.client_id=r.client_id AND assigned_manager.active AND assigned_manager.deleted_at IS NULL AND assigned_manager.role='project_manager') AS "managerActive",
-  r.last_message_at AS "lastMessageAt", CASE WHEN r.kind = 'support' OR ${paidClientSql()} THEN r.last_message_preview ELSE NULL END AS "lastMessagePreview", r.updated_at AS "updatedAt", ${paidClientSql()} AS "projectUnlocked",
-  CASE WHEN r.kind = 'support' OR ${paidClientSql()} THEN (SELECT latest.actor_key FROM chat_messages latest WHERE latest.room_id=r.id ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1) ELSE NULL END AS "lastMessageActorKey",
-  CASE WHEN r.kind = 'support' OR ${paidClientSql()} THEN EXISTS (
+  r.last_message_at AS "lastMessageAt", CASE WHEN ${ticketRoomSql} OR ${paidClientSql()} THEN r.last_message_preview ELSE NULL END AS "lastMessagePreview", r.updated_at AS "updatedAt", ${paidClientSql()} AS "projectUnlocked",
+  CASE WHEN ${ticketRoomSql} OR ${paidClientSql()} THEN (SELECT latest.actor_key FROM chat_messages latest WHERE latest.room_id=r.id ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1) ELSE NULL END AS "lastMessageActorKey",
+  CASE WHEN ${ticketRoomSql} OR ${paidClientSql()} THEN EXISTS (
     SELECT 1 FROM chat_messages latest JOIN chat_reads receipt ON receipt.room_id=latest.room_id
     WHERE latest.id=(SELECT newest.id FROM chat_messages newest WHERE newest.room_id=r.id ORDER BY newest.created_at DESC,newest.id DESC LIMIT 1)
       AND receipt.actor_key<>latest.actor_key
       AND (receipt.last_read_at,COALESCE(receipt.last_read_id,'00000000-0000-0000-0000-000000000000'::uuid)) >= (latest.created_at,latest.id)
       AND (receipt.actor_key='user:'||r.client_id
-        OR receipt.actor_key IN (SELECT 'admin:'||reader.id FROM admin_users reader WHERE reader.active AND reader.role='admin')
+        OR (r.direct_manager_id IS NULL AND receipt.actor_key IN (SELECT 'admin:'||reader.id FROM admin_users reader WHERE reader.active AND reader.role='admin'))
         OR EXISTS (SELECT 1 FROM client_project_managers assignment JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id WHERE assignment.client_id=r.client_id AND receipt.actor_key='user:'||assignment.manager_id AND assigned_manager.active AND assigned_manager.deleted_at IS NULL AND assigned_manager.role='project_manager'))
   ) ELSE false END AS "lastMessageRead",
   CASE WHEN r.kind = 'manager' AND ${paidClientSql()} THEN (SELECT COALESCE(jsonb_agg(jsonb_build_object('key', member.actor_key, 'name', member.name, 'role', member.role,
@@ -65,9 +78,9 @@ const roomColumns = (actor: ChatActor) => sql`r.id, r.client_id AS "clientId", C
         FROM users client WHERE client.id=r.client_id AND client.active AND client.deleted_at IS NULL` : sql``}
     ) member WHERE member.actor_key <> ${actor.key}
   ) ELSE '[]'::jsonb END AS participants,
-  CASE WHEN t.room_id IS NULL THEN NULL ELSE jsonb_build_object('number', t.ticket_number, 'subject', t.subject, 'category', t.category, 'priority', t.priority, 'status', t.status, 'closedAt', t.closed_at, 'updatedAt', t.updated_at) END AS ticket,
+  CASE WHEN t.room_id IS NULL OR ${directRoomSql} THEN NULL ELSE jsonb_build_object('number', t.ticket_number, 'subject', t.subject, 'category', t.category, 'priority', t.priority, 'status', t.status, 'closedAt', t.closed_at, 'updatedAt', t.updated_at) END AS ticket,
   (SELECT count(*)::int FROM chat_messages msg LEFT JOIN chat_reads rd ON rd.room_id = r.id AND rd.actor_key = ${actor.key}
-   WHERE msg.room_id = r.id AND (r.kind = 'support' OR ${paidClientSql()}) AND (${unreadMessageSql(actor)})) AS "unreadCount"`;
+   WHERE msg.room_id = r.id AND (${ticketRoomSql} OR ${paidClientSql()}) AND (${unreadMessageSql(actor)})) AS "unreadCount"`;
 const messageColumns = sql`id, room_id AS "roomId", actor_key AS "actorKey", sender_name AS "senderName", sender_role AS "senderRole", body, attachment, edited_at AS "editedAt", deleted_at AS "deletedAt", client_nonce AS "clientNonce", created_at AS "createdAt"`;
 function serializeRoom(room: ChatRoom, actor: ChatActor): ChatRoom {
   return { ...room, clientName: actor.admin ? room.clientName : chatSenderName("customer", room.clientName),
@@ -83,6 +96,13 @@ export async function ensureClientChatRooms(db: DatabaseClient, actor: ChatActor
     SELECT u.id, 'manager' FROM users u WHERE u.active AND u.deleted_at IS NULL AND u.role NOT IN ('project_manager', 'customer_support')
     AND (${actor.admin ? sql`${paidClientSql(sql`u.id`)} AND EXISTS (SELECT 1 FROM admin_users a WHERE a.id = ${actor.id}::uuid AND a.active AND a.role = 'admin')` : sql`u.id = ${actor.id}::uuid AND u.role = ${actor.role}`})
     ON CONFLICT (client_id) WHERE kind = 'manager' DO NOTHING`);
+  if (!actor.admin) await db.execute(sql`INSERT INTO chat_rooms (client_id, kind, direct_manager_id)
+    SELECT client.id, 'support', manager.id FROM client_project_managers assignment
+    JOIN users client ON client.id=assignment.client_id JOIN users manager ON manager.id=assignment.manager_id
+    WHERE ${actor.role === "project_manager" ? sql`manager.id=${actor.id}::uuid` : sql`client.id=${actor.id}::uuid AND client.role=${actor.role}`}
+      AND client.active AND client.deleted_at IS NULL AND client.role NOT IN ('project_manager', 'customer_support')
+      AND manager.active AND manager.deleted_at IS NULL AND manager.role='project_manager' AND ${paidClientSql(sql`client.id`)}
+    ON CONFLICT (client_id, direct_manager_id) WHERE direct_manager_id IS NOT NULL DO NOTHING`);
   await db.execute(sql`WITH welcome AS (
     INSERT INTO chat_messages (room_id, actor_key, sender_name, sender_role, body, client_nonce)
     SELECT r.id, 'system:admin', 'EdiCut Admin', 'admin', 'A manager will be assigned to you shortly. You can message our admin team here while you wait.', r.id
@@ -96,11 +116,11 @@ export async function listChatRooms(db: DatabaseClient, actor: ChatActor, page =
   const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
   const rooms = chatRows<ChatRoom>(await db.execute(sql`SELECT ${roomColumns(actor)} FROM chat_rooms r
     JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id LEFT JOIN support_tickets t ON t.room_id = r.id
-    WHERE (${chatAccessSql(actor)}) AND r.kind = ${view === 'tickets' ? 'support' : 'manager'}
+    WHERE (${chatAccessSql(actor)}) AND (${view === 'tickets' ? ticketRoomSql : sql`r.kind = 'manager' OR ${directRoomSql}`})
     AND (${search} = '' OR c.name ILIKE ${pattern} OR c.email ILIKE ${pattern} OR r.last_message_preview ILIKE ${pattern} OR t.subject ILIKE ${pattern} OR t.ticket_number::text ILIKE ${pattern})
     AND (${view !== 'tickets' || filter === 'all'} OR (${filter} = 'open' AND t.status <> 'closed') OR t.status = ${filter})
     ORDER BY r.updated_at DESC, r.id DESC LIMIT ${CHAT_PAGE_SIZE + 1} OFFSET ${(page - 1) * CHAT_PAGE_SIZE}`));
-  const counts = view === 'tickets' ? chatRows<{ status: TicketStatus; count: number }>(await db.execute(sql`SELECT t.status, count(*)::int AS count FROM support_tickets t JOIN chat_rooms r ON r.id = t.room_id JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id WHERE (${chatAccessSql(actor)}) GROUP BY t.status`)) : [];
+  const counts = view === 'tickets' ? chatRows<{ status: TicketStatus; count: number }>(await db.execute(sql`SELECT t.status, count(*)::int AS count FROM support_tickets t JOIN chat_rooms r ON r.id = t.room_id JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id WHERE (${chatAccessSql(actor)}) AND ${ticketRoomSql} GROUP BY t.status`)) : [];
   const ticketCounts = { all: 0, waiting_support: 0, waiting_customer: 0, closed: 0 }; for (const row of counts) { ticketCounts[row.status] = Number(row.count); ticketCounts.all += Number(row.count); }
   return { rooms: rooms.slice(0, CHAT_PAGE_SIZE).map(room => serializeRoom(room, actor)), hasMore: rooms.length > CHAT_PAGE_SIZE, page, ready: true, ...(view === 'tickets' ? { ticketCounts } : {}) };
 }
@@ -121,8 +141,8 @@ export async function listClientChatRooms(db: DatabaseClient, actor: ChatActor, 
 /** Count every authorized conversation, including those outside the current page or filter. */
 export async function getChatUnreadCounts(db: DatabaseClient, actor: ChatActor) {
   const counts = chatRows<{ projects: number; tickets: number }>(await db.execute(sql`SELECT
-    count(*) FILTER (WHERE r.kind = 'manager')::int AS projects,
-    count(*) FILTER (WHERE r.kind = 'support')::int AS tickets
+    count(*) FILTER (WHERE r.kind = 'manager' OR ${directRoomSql})::int AS projects,
+    count(*) FILTER (WHERE ${ticketRoomSql})::int AS tickets
     FROM chat_messages msg JOIN chat_rooms r ON r.id = msg.room_id
     JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id
     LEFT JOIN chat_reads rd ON rd.room_id = r.id AND rd.actor_key = ${actor.key}
@@ -159,8 +179,9 @@ export async function listChatMessages(db: DatabaseClient, actor: ChatActor, roo
     AND EXISTS (SELECT 1 FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id WHERE r.id = ${roomId}::uuid AND (${contentAccessSql(actor)})
       AND ((c.active AND c.deleted_at IS NULL AND rd.actor_key = 'user:' || r.client_id)
         OR (r.kind = 'manager' AND m.active AND m.deleted_at IS NULL AND m.role = 'project_manager' AND rd.actor_key = 'user:' || m.id)
-        OR rd.actor_key IN (SELECT 'admin:' || reader.id FROM admin_users reader WHERE reader.active AND reader.role = 'admin')
-        OR (r.kind = 'support' AND rd.actor_key IN (SELECT 'user:' || support.id FROM users support WHERE support.active AND support.deleted_at IS NULL AND support.role = 'customer_support'))))
+        OR (${directRoomSql} AND rd.actor_key = 'user:' || r.direct_manager_id)
+        OR (r.direct_manager_id IS NULL AND rd.actor_key IN (SELECT 'admin:' || reader.id FROM admin_users reader WHERE reader.active AND reader.role = 'admin'))
+        OR (${ticketRoomSql} AND rd.actor_key IN (SELECT 'user:' || support.id FROM users support WHERE support.active AND support.deleted_at IS NULL AND support.role = 'customer_support'))))
     ORDER BY rd.last_read_at DESC LIMIT 100`)).map(r => ({ ...r, name: chatSenderName(r.role, r.name), lastReadAt: new Date(r.lastReadAt).toISOString() }));
   return { room, messages: messages.slice(0, CHAT_HISTORY_SIZE).map(row => serializeMessage(row)).reverse(), hasOlder: messages.length > CHAT_HISTORY_SIZE, receipts };
 }
@@ -178,19 +199,19 @@ export async function findChatMessageForUploadCleanup(db: DatabaseClient, roomId
 }
 export async function sendChatMessage(db: DatabaseClient, actor: ChatActor, roomId: string, body: string, nonce: string, attachment: ChatAttachment | null = null) {
   const saved = chatRows<ChatMessage>(await db.execute(sql`WITH allowed AS (
-    SELECT r.id, r.kind FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id
+    SELECT r.id, ${roomKindSql} AS kind FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id
     WHERE r.id = ${roomId}::uuid AND (${chatAccessSql(actor)}) AND c.active AND c.deleted_at IS NULL
-    AND (${writableSql})
+    AND (${canModifyRoomSql(actor)}) AND (${writableSql})
     FOR UPDATE OF r
   ), ticket_ready AS (
     UPDATE support_tickets t SET status = ${chatIsStaff(actor) ? 'waiting_customer' : 'waiting_support'}, updated_at = GREATEST(clock_timestamp(), t.updated_at + interval '1 millisecond')
-    FROM allowed WHERE t.room_id = allowed.id AND t.status <> 'closed'
+    FROM allowed WHERE allowed.kind = 'support' AND t.room_id = allowed.id AND t.status <> 'closed'
     AND NOT EXISTS (SELECT 1 FROM chat_messages WHERE actor_key = ${actor.key} AND client_nonce = ${nonce}::uuid)
     RETURNING t.room_id
   ), inserted AS (
     INSERT INTO chat_messages (room_id, actor_key, sender_user_id, sender_admin_id, sender_name, sender_role, body, client_nonce, attachment)
     SELECT id, ${actor.key}, ${actor.admin ? null : actor.id}::uuid, ${actor.admin ? actor.id : null}::uuid, ${actor.name}, ${actor.role}, ${body}, ${nonce}::uuid, ${attachment ? JSON.stringify(attachment) : null}::jsonb FROM allowed
-    WHERE allowed.kind = 'manager' OR EXISTS (SELECT 1 FROM ticket_ready WHERE room_id = allowed.id)
+    WHERE allowed.kind <> 'support' OR EXISTS (SELECT 1 FROM ticket_ready WHERE room_id = allowed.id)
     ON CONFLICT (actor_key, client_nonce) DO NOTHING RETURNING *
   ), updated AS (
     UPDATE chat_rooms r SET last_message_at = greatest(COALESCE(r.last_message_at, '-infinity'::timestamptz), i.created_at),
@@ -203,7 +224,7 @@ export async function sendChatMessage(db: DatabaseClient, actor: ChatActor, room
   const message = saved ?? chatRows<ChatMessage>(await db.execute(sql`SELECT ${messageColumns} FROM chat_messages msg WHERE msg.actor_key = ${actor.key}
     AND msg.client_nonce = ${nonce}::uuid AND EXISTS (SELECT 1 FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id
     WHERE r.id = ${roomId}::uuid AND (${chatAccessSql(actor)}) AND c.active AND c.deleted_at IS NULL
-      AND (${writableSql}))`))[0];
+      AND (${canModifyRoomSql(actor)}) AND (${writableSql}))`))[0];
   if (!message) throw new Response("You cannot send to this conversation. Check the manager assignment or contact support.", { status: 403 });
   if (message.roomId !== roomId || !chatMessagePayloadMatches(message, body, attachment)) throw new Response("This message reference was already used. Refresh and try again.", { status: 409 });
   return serializeMessage(message);
@@ -214,7 +235,7 @@ export async function changeChatMessage(db: DatabaseClient, actor: ChatActor, ro
     UPDATE chat_messages msg SET body = ${body ?? ''}, edited_at = CASE WHEN ${body}::text IS NULL THEN msg.edited_at ELSE clock_timestamp() END,
       deleted_at = CASE WHEN ${body}::text IS NULL THEN COALESCE(msg.deleted_at,clock_timestamp()) ELSE NULL END
     WHERE msg.id = ${id}::uuid AND msg.room_id = ${roomId}::uuid AND (msg.actor_key = ${actor.key} OR ${moderation}) AND (msg.deleted_at IS NULL OR ${body}::text IS NULL) AND msg.sender_role <> 'system'
-    AND EXISTS (SELECT 1 FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id WHERE r.id = msg.room_id AND (${contentAccessSql(actor)}) AND (${moderation} OR (c.active AND c.deleted_at IS NULL AND (${writableSql})))) RETURNING *
+    AND EXISTS (SELECT 1 FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id WHERE r.id = msg.room_id AND (${contentAccessSql(actor)}) AND (${canModifyRoomSql(actor)}) AND (${moderation} OR (c.active AND c.deleted_at IS NULL AND (${writableSql})))) RETURNING *
   ), updated AS (UPDATE chat_rooms r SET last_message_preview = CASE WHEN changed.deleted_at IS NOT NULL THEN 'Message deleted' ELSE left(COALESCE(NULLIF(changed.body, ''), changed.attachment->>'name'), 180) END,
     updated_at = greatest(r.updated_at, clock_timestamp()) FROM changed WHERE r.id = changed.room_id AND changed.id = (SELECT id FROM chat_messages WHERE room_id = r.id ORDER BY created_at DESC, id DESC LIMIT 1) RETURNING r.id)
   SELECT ${messageColumns} FROM changed`))[0];
@@ -227,7 +248,7 @@ export async function removeChatAttachment(db: DatabaseClient, actor: ChatActor,
     SELECT msg.id,msg.attachment FROM chat_messages msg JOIN chat_rooms r ON r.id=msg.room_id
     JOIN users c ON c.id=r.client_id LEFT JOIN users m ON m.id=r.manager_id
     WHERE msg.id=${id}::uuid AND msg.room_id=${roomId}::uuid AND msg.attachment IS NOT NULL AND msg.sender_role<>'system'
-      AND (msg.deleted_at IS NULL OR msg.attachment->>'removedAt' IS NOT NULL) AND (${contentAccessSql(actor)}) FOR UPDATE OF msg
+      AND (msg.deleted_at IS NULL OR msg.attachment->>'removedAt' IS NOT NULL) AND (${contentAccessSql(actor)}) AND (${canModifyRoomSql(actor)}) FOR UPDATE OF msg
   ), changed AS (
     UPDATE chat_messages msg SET attachment=jsonb_set(msg.attachment,'{removedAt}',to_jsonb(COALESCE(msg.attachment->>'removedAt',clock_timestamp()::text))),
       edited_at=CASE WHEN btrim(msg.body)<>'' THEN clock_timestamp() ELSE msg.edited_at END,
@@ -374,7 +395,7 @@ export async function updateSupportTicket(db: DatabaseClient, actor: ChatActor, 
     : `${displayName} changed the priority to ${priority}.`;
   const rows = chatRows<{ id: string }>(await db.execute(sql`WITH allowed AS (
     SELECT r.id FROM chat_rooms r JOIN users c ON c.id = r.client_id LEFT JOIN users m ON m.id = r.manager_id
-    WHERE r.id = ${roomId}::uuid AND r.kind = 'support' AND (${chatAccessSql(actor)}) AND c.active AND c.deleted_at IS NULL FOR UPDATE OF r
+    WHERE r.id = ${roomId}::uuid AND ${ticketRoomSql} AND (${chatAccessSql(actor)}) AND c.active AND c.deleted_at IS NULL FOR UPDATE OF r
   ), changed AS (
     UPDATE support_tickets t SET status = ${status}, priority = ${priority}, updated_at = GREATEST(clock_timestamp(), t.updated_at + interval '1 millisecond'),
       closed_at = CASE WHEN ${status} = 'closed' THEN clock_timestamp() ELSE NULL END,
@@ -391,9 +412,14 @@ export async function updateSupportTicket(db: DatabaseClient, actor: ChatActor, 
   return getChatRoom(db, actor, roomId);
 }
 
-export async function chatRecipients(db: DatabaseClient, roomId: string, previousManagerId?: string | null) {
+export async function chatRecipients(db: DatabaseClient, roomId: string, previousManagerId?: string | null, includeObservers = false) {
   return chatRows<{ key: string }>(await db.execute(sql`SELECT 'user:' || u.id AS key FROM users u JOIN chat_rooms r ON r.id = ${roomId}::uuid
-    WHERE u.active AND u.deleted_at IS NULL AND (u.id = r.client_id OR (r.kind = 'support' AND u.role = 'customer_support')
-      OR (r.kind = 'manager' AND u.role = 'project_manager' AND (u.id = (SELECT assignment.manager_id FROM client_project_managers assignment WHERE assignment.client_id=r.client_id) OR u.id = ${previousManagerId ?? null}::uuid)))
-    UNION SELECT 'admin:' || a.id AS key FROM admin_users a WHERE a.active AND a.role = 'admin'`)).map(r => r.key);
+    WHERE u.active AND u.deleted_at IS NULL AND (
+      (${activeDirectPairSql} AND u.id IN (r.client_id, r.direct_manager_id)
+        AND EXISTS (SELECT 1 FROM users client WHERE client.id=r.client_id AND client.active AND client.deleted_at IS NULL))
+      OR (r.direct_manager_id IS NULL AND (u.id = r.client_id OR (r.kind = 'support' AND u.role = 'customer_support')
+        OR (r.kind = 'manager' AND u.role = 'project_manager' AND (u.id = (SELECT assignment.manager_id FROM client_project_managers assignment WHERE assignment.client_id=r.client_id) OR u.id = ${previousManagerId ?? null}::uuid)))))
+    UNION SELECT 'admin:' || a.id AS key FROM admin_users a JOIN chat_rooms r ON r.id=${roomId}::uuid JOIN users c ON c.id=r.client_id
+    WHERE a.active AND a.role = 'admin' AND (r.direct_manager_id IS NULL
+      OR (${includeObservers} AND c.active AND c.deleted_at IS NULL AND ${activeDirectPairSql}))`)).map(r => r.key);
 }

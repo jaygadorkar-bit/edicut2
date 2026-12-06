@@ -256,7 +256,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         summary: `Card payment link requested — ${purchaseLabel(editingPackage.packageType)}: ${saved.planName}`,
         amountCents: saved.amountCents,
         currency: saved.currency,
-      });
+      }, db);
       await runMailTask(context, () =>
         notifyOrderCreatedEvent(db, context, {
           subscriptionId: saved.id,
@@ -401,7 +401,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         summary: `${purchaseLabel(editingPackage.packageType)}: ${saved.planName}${addOns.length ? ` + ${addOns.map(item => item.label).join(" + ")}` : ""}`,
         amountCents: saved.amountCents,
         currency: saved.currency,
-      });
+      }, db);
       await runMailTask(context, () =>
         notifyOrderCreatedEvent(db, context, {
           subscriptionId: saved.id,

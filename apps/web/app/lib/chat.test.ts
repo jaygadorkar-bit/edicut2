@@ -5,6 +5,22 @@ const room: ChatRoom = { id: "room", clientId: "client", clientName: "Client", c
 const ticketRoom: ChatRoom = { ...room, kind: 'support', ticket: { number: 1, subject: 'Billing question', category: 'billing', priority: 'normal', status: 'waiting_support', closedAt: null, updatedAt: room.updatedAt } };
 describe("chat room permissions", () => {
   it("isolates clients and assigned managers", () => { expect(canReadChatRoom(actor("client"), room)).toBe(true); expect(canReadChatRoom(actor("other"), room)).toBe(false); expect(canReadChatRoom(actor("manager", "project_manager"), room)).toBe(true); expect(canReadChatRoom(actor("other", "project_manager"), room)).toBe(false); });
+  it("lets the client and assigned manager message and administrators observe a direct room", () => {
+    const direct = { ...room, kind: "direct" as const };
+    const client = actor("client"), manager = actor("manager", "project_manager");
+    const admin = actor("admin", "admin", true);
+    expect(canSendChatMessage(client, direct)).toBe(true);
+    expect(canSendChatMessage(manager, direct)).toBe(true);
+    expect(canReadChatRoom(admin, direct)).toBe(true);
+    expect(canSendChatMessage(admin, direct)).toBe(false);
+    for (const other of [actor("support", "customer_support"), actor("other"), actor("other", "project_manager")]) {
+      expect(canReadChatRoom(other, direct)).toBe(false);
+      expect(canSendChatMessage(other, direct)).toBe(false);
+    }
+    expect(canReadChatRoom(client, { ...direct, managerActive: false })).toBe(false);
+    expect(canReadChatRoom(manager, { ...direct, projectUnlocked: false })).toBe(false);
+    expect(canReadChatRoom(admin, { ...direct, managerActive: false })).toBe(false);
+  });
   it("gives support only ticket rooms and admins paid groups", () => { expect(canReadChatRoom(actor("support", "customer_support"), room)).toBe(false); expect(canReadChatRoom(actor("support", "customer_support"), ticketRoom)).toBe(true); expect(canReadChatRoom(actor("admin", "admin", true), room)).toBe(true); });
   it("lets paid customers message admins before a manager joins", () => { expect(canSendChatMessage(actor("client"), { ...room, managerActive: false, managerId: null })).toBe(true); expect(canSendChatMessage(actor("client"), { ...ticketRoom, projectUnlocked: false })).toBe(true); });
   it('locks unpaid projects and hides them from admins and managers', () => { const locked = { ...room, projectUnlocked: false }; expect(canReadChatRoom(actor('client'), locked)).toBe(true); expect(canSendChatMessage(actor('client'), locked)).toBe(false); expect(canReadChatRoom(actor('admin', 'admin', true), locked)).toBe(false); expect(canReadChatRoom(actor('manager', 'project_manager'), locked)).toBe(false); });

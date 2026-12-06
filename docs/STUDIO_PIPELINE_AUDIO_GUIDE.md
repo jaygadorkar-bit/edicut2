@@ -74,13 +74,13 @@ Each scene's script is calibrated with commas, periods, and em-dashes (`—`) to
   > *"Phase 5: Internal Creative Director inspection. Every frame is vetted for pacing, typos, and sound balance."*
 
 ### Phase 06: Final Delivery
-- **Title:** 48h Delivery, Shorts & Thumbnails
+- **Title:** 24h Delivery, Shorts & Thumbnails
 - **Asset:** `/audio/workflow/scene6.mp3`
 - **Duration:** ~11.95 seconds
 - **Verbatim Voiceover Script:**
-  > *"Phase six: Guaranteed 48-Hour Delivery. Your first cut arrives in your workspace right on schedule—ready to review, complete with vertical Shorts and high-CTR thumbnails."*
+  > *"Phase six: Guaranteed 24-Hour Delivery. Your first cut arrives in your workspace right on schedule—ready to review, complete with vertical Shorts and high-CTR thumbnails."*
 - **Subtitle:**
-  > *"Phase 6: Guaranteed 48-hour delivery. 4K export delivered with vertical Shorts and custom thumbnails."*
+  > *"Phase 6: Guaranteed 24-hour delivery. 4K export delivered with vertical Shorts and custom thumbnails."*
 
 ---
 

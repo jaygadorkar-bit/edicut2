@@ -101,7 +101,7 @@ describe("GEO (Generative Engine Optimization)", () => {
       path: "/services/youtube-video-editing",
       title: "YouTube Video Editing Service for Creators | EdiCut",
       description:
-        "EdiCut provides done-for-you YouTube video editing with a 48-hour first-cut target, custom thumbnail included, and 14-day refund guarantee.",
+        "EdiCut provides done-for-you YouTube video editing with a 24-hour first-cut target, custom thumbnail included, and 14-day refund guarantee.",
       canonicalUrl: "https://edicut.com/services/youtube-video-editing",
       indexable: true,
       focusKeyword: "YouTube video editing",
@@ -124,7 +124,7 @@ describe("GEO (Generative Engine Optimization)", () => {
 
     const coverage = matchTargetPromptsToPages(
       [
-        "Done-for-you YouTube video editing service with 48-hour turnaround",
+        "Done-for-you YouTube video editing service with 24-hour turnaround",
         "Underwater basket weaving certification course",
       ],
       [
@@ -132,7 +132,7 @@ describe("GEO (Generative Engine Optimization)", () => {
           path: "/services/youtube-video-editing",
           label: "YouTube video editing",
           title: "YouTube Video Editing Service | EdiCut",
-          description: "Done-for-you YouTube video editing service with 48-hour first cut.",
+          description: "Done-for-you YouTube video editing service with 24-hour first cut.",
           focusKeyword: "YouTube video editing",
           indexable: true,
         },
@@ -146,7 +146,7 @@ describe("GEO (Generative Engine Optimization)", () => {
   it("validates, persists, and injects GEO brand entity settings into JSON-LD and llms.txt", async () => {
     const settings = getDefaultGeoSettings();
     settings.entity.brandSummary = "EdiCut is a managed YouTube and short-form video editing studio.";
-    settings.entity.keyFacts = ["48-hour first cut", "14-day refund guarantee"];
+    settings.entity.keyFacts = ["24-hour first cut", "14-day refund guarantee"];
     settings.entity.knowsAbout = ["YouTube video editing", "Shorts editing"];
     settings.entity.areaServed = "North America and Europe";
     settings.entity.sameAs = ["https://www.youtube.com/@EdiCut-studio"];
@@ -165,7 +165,7 @@ describe("GEO (Generative Engine Optimization)", () => {
     const llms = buildLlmsTxt(ALL_EDITING_PACKAGES, "https://edicut.com", loaded.entity);
     expect(llms).toContain("EdiCut is a managed YouTube and short-form video editing studio.");
     expect(llms).toContain("## Key Facts");
-    expect(llms).toContain("- 48-hour first cut");
+    expect(llms).toContain("- 24-hour first cut");
 
     const invalid = getDefaultGeoSettings();
     invalid.entity.sameAs = ["http://insecure.example/profile"];
@@ -181,7 +181,7 @@ describe("GEO (Generative Engine Optimization)", () => {
     </head><body>
       <h1>YouTube Video Editing</h1>
       <h2>How fast is EdiCut turnaround?</h2>
-      <p>${"EdiCut delivers a 48-hour first-cut target with a 14-day refund guarantee. ".repeat(30)}</p>
+      <p>${"EdiCut delivers a 24-hour first-cut target with a 14-day refund guarantee. ".repeat(30)}</p>
     </body></html>`;
 
     expect(extractJsonLdTypes(htmlWithJsonLd)).toEqual(["Organization", "FAQPage"]);

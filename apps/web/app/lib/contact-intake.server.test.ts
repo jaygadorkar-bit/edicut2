@@ -104,7 +104,7 @@ describe("contact inquiry delivery", () => {
       message: "I need editing help for my next channel upload and would like to discuss a schedule.",
     });
     expect(mocks.returning).toHaveBeenCalledOnce();
-    expect(mocks.queueTelegramContactInquiryNotice).toHaveBeenCalledWith(context, { messageId: "contact-42" });
+    expect(mocks.queueTelegramContactInquiryNotice).toHaveBeenCalledWith(context, { messageId: "contact-42" }, mocks.db);
   });
 
   it("rejects an enquiry from a blocked email without saving or notifying", async () => {

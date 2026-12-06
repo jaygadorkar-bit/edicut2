@@ -16,6 +16,7 @@ import { sendOrderInvoiceEmail, sendPaymentReceivedEmail } from "./order-invoice
 import { getSiteSetting, saveSiteSetting } from "./site-settings.server";
 import { consumeUsageLimit } from "./usage-protection.server";
 import { isWorkspaceRecordId } from "./workspace";
+import { notifyWhatsAppEvent } from "./whatsapp-notifications.server";
 import {
   buildEventMail,
   DEFAULT_MAIL_TEMPLATES,
@@ -331,11 +332,16 @@ export async function sendEventEmailIfEnabled(
   return { sent: true };
 }
 
+function logWhatsAppError() {
+  console.error("WhatsApp notification could not be processed.");
+}
+
 export async function notifySubscriptionPaymentReceived(
   db: DatabaseClient,
   context: unknown,
   subscriptionId: string,
 ) {
+  await notifyWhatsAppEvent(db, context, { kind: "subscription-payment", recordId: subscriptionId }).catch(logWhatsAppError);
   if (!isLiveEdicutSiteEnvironment(context)) return;
   if (!getGmailConfigurationStatus(context).configured) return;
   if (!isWorkspaceRecordId(subscriptionId)) return;
@@ -385,6 +391,9 @@ export async function notifyProjectBillingEvent(
     currency?: string | null;
   },
 ) {
+  if (input.event === "payment_received") {
+    await notifyWhatsAppEvent(db, context, { kind: "project-payment", recordId: input.projectId }).catch(logWhatsAppError);
+  }
   if (!isLiveEdicutSiteEnvironment(context)) return;
   if (!getGmailConfigurationStatus(context).configured) return;
   if (!isWorkspaceRecordId(input.projectId)) return;
@@ -451,8 +460,12 @@ export async function notifyProjectLifecycleEvent(
     projectId: string;
     event: "editing_started" | "video_complete" | "video_ready_for_review";
     versionTitle?: string;
+    reviewId?: string;
   },
 ) {
+  if (input.event === "video_ready_for_review" && input.reviewId) {
+    await notifyWhatsAppEvent(db, context, { kind: "review-ready", recordId: input.projectId, reviewId: input.reviewId }).catch(logWhatsAppError);
+  }
   if (!isLiveEdicutSiteEnvironment(context)) return;
   if (!getGmailConfigurationStatus(context).configured) return;
   if (!isWorkspaceRecordId(input.projectId)) return;

@@ -181,7 +181,7 @@ export default function ServicePage() {
               {isInstagramReelsPage ? (
                 <ul className="ig-trust-strip" aria-label="Instagram video editing highlights" data-stagger-item>
                   <li><Check size={15} aria-hidden="true" /> From $20 / Reel</li>
-                  <li><Check size={15} aria-hidden="true" /> 48-hour first cut</li>
+                  <li><Check size={15} aria-hidden="true" /> 24-hour first cut</li>
                   <li><Check size={15} aria-hidden="true" /> Free custom cover</li>
                   <li><Check size={15} aria-hidden="true" /> 14-day refund guarantee</li>
                 </ul>
