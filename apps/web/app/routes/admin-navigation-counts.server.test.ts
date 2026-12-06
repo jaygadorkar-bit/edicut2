@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getDbFromContext: vi.fn(() => ({})),
   getAdminToolbarAccess: vi.fn(async () => "verified"),
   getAdminNavigationCounts: vi.fn(async () => ({ pendingOrderCount: 3, unreadEnquiryCount: 7 })),
+  getAdminPendingProjectCount: vi.fn(async () => 2),
   getAdminSoftwareVersionSnapshot: vi.fn(async () => ({
     checkedAt: "2026-11-08T00:00:00.000Z",
     automaticCount: 2,
@@ -22,7 +23,10 @@ vi.mock("../lib/session.server", () => ({
 }));
 vi.mock("../lib/db.server", () => ({ getDbFromContext: mocks.getDbFromContext }));
 vi.mock("../lib/admin-toolbar-access.server", () => ({ getAdminToolbarAccess: mocks.getAdminToolbarAccess }));
-vi.mock("../lib/admin-navigation-counts.server", () => ({ getAdminNavigationCounts: mocks.getAdminNavigationCounts }));
+vi.mock("../lib/admin-navigation-counts.server", () => ({
+  getAdminNavigationCounts: mocks.getAdminNavigationCounts,
+  getAdminPendingProjectCount: mocks.getAdminPendingProjectCount,
+}));
 vi.mock("../lib/admin-software-versions.server", () => ({ getAdminSoftwareVersionSnapshot: mocks.getAdminSoftwareVersionSnapshot }));
 import { loader } from "./admin-navigation-counts";
 const args = () => ({ request: new Request("http://localhost:3002/site/node-logmin/navigation-counts"), url: new URL("http://localhost:3002/site/node-logmin/navigation-counts"), pattern: "/site/node-logmin/navigation-counts", params: {}, context: {} });
@@ -37,7 +41,7 @@ describe("admin notification endpoint", () => {
   it("returns only counts with no-store headers after checking current admin access", async () => {
     const response = await loader(args());
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(await response.json()).toEqual({ pendingOrderCount: 3, unreadEnquiryCount: 7, availableUpdateCount: 1 });
+    expect(await response.json()).toEqual({ pendingOrderCount: 3, unreadEnquiryCount: 7, availableUpdateCount: 1, pendingProjectCount: 2 });
     expect(mocks.getAdminToolbarAccess).toHaveBeenCalledWith(expect.anything(), {
       userId: "user-id", adminUserId: "admin-id", verifiedUserAdminId: "verified-admin",
       userCredentialVersion: undefined, userAccessToken: undefined, adminCredentialVersion: undefined, adminAccessToken: undefined, verifiedUserAdminCredentialVersion: undefined,

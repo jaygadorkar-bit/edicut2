@@ -69,6 +69,16 @@ describe("channel and project intake", () => {
     expect(earliestProjectDeliveryDate(new Date("2026-10-14T18:00:00Z"))).toBe("2026-10-17");
     expect(earliestProjectDeliveryDate(new Date("2026-12-30T17:59:59Z"))).toBe("2027-01-02");
   });
+  it("resolves 24h ultra fast and 48h standard delivery options cleanly", () => {
+    const now = new Date("2026-12-06T10:00:00Z");
+    const ultraFast = validateProjectBrief(form({ ...briefValues, deadline: "24h" }), now);
+    expect(ultraFast.value).toMatchObject({ deadline: "2026-12-07", deliverySpeed: "Ultra fast delivery (24 hours)" });
+    expect(projectBriefNotes(null, ultraFast.value!)).toContain("Target date: 2026-12-07 (Ultra fast delivery (24 hours))");
+
+    const standard = validateProjectBrief(form({ ...briefValues, deadline: "48h" }), now);
+    expect(standard.value).toMatchObject({ deadline: "2026-12-08", deliverySpeed: "Standard (48 hours)" });
+    expect(projectBriefNotes(null, standard.value!)).toContain("Target date: 2026-12-08 (Standard (48 hours))");
+  });
   it("rejects unsafe footage and unsupported delivery choices", () => {
     expect(validateProjectBrief(form({ ...briefValues, footageUrl: "http://drive.google.com", resolution: "8K", aspectRatio: "other" })).errors).toMatchObject({ footageUrl: expect.any(String), resolution: expect.any(String), aspectRatio: expect.any(String) });
   });

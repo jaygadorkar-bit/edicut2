@@ -24,6 +24,7 @@ import {
   sendGoogleDriveUpload,
   verifyGoogleDriveFile,
 } from "./google-drive-storage.server";
+import { notifyProjectLifecycleEvent, runMailTask } from "./mail-templates.server";
 
 type UploadSession = {
   id: string;
@@ -138,6 +139,13 @@ export async function googleDriveUploadForm(args: ActionFunctionArgs, db: Databa
     }, session.title, session.note, id);
     if (!saved) return { error: "Project access changed or the version limit was reached. The video remains private in Google Drive but was not added to this project." };
     await db.execute(sql`UPDATE project_review_uploads SET status='saved',session_uri=NULL WHERE id=${id}::uuid AND actor_key=${actor.key} AND provider='google_drive'`);
+    await runMailTask(args.context, () =>
+      notifyProjectLifecycleEvent(db, args.context, {
+        projectId,
+        event: "video_ready_for_review",
+        versionTitle: session.title,
+      }),
+    );
     return { success: "Video uploaded privately to EdiCut Google Drive. Your client can review it now.", versionId: saved, uploadId: id };
   }
   return { error: "This upload action is unavailable." };

@@ -197,8 +197,8 @@ export function formatProjectUploadBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-export function projectSourceDownloadPath(uploadId: string, admin = false) {
-  return `/api/project-source-uploads?operation=download&fileId=${encodeURIComponent(uploadId)}${admin ? "&scope=admin" : ""}`;
+export function projectSourceDownloadPath(uploadId: string, admin = false, download = false) {
+  return `/api/project-source-uploads?operation=download&fileId=${encodeURIComponent(uploadId)}${admin ? "&scope=admin" : ""}${download ? "&download=1" : ""}`;
 }
 
 export function extractProjectSourceUploadId(url: string) {

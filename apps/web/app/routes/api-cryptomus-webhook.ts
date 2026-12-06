@@ -1,8 +1,18 @@
 import type { ActionFunctionArgs } from "react-router";
 import { getDbFromContext } from "../lib/db.server";
 import { markSubscriptionPaidByCryptomus } from "../lib/customer-subscriptions.server";
-import { getCryptomusConfig, parseCryptomusPaidWebhook, verifyCryptomusWebhook } from "../lib/cryptomus.server";
+import {
+  getCryptomusConfig,
+  parseCryptomusFailedWebhook,
+  parseCryptomusPaidWebhook,
+  verifyCryptomusWebhook,
+} from "../lib/cryptomus.server";
 import { scheduleApplicationErrorCapture } from "../lib/application-error-log.server";
+import {
+  notifySubscriptionPaymentFailed,
+  notifySubscriptionPaymentReceived,
+  runMailTask,
+} from "../lib/mail-templates.server";
 
 const responseHeaders = { "Cache-Control": "no-store", "Content-Type": "application/json" };
 const MAX_BODY_BYTES = 32 * 1024;
@@ -75,14 +85,31 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const data = verifyCryptomusWebhook(rawBody, config.paymentApiKey);
   if (!data) return Response.json({ error: "Invalid signature" }, { status: 401, headers: responseHeaders });
   const payment = parseCryptomusPaidWebhook(data);
-  if (!payment) return Response.json({ received: true }, { headers: responseHeaders });
+  if (!payment) {
+    const failed = parseCryptomusFailedWebhook(data);
+    if (failed) {
+      await runMailTask(context, () =>
+        notifySubscriptionPaymentFailed(getDbFromContext(context), context, {
+          subscriptionId: failed.orderId,
+          statusReason: failed.reason,
+        }),
+      );
+    }
+    return Response.json({ received: true }, { headers: responseHeaders });
+  }
 
   try {
-    await markSubscriptionPaidByCryptomus(getDbFromContext(context), {
+    const db = getDbFromContext(context);
+    const paid = await markSubscriptionPaidByCryptomus(db, {
       id: payment.orderId,
       invoiceUuid: payment.invoiceUuid,
       amountCents: payment.amountCents,
     });
+    if (paid) {
+      await runMailTask(context, () =>
+        notifySubscriptionPaymentReceived(db, context, payment.orderId),
+      );
+    }
   } catch (error) {
     scheduleApplicationErrorCapture(context, request, error);
     return Response.json({ error: "Payment callback could not be saved" }, { status: 500, headers: responseHeaders });

@@ -208,6 +208,10 @@ describe("proofing workspace", () => {
       selectedVersionId: null,
     });
     expect(html).toContain("Launch film");
+    expect(html).toContain('class="review-workbench"');
+    expect(html).toContain("Video will appear after your editor completes the task");
+    expect(html).toContain("Project messages");
+    expect(html).toContain('id="project-message-body"');
     expect(html).not.toContain('id="review-version"');
     expect(html).not.toContain('aria-label="Video player"');
   });

@@ -500,6 +500,10 @@ export function NotificationBell() {
     </>
   );
 }
+export function useOptionalWorkspaceNotifications() {
+  return useContext(NotificationsContext);
+}
+
 export function useUnreadNotificationCount(kind?: NotificationKind) {
   const context = useContext(NotificationsContext);
   if (!context || context.scope !== "admin" || !kind) return 0;

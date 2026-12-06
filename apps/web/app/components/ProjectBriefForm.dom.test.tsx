@@ -44,9 +44,13 @@ async function renderForm(purchases: ClientPurchase[] = []) {
 }
 
 async function setFieldValue(selector: string, value: string) {
-  const el = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+  const el = host.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector);
   if (!el) throw new Error(`Missing element ${selector}`);
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const proto = el instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : el instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : HTMLInputElement.prototype;
   const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
   await act(async () => {
     descriptor?.set?.call(el, value);
@@ -85,7 +89,7 @@ describe("ProjectBriefForm interaction and submission", () => {
     await setFieldValue("#brief-objective", "Drive signups from short vertical clips.");
     await clickButton("Continue");
 
-    expect(host.textContent).toContain("Or upload files directly to Google Drive");
+    expect(host.textContent).toContain("Or upload files directly to EdiCut storage");
     expect(host.textContent).toContain("Unlocks after payment");
     expect(host.querySelector<HTMLInputElement>("#brief-direct-upload")?.disabled).toBe(true);
 
@@ -93,10 +97,17 @@ describe("ProjectBriefForm interaction and submission", () => {
     await setFieldValue("#brief-instructions", "Fast cuts with bold captions and music.");
     await clickButton("Continue");
 
-    await setFieldValue("#brief-deadline", "2026-12-15");
+    const deadlineCombobox = host.querySelector('#brief-deadline[role="combobox"]');
+    const deadlineNative = host.querySelector<HTMLSelectElement>("#brief-deadline-native");
+    expect(deadlineCombobox?.textContent).toContain("Standard (48 hours)");
+    expect(deadlineNative?.value).toBe("48h");
+    expect(host.textContent).toContain("Ultra fast delivery (24 hours)");
+    await setFieldValue("#brief-deadline-native", "24h");
     expect(host.textContent).toContain("Launch teaser reel · about 30 seconds");
+    expect(host.textContent).toContain("24h ultra fast");
     expect(host.textContent).toContain("No active packages");
-    expect(host.querySelector<HTMLSelectElement>("#brief-packageSlug")?.disabled).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[type="hidden"][name="packageSlug"]')?.value).toBe("");
+    expect(host.querySelector("#brief-subscriptionId")).toBeNull();
 
     await clickButton("Send project brief");
 
@@ -110,7 +121,7 @@ describe("ProjectBriefForm interaction and submission", () => {
     expect(formData.get("objective")).toBe("Drive signups from short vertical clips.");
     expect(formData.get("footageUrl")).toBe("https://drive.google.com/drive/folders/abc123");
     expect(formData.get("instructions")).toBe("Fast cuts with bold captions and music.");
-    expect(formData.get("deadline")).toBe("2026-12-15");
+    expect(formData.get("deadline")).toBe("24h");
     expect(formData.get("packageSlug")).toBe("");
   });
 

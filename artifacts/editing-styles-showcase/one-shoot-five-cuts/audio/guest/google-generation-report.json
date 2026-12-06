@@ -1,0 +1,15 @@
+{
+  "provider": "Google Gemini API / Google AI Studio voice library",
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Aoede",
+  "style": "A guest leaning forward with genuine curiosity. Speak quietly and conversationally into a close podcast microphone.",
+  "generated_utc": "2026-12-04T15:41:44.432418+00:00",
+  "source": "artifacts\\editing-styles-showcase\\one-shoot-five-cuts\\audio\\guest\\guest.wav",
+  "source_sha256": "01b32b807485f00155b1f1e9cd9e38ac7af9028054848c73f51585279386a62f",
+  "sample_rate_hz": 24000,
+  "channels": 1,
+  "bit_depth": 16,
+  "duration_seconds": 1.23,
+  "bytes": 66800,
+  "transcript": "Wait, do that again."
+}

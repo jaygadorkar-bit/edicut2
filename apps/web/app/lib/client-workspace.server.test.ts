@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { type SQL } from "drizzle-orm";
 import { creatorProfiles } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
-import { createPurchasedProject, createUnpaidProject, loadClientWorkspace, loadCreatorProfile, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
+import { assignActivePackageToProject, createPurchasedProject, createUnpaidProject, loadClientWorkspace, loadCreatorProfile, resetCreatorProfile, saveCreatorProfile } from "./client-workspace.server";
 import type { CreatorProfile, ProjectBrief } from "./client-intake";
 import { SHORT_FORM_PACKAGE_SLUG } from "./subscriptions";
 
@@ -275,5 +275,104 @@ describe("creator profile reset", () => {
     const db = { delete: deleteFrom } as unknown as DatabaseClient;
 
     expect(await resetCreatorProfile(db, ownerId)).toBe(false);
+  });
+});
+
+describe("unassigned brief submission and admin active package assignment", () => {
+  it("saves a pre-payment project without creating a subscription order when no active package is chosen", async () => {
+    const insertedValues: Array<Record<string, unknown>> = [];
+    const select = vi.fn(() => {
+      const chain = {
+        from: vi.fn(() => chain),
+        leftJoin: vi.fn(() => chain),
+        where: vi.fn(() => chain),
+        orderBy: vi.fn().mockResolvedValue([]),
+        limit: vi.fn().mockResolvedValue([]),
+      };
+      return chain;
+    });
+    const insert = vi.fn(() => ({
+      values: vi.fn((vals: Record<string, unknown>) => {
+        insertedValues.push(vals);
+        return Promise.resolve([]);
+      }),
+    }));
+    const db = { select, insert } as unknown as DatabaseClient;
+
+    await expect(createUnpaidProject(db, ownerId, "", "11111111-1111-4111-8111-111111111111", brief))
+      .resolves.toEqual({ id: expect.any(String) });
+    expect(insertedValues[0]).toMatchObject({
+      ownerId,
+      packageSlug: "unassigned",
+      billingStatus: "quote_requested",
+      estimatedAmountCents: 0,
+    });
+    expect(insertedValues).toHaveLength(2);
+  });
+
+  it("assigns an active paid package to an existing project and updates billing and intake", async () => {
+    const projectId = "99999999-9999-4999-8999-999999999999";
+    const updatedSets: Array<Record<string, unknown>> = [];
+    const tx = {
+      execute: vi.fn(async (query: unknown) => {
+        const sqlText = JSON.stringify(query);
+        if (sqlText.includes("FROM workspace_projects")) {
+          return [{
+            id: projectId,
+            ownerId,
+            title: "Project Alpha",
+            packageSlug: "unassigned",
+            estimatedAmountCents: 0,
+            finalAmountCents: null,
+          }];
+        }
+        if (sqlText.includes("UPDATE purchase_entitlements")) {
+          return [{ subscription_id: subscriptionId }];
+        }
+        return [];
+      }),
+      select: vi.fn(() => {
+        const chain = {
+          from: vi.fn(() => chain),
+          where: vi.fn(() => chain),
+          limit: vi.fn(async () => {
+            if (tx.select.mock.calls.length === 1) return [];
+            return [{
+              id: subscriptionId,
+              ownerId,
+              packageSlug: "single-creator",
+              planName: "Creator Video",
+              purchaseType: "single",
+              status: "paid",
+              paidAt: new Date("2026-12-01T00:00:00.000Z"),
+              amountCents: 8000,
+            }];
+          }),
+        };
+        return chain;
+      }),
+      update: vi.fn(() => ({
+        set: vi.fn((vals: Record<string, unknown>) => {
+          updatedSets.push(vals);
+          return { where: vi.fn().mockResolvedValue([]) };
+        }),
+      })),
+    };
+    const db = {
+      transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
+    } as unknown as DatabaseClient;
+
+    const result = await assignActivePackageToProject(db, { projectId, subscriptionId });
+    expect(result).toEqual({
+      success: "Assigned Creator Video to “Project Alpha”.",
+      packageSlug: "single-creator",
+      subscriptionId,
+    });
+    expect(updatedSets[0]).toMatchObject({
+      packageSlug: "single-creator",
+      billingStatus: "paid",
+      estimatedAmountCents: 8000,
+      finalAmountCents: 8000,
+    });
   });
 });

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { ArrowLeft, ArrowRight, Check, HardDrive, Lock, Trash2, Upload } from "lucide-react";
 import { Form } from "react-router";
 import { FormSelect, type FormSelectOption } from "./FormSelect";
-import { earliestProjectDeliveryDate, PROJECT_TYPE_OPTIONS, validateProjectBrief } from "../lib/client-intake";
+import { DELIVERY_SPEED_OPTIONS, PROJECT_TYPE_OPTIONS, validateProjectBrief } from "../lib/client-intake";
 import type { ClientPurchase } from "../lib/client-workspace.server";
 import { formatProjectUploadBytes, PROJECT_SOURCE_ACCEPT } from "../lib/project-source-uploads";
 import { deleteProjectSourceFileFromDrive, uploadProjectSourceFileToDrive, type CompletedSourceUpload } from "../lib/project-source-upload-client";
-import { ALL_EDITING_PACKAGES, formatPackagePrice, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
+import { ALL_EDITING_PACKAGES, SHORT_FORM_PACKAGE_SLUG, type EditingPackage } from "../lib/subscriptions";
 
 export type BriefResult = { error?: string; errors?: Record<string, string>; values?: Record<string, string> };
 export const BRIEF_STEPS = [
@@ -21,7 +21,7 @@ export function creditLabel(purchase: ClientPurchase) {
   return purchase.type === "monthly" ? `${purchase.remaining / 60} editing hours available` : `${purchase.remaining} video credit available`;
 }
 
-export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, token, result, minimumDeliveryDate, hasProfile = false, driveConnected = true }: { purchases: ClientPurchase[]; packages?: EditingPackage[]; token: string; result?: BriefResult; minimumDeliveryDate?: string; hasProfile?: boolean; driveConnected?: boolean }) {
+export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_PACKAGES, token, result, minimumDeliveryDate: _minimumDeliveryDate, hasProfile = false, driveConnected = true }: { purchases: ClientPurchase[]; packages?: EditingPackage[]; token: string; result?: BriefResult; minimumDeliveryDate?: string; hasProfile?: boolean; driveConnected?: boolean }) {
   const hasBalance = purchases.length > 0;
   const [values, setValues] = useState<Record<string, string>>(() => {
     const saved = result?.values ?? {};
@@ -32,14 +32,13 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
     return {
       projectType: activeSlug === SHORT_FORM_PACKAGE_SLUG ? "Reel" : "Video",
       aspectRatio: activeSlug === SHORT_FORM_PACKAGE_SLUG ? "9:16" : "16:9",
-      resolution: "1080p", captions: "Burned-in",
+      resolution: "1080p", captions: "Burned-in", deadline: "48h",
       subscriptionId: hasBalance ? (purchases[0]?.id ?? "") : "",
       packageSlug: "",
       ...saved,
       ...(activeSlug === SHORT_FORM_PACKAGE_SLUG ? { aspectRatio: "9:16" } : {}),
     };
   });
-  const [minimumDate, setMinimumDate] = useState(minimumDeliveryDate ?? earliestProjectDeliveryDate());
   const [step, setStep] = useState(() => briefErrorStep(result?.errors ?? {}));
   const [visited, setVisited] = useState(step);
   const [enhanced, setEnhanced] = useState(false);
@@ -58,11 +57,6 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
 
   useEffect(() => {
     setEnhanced(true);
-    const refreshDate = () => setMinimumDate(earliestProjectDeliveryDate());
-    refreshDate();
-    const interval = window.setInterval(refreshDate, 60_000);
-    window.addEventListener("focus", refreshDate);
-    return () => { window.clearInterval(interval); window.removeEventListener("focus", refreshDate); };
   }, []);
   useEffect(() => {
     if (!result) return;
@@ -159,15 +153,17 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
   }
   function field(name: string, label: string, options: { hint?: string; placeholder?: string; type?: string; required?: boolean; multiline?: boolean; maxLength?: number; min?: number | string; max?: number; step?: number; choices?: FormSelectOption[] } = {}) {
     const { hint, multiline, choices, required = true, ...attributes } = options;
+    const baseInputClassName = "min-h-11 w-full min-w-0 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition focus:border-[#7157ed] focus:outline-none focus:ring-2 focus:ring-[#7157ed]/20";
+    const invalidInputClassName = errors[name] ? "border-red-300 focus:border-red-500 focus:ring-red-200" : "";
     const props = {
       id: `brief-${name}`, name, value: values[name] ?? "", onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change(name, event.target.value),
       required, autoComplete: "off", "aria-invalid": Boolean(errors[name]), "aria-describedby": `brief-${name}-help`,
-      className: "neo-workspace__profile-input min-h-12 w-full min-w-0 rounded-xl px-4 py-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]",
+      className: `${baseInputClassName} ${invalidInputClassName}`.trim(),
     };
     return <div className="min-w-0">
-      <label id={`${props.id}-label`} htmlFor={props.id} className="mb-2 block text-sm font-bold text-slate-800">{label}{!required ? <span className="ml-2 font-normal text-slate-500">Optional</span> : null}</label>
-      {choices ? <FormSelect id={props.id} name={name} value={values[name] ?? ""} onChange={value => change(name, value)} options={choices} required={required} invalid={Boolean(errors[name])} describedBy={props["aria-describedby"]} className={props.className} /> : multiline ? <textarea {...props} rows={3} maxLength={options.maxLength ?? 2000} placeholder={options.placeholder} /> : <input {...props} {...attributes} inputMode={options.type === "number" ? "decimal" : undefined} />}
-      {hint || errors[name] ? <p id={`brief-${name}-help`} className={`mt-2 text-sm leading-6 ${errors[name] ? "text-red-700" : "text-slate-600"}`}>{errors[name] || hint}</p> : <span id={`brief-${name}-help`} />}
+      <label id={`${props.id}-label`} htmlFor={props.id} className="mb-1.5 block text-[13px] font-semibold text-slate-700">{label}{!required ? <span className="ml-1.5 font-normal text-slate-400">Optional</span> : null}</label>
+      {choices ? <FormSelect id={props.id} name={name} value={values[name] ?? ""} onChange={value => change(name, value)} options={choices} required={required} invalid={Boolean(errors[name])} describedBy={props["aria-describedby"]} className={`${props.className} cursor-pointer pr-10`} /> : multiline ? <textarea {...props} rows={3} maxLength={options.maxLength ?? 2000} placeholder={options.placeholder} /> : <input {...props} {...attributes} inputMode={options.type === "number" ? "decimal" : undefined} />}
+      {hint || errors[name] ? <p id={`brief-${name}-help`} className={`mt-1.5 text-xs leading-5 ${errors[name] ? "font-medium text-red-700" : "text-slate-500"}`}>{errors[name] || hint}</p> : <span id={`brief-${name}-help`} />}
     </div>;
   }
   const hasErrors = Object.keys(errors).length > 0;
@@ -175,6 +171,9 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
   const requestedDurationLabel = isReel
     ? `${Math.round(requestedDuration)} seconds`
     : `${requestedDuration} minutes`;
+  const allowanceNote = purchase?.type === "monthly"
+    ? `No hours are deducted when you send this brief. Your editor will confirm the hours after reviewing it.${purchase.expiresAt ? ` Allowance ends ${new Date(purchase.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}.` : ""}`
+    : "Uses one video credit; any active add-ons apply automatically after review.";
   return <Form method="post" noValidate onSubmit={submit} autoComplete="off" className="project-brief mt-6">
     <input type="hidden" name="intent" value="create-project" />
     <input type="hidden" name="requestToken" value={result?.values?.requestToken || token} />
@@ -182,34 +181,42 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
     {uploadedFiles.map(file => (
       <input key={file.uploadId} type="hidden" name="uploadedFileIds" value={file.uploadId} />
     ))}
-    {enhanced ? <nav aria-label="Project brief progress" className="mb-7">
-      <ol className="grid grid-cols-3 gap-2 sm:gap-4">{BRIEF_STEPS.map((item, index) => <li key={item.title}>
-        <button type="button" disabled={submitting || index > visited} onClick={() => move(index)} aria-current={step === index ? "step" : undefined} className={`flex h-full min-h-14 w-full flex-col items-start gap-2 border-b-2 px-1 pb-3 text-left text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed] disabled:cursor-default sm:flex-row sm:items-center sm:text-sm ${step === index ? "border-[#7157ed] text-[#5141a9]" : "border-slate-200 text-slate-600"}`}>
-          <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${step === index ? "bg-[#7157ed] text-white" : "bg-white/70"}`}>{index < step ? <Check size={16} aria-hidden="true" /> : index + 1}</span>
-          {item.title}
-        </button>
-      </li>)}</ol>
+    {enhanced ? <nav aria-label="Project brief progress" className="mb-6">
+      <ol className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1.5">{BRIEF_STEPS.map((item, index) => {
+        const isCurrent = step === index;
+        const isDone = index < step;
+        return <li key={item.title}>
+          <button type="button" disabled={submitting || index > visited} onClick={() => move(index)} aria-current={isCurrent ? "step" : undefined} className={`flex h-full min-h-10 w-full items-center justify-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed] disabled:cursor-default sm:justify-start sm:text-[13px] ${isCurrent ? "bg-white text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.08)]" : isDone ? "text-[#5141a9] hover:bg-white/60" : "text-slate-400"}`}>
+            <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${isCurrent ? "bg-[#7157ed] text-white" : isDone ? "bg-[#7157ed]/15 text-[#5141a9]" : "bg-slate-200/80 text-slate-500"}`}>{isDone ? <Check size={12} aria-hidden="true" /> : index + 1}</span>
+            <span className="truncate">{item.title}</span>
+          </button>
+        </li>;
+      })}</ol>
     </nav> : null}
-    {hasErrors || result?.error ? <div ref={summary} role="alert" tabIndex={-1} className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800 outline-none focus-visible:ring-2 focus-visible:ring-red-700">
+    {hasErrors || result?.error ? <div ref={summary} role="alert" tabIndex={-1} className="mb-5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-xs leading-5 text-red-800 outline-none focus-visible:ring-2 focus-visible:ring-red-700">
       <p className="font-bold">{hasErrors ? "A few details need your attention" : result?.error}</p>
-      {hasErrors ? <ul className="mt-2 list-inside list-disc">{Object.entries(errors).map(([name, message]) => <li key={name}><button type="button" className="min-h-11 text-left underline" onClick={() => { focusTarget.current = name; setStep(briefErrorStep({ [name]: message })); setErrors(current => ({ ...current })); }}>{message}</button></li>)}</ul> : null}
+      {hasErrors ? <ul className="mt-1.5 list-inside list-disc">{Object.entries(errors).map(([name, message]) => <li key={name}><button type="button" className="min-h-8 text-left underline" onClick={() => { focusTarget.current = name; setStep(briefErrorStep({ [name]: message })); setErrors(current => ({ ...current })); }}>{message}</button></li>)}</ul> : null}
     </div> : null}
-    {enhanced ? <div className="mb-6">
-      <p ref={heading} tabIndex={-1} className="text-sm font-semibold text-[#5141a9] outline-none">Step {step + 1} of 3</p>
+    {enhanced ? <div className="mb-5 flex items-baseline justify-between gap-4">
+      <div>
+        <h3 ref={heading} tabIndex={-1} className="text-base font-bold tracking-tight text-slate-900 outline-none">{BRIEF_STEPS[step].title}</h3>
+        <p className="mt-0.5 text-xs text-slate-500">{BRIEF_STEPS[step].description}</p>
+      </div>
+      <span className="shrink-0 text-xs font-medium text-slate-400">Step {step + 1} of 3</span>
     </div> : null}
-    <fieldset hidden={enhanced && step !== 0} className="min-w-0 space-y-5">
-      <legend className={enhanced ? "sr-only" : "mb-5 text-xl font-bold"}>Your video</legend>
+    <fieldset hidden={enhanced && step !== 0} className="min-w-0 space-y-4">
+      <legend className={enhanced ? "sr-only" : "mb-4 text-lg font-bold"}>Your video</legend>
       <div className="min-w-0">
-        <span id="brief-projectType-label" className="mb-2 block text-sm font-bold text-slate-800">Project type</span>
-        <div role="radiogroup" aria-labelledby="brief-projectType-label" aria-describedby="brief-projectType-help" className="grid grid-cols-2 gap-3">
+        <span id="brief-projectType-label" className="mb-1.5 block text-[13px] font-semibold text-slate-700">Format</span>
+        <div role="radiogroup" aria-labelledby="brief-projectType-label" aria-describedby={errors.projectType ? "brief-projectType-help" : undefined} className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1">
           {PROJECT_TYPE_OPTIONS.map((option) => {
             const selected = (values.projectType || "Video") === option;
             return (
               <label
                 key={option}
-                className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-bold transition-colors focus-within:ring-2 focus-within:ring-[#7157ed] ${selected ? "border-[#7157ed] bg-[#7157ed]/10 text-[#5141a9]" : "border-slate-200 bg-white/70 text-slate-800 hover:border-slate-300"}`}
+                className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-within:ring-2 focus-within:ring-[#7157ed] ${selected ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-600 hover:text-slate-900"}`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                   <input
                     id={option === PROJECT_TYPE_OPTIONS[0] ? "brief-projectType" : undefined}
                     type="radio"
@@ -217,70 +224,72 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
                     value={option}
                     checked={selected}
                     onChange={(event) => change("projectType", event.currentTarget.value)}
-                    className="size-4 accent-[#7157ed]"
+                    className="size-3.5 accent-[#7157ed]"
                   />
                   <span>{option}</span>
                 </span>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-[11px] font-medium text-slate-400">
                   {option === "Reel" ? "Short-form" : "Standard"}
                 </span>
               </label>
             );
           })}
         </div>
-        <p id="brief-projectType-help" className={`mt-2 text-sm leading-6 ${errors.projectType ? "text-red-700" : "text-slate-600"}`}>
-          {errors.projectType || "Choose Video for standard or long-form edits, or Reel for short vertical edits."}
-        </p>
+        {errors.projectType ? <p id="brief-projectType-help" className="mt-1.5 text-xs font-medium text-red-700">{errors.projectType}</p> : null}
       </div>
-      {field("title", "Give your project a name", { maxLength: 120, placeholder: "e.g. October product launch" })}
-      {field("finishedMinutes", isReel ? "Finished length (seconds)" : "Finished length (minutes)", {
-        type: "number",
-        min: isReel ? 1 : 0.01,
-        max: activeSlug === SHORT_FORM_PACKAGE_SLUG ? (isReel ? 60 : 1) : (isReel ? 36000 : 600),
-        step: isReel ? 1 : 0.01,
-        placeholder: isReel ? "e.g. 30" : "e.g. 8",
-        hint: activeSlug === SHORT_FORM_PACKAGE_SLUG
-          ? "One short-form edit can be up to 60 seconds."
-          : isReel
-            ? "Enter the finished reel length in seconds."
-            : "An approximate length is fine.",
-      })}
-      {field("objective", "What is the video about?", { multiline: true, placeholder: "Introduce our new product to first-time customers and show why it helps.", hint: "Share the main message, who it’s for, and what viewers should do next." })}
+      <div className="grid gap-4 sm:grid-cols-12">
+        <div className="sm:col-span-7">
+          {field("title", "Project name", { maxLength: 120, placeholder: "e.g. October product launch" })}
+        </div>
+        <div className="sm:col-span-5">
+          {field("finishedMinutes", isReel ? "Finished length (seconds)" : "Finished length (minutes)", {
+            type: "number",
+            min: isReel ? 1 : 0.01,
+            max: activeSlug === SHORT_FORM_PACKAGE_SLUG ? (isReel ? 60 : 1) : (isReel ? 36000 : 600),
+            step: isReel ? 1 : 0.01,
+            placeholder: isReel ? "e.g. 30" : "e.g. 8",
+            hint: activeSlug === SHORT_FORM_PACKAGE_SLUG
+              ? "Up to 60 seconds."
+              : "Approximate length is fine.",
+          })}
+        </div>
+      </div>
+      {field("objective", "What is the video about?", { multiline: true, placeholder: "Main message, target audience, and desired call to action." })}
     </fieldset>
-    <fieldset hidden={enhanced && step !== 1} className={`min-w-0 space-y-5 ${!enhanced ? "mt-8" : ""}`}>
-      <legend className={enhanced ? "sr-only" : "mb-5 text-xl font-bold"}>Footage & editing</legend>
-      {field("footageUrl", uploadedFiles.length ? "Link to your footage folder (optional)" : "Link to your footage folder", {
+    <fieldset hidden={enhanced && step !== 1} className={`min-w-0 space-y-4 ${!enhanced ? "mt-8" : ""}`}>
+      <legend className={enhanced ? "sr-only" : "mb-4 text-lg font-bold"}>Footage & editing</legend>
+      {field("footageUrl", uploadedFiles.length ? "Footage folder link (optional)" : "Footage folder link", {
         type: "url",
         required: uploadedFiles.length === 0,
         placeholder: "https://drive.google.com/…",
-        hint: "Share an HTTPS folder link with editor access. Include footage, audio, and any logos or music we should use.",
+        hint: "HTTPS link (Google Drive, Dropbox, Frame.io) with editor access. Never share passwords.",
       })}
-      <div className="rounded-2xl border border-slate-200/90 bg-white/65 p-4 sm:p-5">
+      <div className={`rounded-xl border px-3.5 py-3 ${canUploadDirectly ? "border-slate-200/90 bg-white" : "border-dashed border-slate-200 bg-slate-50/70"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {canUploadDirectly ? (
-              <HardDrive size={17} className="text-[#5141a9]" aria-hidden="true" />
+              <HardDrive size={15} className="text-[#5141a9]" aria-hidden="true" />
             ) : (
-              <Lock size={17} className="text-slate-500" aria-hidden="true" />
+              <Lock size={14} className="text-slate-400" aria-hidden="true" />
             )}
-            <label htmlFor="brief-direct-upload" className="text-sm font-bold text-slate-800">
-              Or upload files directly to Google Drive
+            <label htmlFor="brief-direct-upload" className="text-xs font-semibold text-slate-700">
+              Or upload files directly to EdiCut storage
             </label>
           </div>
-          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${canUploadDirectly ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${canUploadDirectly ? "bg-emerald-50 text-emerald-700" : "bg-slate-200/70 text-slate-600"}`}>
             {canUploadDirectly ? "Payment confirmed · Unlocked" : "Unlocks after payment"}
           </span>
         </div>
         {canUploadDirectly ? (
           driveConnected ? (
-            <div className="mt-3 space-y-3">
-              <p className="text-xs leading-5 text-slate-600">
-                Upload raw footage, audio, logos, or scripts directly into EdiCut Google Drive (up to 10 GB per file) in addition to or instead of a folder link.
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#7157ed]/35 bg-[#7157ed]/8 px-4 py-2 text-xs font-bold text-[#5141a9] transition hover:bg-[#7157ed]/15">
-                  <Upload size={15} aria-hidden="true" />
-                  <span>{uploadingFile ? `Uploading (${uploadingFile.percent}%)…` : "Choose files to upload"}</span>
+            <div className="mt-2.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-500">
+                  Raw footage, audio, or brand assets (up to 10 GB per file).
+                </p>
+                <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#7157ed]/30 bg-[#7157ed]/8 px-3 py-1.5 text-xs font-semibold text-[#5141a9] transition hover:bg-[#7157ed]/15">
+                  <Upload size={14} aria-hidden="true" />
+                  <span>{uploadingFile ? `Uploading (${uploadingFile.percent}%)…` : "Choose files"}</span>
                   <input
                     id="brief-direct-upload"
                     type="file"
@@ -308,7 +317,7 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
                             return next;
                           });
                         } catch (error) {
-                          setUploadError(error instanceof Error ? error.message : "Could not upload file to Google Drive.");
+                          setUploadError(error instanceof Error ? error.message : "Could not upload file to EdiCut storage.");
                         } finally {
                           setUploadingFile(null);
                         }
@@ -316,25 +325,25 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
                     }}
                   />
                 </label>
-                {uploadingFile ? (
-                  <span className="text-xs font-semibold text-[#5141a9]" role="status">
-                    Uploading {uploadingFile.name} ({uploadingFile.percent}%)…
-                  </span>
-                ) : null}
               </div>
+              {uploadingFile ? (
+                <p className="text-xs font-medium text-[#5141a9]" role="status">
+                  Uploading {uploadingFile.name} ({uploadingFile.percent}%)…
+                </p>
+              ) : null}
               {uploadError ? (
-                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" role="alert">
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
                   {uploadError}
                 </p>
               ) : null}
               {uploadedFiles.length ? (
-                <ul className="space-y-2" aria-label="Uploaded project files">
+                <ul className="space-y-1.5" aria-label="Uploaded project files">
                   {uploadedFiles.map((file) => (
-                    <li key={file.uploadId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
-                      <span className="min-w-0">
-                        <strong className="font-bold text-slate-800">{file.fileName}</strong>
+                    <li key={file.uploadId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-xs">
+                      <span className="min-w-0 truncate">
+                        <strong className="font-semibold text-slate-800">{file.fileName}</strong>
                         <span className="ml-2 text-slate-500">
-                          {formatProjectUploadBytes(file.bytes)} · Google Drive verified
+                          {formatProjectUploadBytes(file.bytes)} · Verified
                         </span>
                       </span>
                       <button
@@ -349,9 +358,9 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
                             setUploadError(error instanceof Error ? error.message : "Could not remove uploaded file.");
                           }
                         }}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-semibold text-red-700 hover:bg-red-50"
+                        className="inline-flex min-h-7 items-center gap-1 rounded-md px-2 font-medium text-red-700 hover:bg-red-50"
                       >
-                        <Trash2 size={13} aria-hidden="true" />
+                        <Trash2 size={12} aria-hidden="true" />
                         Remove
                       </button>
                     </li>
@@ -360,104 +369,85 @@ export function ProjectBriefForm({ purchases, packages = ALL_EDITING_PACKAGES, t
               ) : null}
             </div>
           ) : (
-            <p className="mt-2 text-xs leading-5 text-amber-800">
-              EdiCut Google Drive storage is not connected right now. Share an HTTPS folder link above to attach your footage.
+            <p className="mt-1.5 text-xs text-amber-800">
+              EdiCut storage upload is temporarily unavailable. Use a folder link above.
             </p>
           )
         ) : (
-          <div className="mt-2.5 space-y-2">
-            <p className="text-xs leading-5 text-slate-600">
-              Direct file upload to EdiCut Google Drive is enabled after payment is confirmed. Submit your brief with an HTTPS folder link now, and you can upload files inside this project once payment is confirmed.
+          <div className="mt-1">
+            <p className="text-xs text-slate-500">
+              Use a folder link above for now — direct EdiCut storage upload unlocks right after payment is confirmed.
             </p>
             <input id="brief-direct-upload" type="file" disabled className="hidden" aria-hidden="true" />
           </div>
         )}
       </div>
-      {field("instructions", "How would you like it edited?", { multiline: true, maxLength: 8000, placeholder: "Keep it upbeat, remove long pauses, and show the product close-ups. Use our brand colours for text.", hint: "Mention pacing, must-keep moments, cuts, music, on-screen text, and anything to avoid. Include the caption language if needed." })}
-      <details open={Boolean(errors.scriptUrl || errors.referenceUrl) || undefined} className="border-t border-[var(--workspace-line)] pt-2">
-        <summary className="min-h-12 cursor-pointer py-3 text-sm font-bold text-slate-700">Add a script or example video <span className="font-normal text-slate-500">(optional)</span></summary>
-        <div className="mt-3 space-y-5">
-          {field("scriptUrl", "Script, outline, or timestamps", { type: "url", required: false, hint: "A shared document helps us follow your story." })}
-          {field("referenceUrl", "Example video you like", { type: "url", required: false, hint: "Tell us what you like about it in your editing notes above." })}
+      {field("instructions", "Editing instructions", { multiline: true, maxLength: 8000, placeholder: "Pacing, key moments, music mood, captions language, or style references." })}
+      <details open={Boolean(errors.scriptUrl || errors.referenceUrl) || undefined} className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-1">
+        <summary className="min-h-10 cursor-pointer py-2 text-xs font-semibold text-slate-600">Script or example video <span className="font-normal text-slate-400">(optional)</span></summary>
+        <div className="grid gap-4 pb-3 pt-2 sm:grid-cols-2">
+          {field("scriptUrl", "Script or timestamps", { type: "url", required: false, placeholder: "https://docs.google.com/…" })}
+          {field("referenceUrl", "Example video", { type: "url", required: false, placeholder: "https://youtube.com/…" })}
         </div>
       </details>
-      <p className="text-xs leading-5 text-slate-600">Keep files in your storage. Share access instructions here, never passwords.</p>
     </fieldset>
-    <fieldset hidden={enhanced && step !== 2} className={`min-w-0 space-y-5 ${!enhanced ? "mt-8" : ""}`}>
-      <legend className={enhanced ? "sr-only" : "mb-5 text-xl font-bold"}>Delivery</legend>
-      <div className="grid gap-5 sm:grid-cols-2">
+    <fieldset hidden={enhanced && step !== 2} className={`min-w-0 space-y-4 ${!enhanced ? "mt-8" : ""}`}>
+      <legend className={enhanced ? "sr-only" : "mb-4 text-lg font-bold"}>Delivery</legend>
+      <div className="grid gap-4 sm:grid-cols-2">
         {activeSlug === SHORT_FORM_PACKAGE_SLUG ? <>
           <input type="hidden" name="aspectRatio" value="9:16" />
-          <div className="min-w-0 rounded-xl border border-[var(--workspace-line)] bg-white/40 p-4">
-            <span className="block text-sm font-bold text-slate-800">Video shape</span>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Vertical (9:16), ready for TikTok, Instagram Reels, and YouTube Shorts.</p>
+          <div className="min-w-0">
+            <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Video shape</span>
+            <div className="flex min-h-11 items-center rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 text-sm font-medium text-slate-700">
+              Vertical (9:16) · Short-form
+            </div>
           </div>
         </> : field("aspectRatio", "Video shape", { choices: [["16:9", "Landscape (16:9)"], ["9:16", "Vertical (9:16)"], ["1:1", "Square (1:1)"], ["4:5", "Portrait (4:5)"]].map(([value, label]) => ({ value, label })) })}
-        {field("resolution", "Video quality", { choices: ["1080p", "4K"].map(value => ({ value, label: value })), hint: "1080p works well for most videos." })}
+        {field("resolution", "Video quality", { choices: ["1080p", "4K"].map(value => ({ value, label: value })) })}
         {field("captions", "Captions", { choices: [["None", "No captions"], ["Burned-in", "Visible on the video"], ["Subtitle file", "Separate subtitle file"], ["Both", "Video captions + subtitle file"]].map(([value, label]) => ({ value, label })) })}
-        {field("deadline", "Preferred delivery date", { type: "date", min: minimumDate, hint: "Allow at least 48 hours (Bangladesh time). We’ll confirm the date after reviewing your files." })}
+        {field("deadline", "Delivery time", { choices: DELIVERY_SPEED_OPTIONS.map(({ value, label }) => ({ value, label })) })}
       </div>
-      <div className="border-t border-[var(--workspace-line)] pt-5">
+      <div className="pt-1">
         {purchases.length === 1 && purchase ? <>
           <input type="hidden" name="subscriptionId" value={purchase.id} />
-          <div className="rounded-xl border border-[#7157ed]/30 bg-[#7157ed]/8 p-4">
+          <div className="rounded-xl border border-[#7157ed]/25 bg-[#7157ed]/[0.04] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-900">Active package</span>
-              <span className="rounded-full bg-[#7157ed]/15 px-2.5 py-0.5 text-xs font-semibold text-[#5141a9]">Auto-selected</span>
+              <span className="text-xs font-semibold text-slate-700">Package · <strong className="text-[#5141a9]">{purchase.name}</strong> ({creditLabel(purchase)})</span>
+              <span className="rounded-full bg-[#7157ed]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#5141a9]">Auto-selected</span>
             </div>
-            <p className="mt-1.5 text-sm font-bold text-[#5141a9]">{purchase.name} · {creditLabel(purchase)}</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">{allowanceNote}</p>
           </div>
-          <p className="mt-3 text-sm leading-6 text-slate-600">{purchase.type === "monthly" ? `No hours are deducted when you send this brief. Your editor will confirm the hours after reviewing it.${purchase.expiresAt ? ` Your monthly allowance ends ${new Date(purchase.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}.` : ""}` : "Sending this brief uses one video credit. Your purchased add-ons are included."} We’ll check your footage against the package allowance.</p>
-        </> : hasBalance ? <>
-          {field("subscriptionId", "Choose an active package", { choices: purchases.map(p => ({ value: p.id, label: `${p.name} · ${creditLabel(p)}` })) })}
-          <p className="mt-3 text-sm leading-6 text-slate-600">{purchase?.type === "monthly" ? `No hours are deducted when you send this brief. Your editor will confirm the hours after reviewing it.${purchase.expiresAt ? ` Your monthly allowance ends ${new Date(purchase.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}.` : ""}` : "Sending this brief uses one video credit. Your purchased add-ons are included."} We’ll check your footage against the package allowance.</p>
-        </> : <>
+        </> : hasBalance ? <div className="space-y-2">
+          {field("subscriptionId", "Package for this project", { choices: purchases.map(p => ({ value: p.id, label: `${p.name} · ${creditLabel(p)}` })) })}
+          <p className="text-xs leading-5 text-slate-500">{allowanceNote}</p>
+        </div> : <>
           <input type="hidden" name="packageSlug" value="" />
-          <div className="space-y-3" aria-label="Package selection status">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="brief-packageSlug" id="brief-packageSlug-label" className="text-sm font-bold text-slate-800">Package for this project</label>
-              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700">No active packages</span>
+              <span className="text-xs font-semibold text-slate-800">Package assignment</span>
+              <span className="rounded-full bg-slate-200/75 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">No active packages</span>
             </div>
-            <FormSelect
-              id="brief-packageSlug"
-              name="packageSlugPreview"
-              value=""
-              disabled
-              required={false}
-              onChange={() => {}}
-              describedBy="brief-packageSlug-help"
-              className="neo-workspace__profile-input min-h-12 w-full min-w-0 cursor-not-allowed rounded-xl bg-slate-100 px-4 py-3 text-base text-slate-500 opacity-60"
-              options={[
-                { value: "", label: "No active packages" },
-                ...packages.map(pack => ({
-                  value: pack.slug,
-                  label: `${pack.name} · ${formatPackagePrice(pack.basePrice)}${pack.packageType === "monthly" ? "/mo" : " one time"}`,
-                  disabled: true,
-                })),
-              ]}
-            />
-            <ul className="grid gap-2 sm:grid-cols-2" aria-label="Available packages (inactive)">
-              {packages.map(pack => (
-                <li
-                  key={pack.slug}
-                  aria-disabled="true"
-                  className="cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100/80 px-3 py-2 text-xs text-slate-400 opacity-60"
-                >
-                  <strong className="font-semibold text-slate-500">{pack.name}</strong>
-                  <span className="ml-1.5">· {formatPackagePrice(pack.basePrice)}{pack.packageType === "monthly" ? "/mo" : " one time"}</span>
-                </li>
-              ))}
-            </ul>
+            <p className="mt-1 text-xs leading-5 text-slate-500">Submit your brief now — an administrator assigns your package once payment is confirmed.</p>
           </div>
-          <p id="brief-packageSlug-help" className="mt-3 text-sm leading-6 text-slate-600">No active packages. You can submit your project brief now — once a package is paid and active, an administrator will assign it to this project.</p>
         </>}
       </div>
-      <div className="rounded-xl bg-white/50 p-4 text-sm leading-6 text-slate-600"><strong className="text-slate-800">Ready for your editor</strong><p className="mt-1">{values.title || "Your video"}{values.finishedMinutes ? ` · about ${requestedDurationLabel}` : ""}. You can go back to change any answer before sending.</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-4 py-3 text-xs text-slate-600">
+        <div className="min-w-0">
+          <span className="font-semibold text-slate-800">Ready for your editor: </span>
+          <span>{values.title || "Your video"}{values.finishedMinutes ? ` · about ${requestedDurationLabel}` : ""}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500">
+          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.aspectRatio || "16:9"}</span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.resolution || "1080p"}</span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.captions === "Burned-in" ? "Captions on" : values.captions || "Captions"}</span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5">{values.deadline === "24h" ? "24h ultra fast" : "48h standard"}</span>
+        </div>
+      </div>
     </fieldset>
-    <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--workspace-line)] pt-5">
-      {enhanced && step > 0 ? <button type="button" disabled={submitting} onClick={() => move(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-full px-3 text-sm font-bold text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={17} aria-hidden="true" />Back</button> : <p className="max-w-64 text-xs leading-5 text-slate-600">{hasProfile ? "Your creator profile is already saved. Just add the details for this video." : "Creator profile is optional. Just add the details for this video."}</p>}
-      {enhanced && step < 2 ? <button key="continue" type="button" disabled={Boolean(uploadingFile)} onClick={(event) => { event.preventDefault(); advance(); }} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">Continue<ArrowRight size={18} aria-hidden="true" /></button> : <button key="send" type="submit" disabled={submitting || Boolean(uploadingFile) || (hasBalance ? !purchase : false)} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">{submitting ? "Sending your brief…" : "Send project brief"}{!submitting ? <ArrowRight size={18} aria-hidden="true" /> : null}</button>}
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-5">
+      {enhanced && step > 0 ? <button type="button" disabled={submitting} onClick={() => move(step - 1)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={16} aria-hidden="true" />Back</button> : <p className="text-xs text-slate-400">{hasProfile ? "Creator profile saved." : "Creator profile optional."}</p>}
+      {enhanced && step < 2 ? <button key="continue" type="button" disabled={Boolean(uploadingFile)} onClick={(event) => { event.preventDefault(); advance(); }} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">Continue<ArrowRight size={17} aria-hidden="true" /></button> : <button key="send" type="submit" disabled={submitting || Boolean(uploadingFile) || (hasBalance ? !purchase : false)} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">{submitting ? "Sending your brief…" : "Send project brief"}{!submitting ? <ArrowRight size={17} aria-hidden="true" /> : null}</button>}
     </div>
-    {(!enhanced || step === 2) ? <p className="mt-3 text-xs leading-5 text-slate-600">{hasBalance ? "We’ll review your brief and confirm scope and timing. No additional payment is collected here." : "No active packages right now. Submit your brief now and an administrator will assign your active package after payment is complete."}</p> : null}
+    {(!enhanced || step === 2) && hasBalance ? <p className="mt-2.5 text-right text-xs text-slate-400">We’ll review scope and timing before deducting balance.</p> : null}
   </Form>;
 }

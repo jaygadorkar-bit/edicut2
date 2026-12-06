@@ -2,17 +2,31 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   ArrowLeft,
+  ArrowUp,
   ChevronRight,
+  Circle,
   ClipboardList,
+  Clock3,
+  Download,
+  Expand,
   ExternalLink,
   FileVideo,
+  Grid3X3,
   HardDrive,
   History,
   Lock,
+  MapPin,
   MessageSquare,
+  Pencil,
+  Play,
+  Ruler,
+  Square,
+  StepBack,
+  StepForward,
   Trash2,
   Upload,
   UserPlus,
+  Volume2,
   X,
 } from "lucide-react";
 import { FormSelect } from "./FormSelect";
@@ -27,6 +41,7 @@ import {
   projectStatusLabel,
   validateReviewComment,
   type FrameAnnotation,
+  type ProjectMessage,
   type ReviewComment,
   type ReviewData,
   type ReviewResult,
@@ -42,6 +57,96 @@ import {
   deleteProjectSourceFileFromDrive,
   uploadProjectSourceFileToDrive,
 } from "../lib/project-source-upload-client";
+
+function formatReviewTimestamp(value?: string | null) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.valueOf())) return "";
+  return parsed.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Dhaka",
+  });
+}
+
+function actorRoleLabel(role: string) {
+  if (role === "admin") return "EdiCut team";
+  if (role === "customer" || role === "user") return "Client";
+  return role.replaceAll("_", " ");
+}
+
+function formatPreferredDeliveryLabel(rawValue: string | undefined, fallbackDate: string) {
+  if (!rawValue) return fallbackDate;
+  const isoMatch = rawValue.match(/^(\d{4}-\d{2}-\d{2})(?:\s*\((.+)\))?$/);
+  if (!isoMatch) return rawValue;
+  const formattedDate = new Date(`${isoMatch[1]}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const speed = isoMatch[2]?.trim();
+  if (!speed) return formattedDate;
+  const shortSpeed = /24\s*hours/i.test(speed)
+    ? "24h ultra fast"
+    : /48\s*hours/i.test(speed)
+      ? "48h standard"
+      : speed;
+  return `${formattedDate} · ${shortSpeed}`;
+}
+
+function organizeBriefOverview(notes: string | null, fallbackDate: string) {
+  const sections = projectBriefSections(notes);
+  const byLabel = new Map<string, string>();
+  sections.forEach((item) => {
+    if (!byLabel.has(item.label)) byLabel.set(item.label, item.value);
+  });
+
+  const format = byLabel.get("Video format") || byLabel.get("Project type") || null;
+  const length = byLabel.get("Finished length") || null;
+  const delivery = formatPreferredDeliveryLabel(byLabel.get("Preferred delivery"), fallbackDate);
+  const captions = byLabel.get("Captions") || null;
+  const goal = byLabel.get("Your video") || null;
+  const editingNotes = byLabel.get("Editing notes") || null;
+  const orderStatus = byLabel.get("Order status") || null;
+
+  const hiddenOrHandled = new Set([
+    "Video format",
+    "Project type",
+    "Finished length",
+    "Preferred delivery",
+    "Captions",
+    "Your video",
+    "Editing notes",
+    "Order status",
+    "Request reference",
+  ]);
+
+  const extras = sections.filter((item) => {
+    if (hiddenOrHandled.has(item.label)) return false;
+    const val = item.value.trim();
+    if (!val || /^none$/i.test(val) || /^not provided \(optional\)$/i.test(val)) return false;
+    if (item.label === "Notes" && /uses one purchased video credit/i.test(val)) return false;
+    return true;
+  });
+
+  return {
+    specs: [
+      format ? { label: "Format", value: format } : null,
+      length ? { label: "Length", value: length } : null,
+      delivery ? { label: "Delivery", value: delivery } : null,
+      captions ? { label: "Captions", value: captions } : null,
+    ].filter((item): item is { label: string; value: string } => Boolean(item)),
+    goal,
+    editingNotes,
+    orderStatus,
+    extras,
+  };
+}
 
 export function ProjectReviewWorkspace({
   data,
@@ -63,6 +168,7 @@ export function ProjectReviewWorkspace({
   const version =
     versions.find((item) => item.id === data.selectedVersionId) ?? versions[0];
   const [tab, setTab] = useState("review"),
+    [awaitingPane, setAwaitingPane] = useState<"messages" | "files">("messages"),
     [uploadOpen, setUploadOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ReviewResult | null>(null),
@@ -72,6 +178,26 @@ export function ProjectReviewWorkspace({
     [annotation, setAnnotation] = useState<FrameAnnotation | null>(null);
   const [draftBody, setDraftBody] = useState("");
   const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
+  const [projectMessageBody, setProjectMessageBody] = useState("");
+  const [localProjectMessages, setLocalProjectMessages] = useState<ProjectMessage[]>([]);
+  const savedProjectMessages = useMemo(
+    () => data.projectMessages ?? [],
+    [data.projectMessages],
+  );
+  const visibleProjectMessages = useMemo(() => {
+    const saved = new Set(savedProjectMessages.map((item) => item.id));
+    return [
+      ...savedProjectMessages,
+      ...localProjectMessages.filter((item) => !saved.has(item.id)),
+    ];
+  }, [savedProjectMessages, localProjectMessages]);
+  useEffect(() => {
+    const saved = new Set(savedProjectMessages.map((item) => item.id));
+    setLocalProjectMessages((current) => {
+      const next = current.filter((item) => !saved.has(item.id));
+      return next.length === current.length ? current : next;
+    });
+  }, [savedProjectMessages]);
   const playbackTime = useRef(0);
   const updateTime = useCallback((value: number) => {
     playbackTime.current = value;
@@ -103,9 +229,321 @@ export function ProjectReviewWorkspace({
     () => new Map((data.sourceUploads ?? []).map((item) => [item.id, item])),
     [data.sourceUploads],
   );
+  const paymentLocked = !data.projectPaymentConfirmed;
+  const isClientOwner =
+    !actor.admin && actor.id === project.ownerId && ["user", "customer"].includes(actor.role);
+  const orderedProjectFiles = useMemo(() => {
+    return data.files
+      .map((file) => {
+        const uploadId = extractProjectSourceUploadId(file.shareUrl);
+        const uploadMeta = uploadId ? sourceUploadsById.get(uploadId) : undefined;
+        const safe = parseWorkspaceShareUrl(file.shareUrl);
+        const internal =
+          file.shareUrl.startsWith(`/dashboard/projects/${project.id}?version=`) &&
+          /^\/dashboard\/projects\/[0-9a-f-]+\?version=[0-9a-f-]+$/i.test(file.shareUrl);
+        const timestamp = uploadMeta?.uploadedAt ?? uploadMeta?.createdAt ?? file.createdAt ?? null;
+        const parsedMs = timestamp ? Date.parse(timestamp) : 0;
+        const href = uploadId
+          ? projectSourceDownloadPath(uploadId, actor.admin, true)
+          : safe || (internal ? file.shareUrl : null);
+        return {
+          file,
+          uploadId,
+          uploadMeta,
+          safe,
+          href,
+          timestamp,
+          sortMs: Number.isFinite(parsedMs) ? parsedMs : 0,
+        };
+      })
+      .filter((entry) => Boolean(entry.href))
+      .sort((a, b) => b.sortMs - a.sortMs);
+  }, [actor.admin, data.files, project.id, sourceUploadsById]);
   const inFlight = useRef(false),
     player = useRef<ReviewPlayerHandle | null>(null),
     composer = useRef<HTMLTextAreaElement>(null);
+  async function submitProjectMessage() {
+    const trimmed = projectMessageBody.trim();
+    if (!trimmed || busy) return;
+    const messageId = crypto.randomUUID();
+    const optimistic: ProjectMessage = {
+      id: messageId,
+      projectId: project.id,
+      actorKey: actor.key,
+      authorName: actor.name,
+      authorRole: actor.role,
+      body: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+    setLocalProjectMessages((current) => [...current, optimistic]);
+    setProjectMessageBody("");
+    const form = new FormData();
+    form.set("intent", "add-project-message");
+    form.set("messageId", messageId);
+    form.set("body", trimmed);
+    const response = await submit(form);
+    if (response.error) {
+      setLocalProjectMessages((current) => current.filter((item) => item.id !== messageId));
+      setProjectMessageBody(trimmed);
+    }
+  }
+  async function handleDirectFileUpload(selectedFiles: File[]) {
+    if (!selectedFiles.length) return;
+    setSourceUploadError(null);
+    for (const selected of selectedFiles) {
+      setSourceUploading({ name: selected.name, percent: 0 });
+      try {
+        await uploadProjectSourceFileToDrive({
+          file: selected,
+          projectId: project.id,
+          onProgress: (percent) => setSourceUploading({ name: selected.name, percent }),
+        });
+        await onSourceUploadChange?.();
+      } catch (error) {
+        setSourceUploadError(
+          error instanceof Error ? error.message : "Could not upload file to EdiCut storage.",
+        );
+      } finally {
+        setSourceUploading(null);
+      }
+    }
+  }
+  function renderFilesSection(compact: boolean) {
+    const inputId = compact ? "project-direct-source-upload-sidebar" : "project-direct-source-upload";
+    return (
+      <div className={compact ? "space-y-3 p-3.5" : "space-y-4"}>
+        <div className={`rounded-xl border p-3.5 ${paymentLocked ? "border-amber-200/90 bg-amber-50/50" : "border-slate-200 bg-white/80"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              {paymentLocked ? (
+                <Lock size={14} className="text-amber-700" aria-hidden="true" />
+              ) : (
+                <HardDrive size={14} className="text-[#5141a9]" aria-hidden="true" />
+              )}
+              Upload files to EdiCut storage
+            </span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentLocked ? "bg-amber-100/90 text-amber-900" : "bg-emerald-50 text-emerald-700"}`}>
+              {paymentLocked ? "Locked until payment" : "Unlocked"}
+            </span>
+          </div>
+          {paymentLocked ? (
+            <div className="mt-2 space-y-2">
+              <p className="text-xs leading-5 text-slate-600">
+                Direct uploads and editing team file downloads stay locked until payment is confirmed.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled
+                  className="review-button cursor-not-allowed opacity-60"
+                >
+                  <Lock size={14} aria-hidden="true" />
+                  Upload files (locked)
+                </button>
+                {isClientOwner ? (
+                  <Link to="/dashboard/subscriptions" className="text-xs font-bold text-[#5141a9] underline">
+                    Complete payment
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : data.sourceUploadAllowed ? (
+            <div className="mt-2.5 space-y-2">
+              <p className="text-xs leading-5 text-slate-600">
+                Upload raw footage, audio, or assets (up to 10 GB per file). Files are timestamped for the editing team.
+              </p>
+              <label className="review-button review-button--primary inline-flex cursor-pointer items-center gap-2">
+                <Upload size={14} aria-hidden="true" />
+                <span>{sourceUploading ? `Uploading (${sourceUploading.percent}%)…` : "Choose files to upload"}</span>
+                <input
+                  id={inputId}
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  disabled={Boolean(sourceUploading) || busy}
+                  accept={PROJECT_SOURCE_ACCEPT}
+                  onChange={async (event) => {
+                    const files = Array.from(event.currentTarget.files ?? []);
+                    event.currentTarget.value = "";
+                    await handleDirectFileUpload(files);
+                  }}
+                />
+              </label>
+              {sourceUploading ? (
+                <p className="text-xs font-semibold text-[#5141a9]" role="status">
+                  Uploading {sourceUploading.name} ({sourceUploading.percent}%)…
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-1.5 text-xs leading-5 text-slate-600">
+              Payment confirmed. The editing team can download uploaded files below with full timestamps.
+            </p>
+          )}
+          {sourceUploadError ? (
+            <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" role="alert">
+              {sourceUploadError}
+            </p>
+          ) : null}
+        </div>
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Timestamped files ({orderedProjectFiles.length})
+            </h3>
+            {orderedProjectFiles.length ? (
+              <span className="text-[11px] font-medium text-slate-400">Newest first</span>
+            ) : null}
+          </div>
+          {orderedProjectFiles.length ? (
+            <ul className="project-files-list space-y-2" aria-label="Timestamped project files">
+              {orderedProjectFiles.map(({ file, uploadId, uploadMeta, safe, href, timestamp }) => {
+                const formattedTime = formatReviewTimestamp(timestamp);
+                const isDirectUpload = Boolean(uploadId);
+                const detailParts = [
+                  formattedTime || null,
+                  uploadMeta ? formatProjectUploadBytes(uploadMeta.bytes) : null,
+                  isDirectUpload
+                    ? `EdiCut storage${uploadMeta?.driveVerified ? " · Verified" : ""}`
+                    : file.kind === "review"
+                      ? "Review cut"
+                      : "Source link",
+                ].filter(Boolean);
+                return (
+                  <li key={file.id} className="rounded-xl border border-slate-200/90 bg-white px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <span className="mt-0.5 shrink-0 text-slate-500">
+                          {paymentLocked ? (
+                            <Lock size={16} aria-hidden="true" />
+                          ) : isDirectUpload ? (
+                            <HardDrive size={16} aria-hidden="true" />
+                          ) : (
+                            <FileVideo size={16} aria-hidden="true" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-slate-900" title={file.fileName}>
+                            {file.fileName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-4 text-slate-500">
+                            {timestamp ? (
+                              <time dateTime={timestamp} title={timestamp}>
+                                {detailParts.join(" · ")}
+                              </time>
+                            ) : (
+                              detailParts.join(" · ")
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {paymentLocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                            <Lock size={11} aria-hidden="true" />
+                            Locked
+                          </span>
+                        ) : href ? (
+                          <a
+                            href={href}
+                            download={isDirectUpload ? file.fileName : undefined}
+                            target={safe && !isDirectUpload ? "_blank" : undefined}
+                            rel={safe && !isDirectUpload ? "noopener noreferrer" : undefined}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-[#5141a9] transition hover:bg-[#7157ed]/10"
+                          >
+                            {isDirectUpload ? <Download size={12} aria-hidden="true" /> : <ExternalLink size={12} aria-hidden="true" />}
+                            {isDirectUpload ? "Download" : "Open"}
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                    {isDirectUpload && uploadId && (actor.admin || isClientOwner) ? (
+                      <div className="mt-1.5 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={busy || Boolean(sourceUploading)}
+                          onClick={async () => {
+                            setSourceUploadError(null);
+                            try {
+                              await deleteProjectSourceFileFromDrive({
+                                apiUrl: `/api/project-source-uploads${actor.admin ? "?scope=admin" : ""}`,
+                                uploadId,
+                              });
+                              await onSourceUploadChange?.();
+                            } catch (error) {
+                              setSourceUploadError(
+                                error instanceof Error ? error.message : "Could not delete uploaded file.",
+                              );
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 hover:underline"
+                        >
+                          <Trash2 size={11} aria-hidden="true" />
+                          Delete
+                        </button>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
+              No files uploaded yet.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+  function renderProjectMessagesThread() {
+    return visibleProjectMessages.length ? (
+      <div className="space-y-2.5">
+        {visibleProjectMessages.map((msg) => {
+          const canDelete = actor.admin || msg.actorKey === actor.key;
+          const timeText = formatReviewTimestamp(msg.createdAt);
+          return (
+            <article key={msg.id} className="review-comment">
+              <div className="review-comment__heading">
+                <span className="review-avatar" aria-hidden="true">
+                  {msg.authorName.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="review-comment__author">
+                  <strong>{msg.authorName}</strong>
+                  <span>
+                    {actorRoleLabel(msg.authorRole)}
+                    {timeText ? ` · ${timeText}` : ""}
+                  </span>
+                </div>
+                {canDelete ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Delete message from ${msg.authorName}`}
+                    className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-red-50 hover:text-red-700"
+                    onClick={() => {
+                      const form = new FormData();
+                      form.set("intent", "delete-project-message");
+                      form.set("messageId", msg.id);
+                      void submit(form);
+                    }}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              <p className="review-comment__body">{msg.body}</p>
+            </article>
+          );
+        })}
+      </div>
+    ) : (
+      <div className="review-feedback__empty">
+        <h3>No messages yet</h3>
+        <p>Leave a message, instruction, or update for your editing team.</p>
+      </div>
+    );
+  }
   const navigate = useNavigate();
   const dirty = useRef(false),
     draftSources = useRef({ feedback: false, upload: false, metadata: false }),
@@ -457,61 +895,296 @@ export function ProjectReviewWorkspace({
             </div>
           </>
         ) : (
-          <section className="review-awaiting">
-            <div className="review-awaiting__screen">
-              <FileVideo size={56} strokeWidth={1.1} />
-              <span>First cut coming soon</span>
+          <div className="review-workbench">
+            <div className="review-workbench__video">
+              <section className="review-player" aria-label="Awaiting video cut">
+                <div className="review-player__canvas-toolbar" aria-hidden="true">
+                  <div className="review-canvas__toolbar" style={{ width: "100%", paddingInline: "14px", opacity: 0.45 }}>
+                    <div className="review-canvas__tools">
+                      <button type="button" disabled aria-label="Place a comment"><MessageSquare size={17} /></button>
+                      <button type="button" disabled aria-label="Draw ellipse"><Circle size={17} /></button>
+                      <button type="button" disabled aria-label="Draw rectangle"><Square size={17} /></button>
+                      <button type="button" disabled aria-label="Draw freehand"><Pencil size={17} /></button>
+                      <button type="button" disabled aria-label="Pin a comment"><MapPin size={17} /></button>
+                      <button type="button" disabled aria-label="Toggle 5 by 4 composition grid"><Grid3X3 size={17} /></button>
+                      <button type="button" disabled aria-label="Toggle ruler guides"><Ruler size={17} /></button>
+                    </div>
+                  </div>
+                </div>
+                <div className="review-player__stage">
+                  <div className="flex max-w-md flex-col items-center px-6 py-8 text-center">
+                    <span className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-500">
+                      <FileVideo size={22} strokeWidth={1.6} aria-hidden="true" />
+                    </span>
+                    <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                      {canUpload
+                        ? "Upload the first review cut"
+                        : "Video will appear after your editor completes the task"}
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-6 text-slate-500">
+                      {canUpload
+                        ? "Share a review export here so your client can play it and leave frame-accurate feedback."
+                        : "Once your editor submits the cut, you can play it here and leave timestamped comments."}
+                    </p>
+                    <div className="mt-5">
+                      {canUpload ? (
+                        <button
+                          type="button"
+                          className="review-button review-button--primary"
+                          disabled={!ready}
+                          onClick={() => setUploadOpen(true)}
+                        >
+                          <Upload size={17} />
+                          Upload first version
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="review-button"
+                          onClick={() => setTab("brief")}
+                        >
+                          <ClipboardList size={17} />
+                          View your brief
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="review-player__controls" aria-hidden="true">
+                  <div className="review-player__scrubber">
+                    <input type="range" min={0} max={1} value={0} disabled tabIndex={-1} readOnly />
+                  </div>
+                  <div className="review-player__transport" style={{ opacity: 0.55 }}>
+                    <div className="review-player__transport-main">
+                      <button type="button" className="review-icon-button review-player__mute" disabled tabIndex={-1}>
+                        <Volume2 size={17} />
+                      </button>
+                      <button type="button" className="review-icon-button review-player__transport-play" disabled tabIndex={-1}>
+                        <Play size={19} />
+                      </button>
+                      <button type="button" className="review-icon-button review-player__frame-step--previous" disabled tabIndex={-1}>
+                        <StepBack size={17} />
+                      </button>
+                      <button type="button" className="review-icon-button review-player__frame-step--next" disabled tabIndex={-1}>
+                        <StepForward size={17} />
+                      </button>
+                      <span className="review-player__time">
+                        <span className="review-player__timecode">00:00:00:00</span>{" "}
+                        <span className="review-player__duration">/ 00:00</span>
+                      </span>
+                    </div>
+                    <div className="review-player__transport-extra">
+                      <button type="button" className="review-icon-button review-player__fullscreen" disabled tabIndex={-1}>
+                        <Expand size={17} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
             </div>
-            <div>
-              <h2>
-                {canUpload
-                  ? "Upload the first review cut"
-                  : "Your first cut will appear here"}
-              </h2>
-              <p>
-                {canUpload
-                  ? "Upload a review export to start a conversation around the actual frames. Each new version keeps its own comments."
-                  : "When your editor shares a cut, you’ll be able to play it here, mark the exact moments to change, and keep every review in one place."}
-              </p>
-              {canUpload ? (
-                <button
-                  type="button"
-                  className="review-button review-button--primary"
-                  disabled={!ready}
-                  onClick={() => setUploadOpen(true)}
-                >
-                  <Upload size={17} />
-                  Upload first version
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="review-button"
-                  onClick={() => setTab("brief")}
-                >
-                  <ClipboardList size={17} />
-                  View your brief
-                </button>
+            <section className="review-feedback" aria-label="Project messages and files">
+              <div className="review-feedback__version">
+                <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1">
+                  <button
+                    type="button"
+                    aria-pressed={awaitingPane === "messages"}
+                    onClick={() => setAwaitingPane("messages")}
+                    className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${awaitingPane === "messages" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+                  >
+                    <MessageSquare size={13} aria-hidden="true" />
+                    Messages{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={awaitingPane === "files"}
+                    onClick={() => setAwaitingPane("files")}
+                    className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${awaitingPane === "files" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+                  >
+                    {paymentLocked ? <Lock size={12} aria-hidden="true" /> : <HardDrive size={13} aria-hidden="true" />}
+                    Files{orderedProjectFiles.length ? ` (${orderedProjectFiles.length})` : ""}
+                  </button>
+                </div>
+              </div>
+              {awaitingPane === "messages" ? <>
+                <div className="review-feedback__threads">
+                  <div className="review-feedback__heading">
+                    <div>
+                      <h2>Project messages</h2>
+                    </div>
+                  </div>
+                  <div className="review-feedback__list" aria-label="Project messages">
+                    {renderProjectMessagesThread()}
+                  </div>
+                </div>
+                <div className="review-feedback__compose">
+                  <form
+                    className="review-composer"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void submitProjectMessage();
+                    }}
+                  >
+                    <label className="review-composer__label" htmlFor="project-message-body">
+                      Leave a message
+                    </label>
+                    <textarea
+                      id="project-message-body"
+                      rows={1}
+                      required
+                      maxLength={4000}
+                      readOnly={busy}
+                      value={projectMessageBody}
+                      onChange={(event) => setProjectMessageBody(event.target.value)}
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !busy) {
+                          event.preventDefault();
+                          void submitProjectMessage();
+                        }
+                      }}
+                      placeholder="Leave a message for your editing team…"
+                    />
+                    <div className="review-composer__footer">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                        <Clock3 size={12} aria-hidden="true" />
+                        Timestamped automatically
+                      </span>
+                      <div className="review-composer__actions">
+                        <button
+                          type="submit"
+                          className="review-button review-button--primary review-composer__submit"
+                          disabled={busy || !projectMessageBody.trim()}
+                          aria-label={busy ? "Sending message" : "Send message"}
+                          title={busy ? "Sending message" : "Send message"}
+                        >
+                          <ArrowUp size={18} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </> : (
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {renderFilesSection(true)}
+                </div>
               )}
-            </div>
-          </section>
+            </section>
+          </div>
         )}
       </div>
-      {tab === "brief" ? (
+      {tab === "brief" ? (() => {
+        const overview = organizeBriefOverview(project.notes, date);
+        return (
         <section className="review-brief">
-          <div>
-            <h2>The project brief</h2>
-            <p>
-              {project.channelName} · Delivery {date}
-            </p>
-            <dl className="review-brief__text">
-              {projectBriefSections(project.notes).map((section, index) => (
-                <div key={index}>
-                  <dt>{section.label}</dt>
-                  <dd>{section.value}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2>Project brief</h2>
+                <p>
+                  {project.channelName} · Target delivery {date}
+                </p>
+              </div>
+              {paymentLocked ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+                  <Lock size={12} aria-hidden="true" />
+                  Awaiting payment
+                </span>
+              ) : null}
+            </div>
+
+            {overview.orderStatus && paymentLocked ? (
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs leading-5 text-amber-950">
+                <p className="font-semibold">Package & payment pending</p>
+                <p className="mt-0.5 text-amber-900/90">
+                  Your brief is saved. An administrator will assign your package and unlock editing team file downloads once payment is confirmed.
+                </p>
+              </div>
+            ) : null}
+
+            {overview.specs.length ? (
+              <div className="grid gap-2.5 sm:grid-cols-2" aria-label="Video specifications">
+                {overview.specs.map((spec) => (
+                  <div
+                    key={spec.label}
+                    className="rounded-xl border border-slate-200/85 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                  >
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      {spec.label}
+                    </span>
+                    <span className="mt-0.5 block text-sm font-semibold text-slate-900">
+                      {spec.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {overview.goal ? (
+              <div className="rounded-xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  What this video is about
+                </h3>
+                <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                  {overview.goal}
+                </p>
+              </div>
+            ) : null}
+
+            {overview.editingNotes ? (
+              <div className="rounded-xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Editing instructions
+                </h3>
+                <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                  {overview.editingNotes}
+                </p>
+              </div>
+            ) : null}
+
+            {overview.extras.length ? (
+              <div className="rounded-xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Additional details &amp; references
+                </h3>
+                <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {overview.extras.map((item, index) => {
+                    const url = parseWorkspaceShareUrl(item.value);
+                    const lockedLink = paymentLocked && item.label === "Footage folder" && Boolean(url);
+                    return (
+                      <div key={index} className="min-w-0">
+                        <dt className="text-xs font-semibold text-slate-500">{item.label}</dt>
+                        <dd className="mt-0.5 break-words text-sm text-slate-800">
+                          {lockedLink ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
+                              <Lock size={12} aria-hidden="true" />
+                              Link saved (locked until payment)
+                            </span>
+                          ) : url ? (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-[#5141a9] underline"
+                            >
+                              Open {item.label.toLowerCase()}
+                              <ExternalLink size={12} aria-hidden="true" />
+                            </a>
+                          ) : (
+                            item.value
+                          )}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            ) : null}
+
+            {!overview.goal && !overview.editingNotes && !overview.specs.length ? (
+              <p className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                No brief was recorded for this project.
+              </p>
+            ) : null}
+
             {actor.admin ? (
               <AdminProjectPackageAssignment
                 projectId={project.id}
@@ -527,213 +1200,78 @@ export function ProjectReviewWorkspace({
                 uploads={data.sourceUploads ?? []}
                 audits={data.sourceUploadAudits ?? []}
                 paymentConfirmed={data.projectPaymentConfirmed}
+                adminScope={actor.admin}
               />
             ) : null}
           </div>
-          <aside>
-            <h2>Shared files</h2>
-            <p>Source folders, references, direct Google Drive uploads, and earlier preview links.</p>
-            {data.files.length ? (
-              <ul>
-                {data.files.map((file) => {
-                  const uploadId = extractProjectSourceUploadId(file.shareUrl);
-                  const uploadMeta = uploadId ? sourceUploadsById.get(uploadId) : undefined;
-                  const safe = parseWorkspaceShareUrl(file.shareUrl);
-                  const internal =
-                    file.shareUrl.startsWith(
-                      `/dashboard/projects/${project.id}?version=`,
-                    ) &&
-                    /^\/dashboard\/projects\/[0-9a-f-]+\?version=[0-9a-f-]+$/i.test(
-                      file.shareUrl,
-                    );
-                  const href = uploadId
-                    ? projectSourceDownloadPath(uploadId, actor.admin)
-                    : safe || (internal ? file.shareUrl : null);
-                  return href ? (
-                    <li key={file.id}>
-                      <a
-                        href={href}
-                        target={safe || uploadId ? "_blank" : undefined}
-                        rel={safe || uploadId ? "noopener noreferrer" : undefined}
-                      >
-                        {uploadId ? <HardDrive size={19} /> : <FileVideo size={19} />}
-                        <span>
-                          <strong>{file.fileName}</strong>
-                          <small>
-                            {uploadMeta
-                              ? `${formatProjectUploadBytes(uploadMeta.bytes)} · Google Drive${uploadMeta.driveVerified ? " verified" : ""}`
-                              : file.kind === "review"
-                                ? "Review cut"
-                                : "Source files"}
-                          </small>
-                        </span>
-                        <ExternalLink size={15} />
-                      </a>
-                      {uploadId && (actor.admin || (!actor.admin && actor.id === project.ownerId)) ? (
-                        <button
-                          type="button"
-                          disabled={busy || Boolean(sourceUploading)}
-                          onClick={async () => {
-                            setSourceUploadError(null);
-                            try {
-                              await deleteProjectSourceFileFromDrive({
-                                apiUrl: `/api/project-source-uploads${actor.admin ? "?scope=admin" : ""}`,
-                                uploadId,
-                              });
-                              await onSourceUploadChange?.();
-                            } catch (error) {
-                              setSourceUploadError(
-                                error instanceof Error ? error.message : "Could not delete uploaded file.",
-                              );
-                            }
-                          }}
-                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
-                        >
-                          <Trash2 size={12} aria-hidden="true" />
-                          Delete uploaded file
-                        </button>
-                      ) : null}
-                    </li>
-                  ) : null;
-                })}
-              </ul>
-            ) : (
-              <p className="review-brief__empty">
-                Shared files will appear here.
-              </p>
-            )}
-            {!actor.admin && actor.id === project.ownerId && ["user", "customer"].includes(actor.role) ? (
-              <div className="mb-5 rounded-2xl border border-slate-200 bg-white/75 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-                    {data.sourceUploadAllowed ? (
-                      <HardDrive size={16} className="text-[#5141a9]" aria-hidden="true" />
-                    ) : (
-                      <Lock size={16} className="text-slate-500" aria-hidden="true" />
-                    )}
-                    Upload file directly (Google Drive)
-                  </strong>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${data.projectPaymentConfirmed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-                    {data.projectPaymentConfirmed ? "Unlocked" : "Payment required"}
-                  </span>
-                </div>
-                {data.sourceUploadAllowed ? (
-                  <div className="mt-2.5 space-y-2.5">
-                    <p className="text-xs leading-5 text-slate-600">
-                      Upload footage, audio, or assets (up to 10 GB) directly to EdiCut Google Drive storage.
-                    </p>
-                    <label className="review-button inline-flex cursor-pointer items-center gap-2">
-                      <Upload size={15} aria-hidden="true" />
-                      <span>{sourceUploading ? `Uploading (${sourceUploading.percent}%)…` : "Choose file to upload"}</span>
-                      <input
-                        id="project-direct-source-upload"
-                        type="file"
-                        className="sr-only"
-                        disabled={Boolean(sourceUploading) || busy}
-                        accept={PROJECT_SOURCE_ACCEPT}
-                        onChange={async (event) => {
-                          const selected = event.currentTarget.files?.[0];
-                          event.currentTarget.value = "";
-                          if (!selected) return;
-                          setSourceUploadError(null);
-                          setSourceUploading({ name: selected.name, percent: 0 });
-                          try {
-                            await uploadProjectSourceFileToDrive({
-                              file: selected,
-                              projectId: project.id,
-                              onProgress: (percent) => setSourceUploading({ name: selected.name, percent }),
-                            });
-                            await onSourceUploadChange?.();
-                          } catch (error) {
-                            setSourceUploadError(
-                              error instanceof Error ? error.message : "Could not upload file to Google Drive.",
-                            );
-                          } finally {
-                            setSourceUploading(null);
-                          }
-                        }}
-                      />
-                    </label>
-                    {sourceUploading ? (
-                      <p className="text-xs font-semibold text-[#5141a9]" role="status">
-                        Uploading {sourceUploading.name} ({sourceUploading.percent}%)…
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-xs leading-5 text-slate-600">
-                    Direct file upload unlocks after payment is confirmed. You can attach an HTTPS folder link below now or{" "}
-                    <Link to="/dashboard/subscriptions" className="font-bold text-[#5141a9] underline">
-                      complete payment in Subscriptions
-                    </Link>
-                    .
-                  </p>
-                )}
-                {sourceUploadError ? (
-                  <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" role="alert">
-                    {sourceUploadError}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            <form
-              className="review-source-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const form = new FormData();
-                form.set("intent", "add-source");
-                form.set("fileName", fileName);
-                form.set("shareUrl", shareUrl);
-                const response = await submit(form);
-                if (!response.error) {
-                  setFileName("");
-                  setShareUrl("");
-                }
-              }}
-            >
-              <h3>Attach a source or reference</h3>
-              <label htmlFor="review-source-name">
-                File label
-                <input
-                  id="review-source-name"
-                  className="review-field"
-                  required
-                  maxLength={160}
-                  value={fileName}
-                  onChange={(event) => setFileName(event.target.value)}
-                  placeholder="e.g. Brand assets"
-                  autoComplete="off"
-                />
-              </label>
-              <label htmlFor="review-source-url">
-                HTTPS sharing link
-                <input
-                  id="review-source-url"
-                  className="review-field"
-                  type="url"
-                  required
-                  maxLength={2048}
-                  value={shareUrl}
-                  onChange={(event) => setShareUrl(event.target.value)}
-                  placeholder="https://drive.google.com/…"
-                  autoComplete="off"
-                />
-              </label>
-              <p>
-                Give your editor access in your storage provider. Never share
-                passwords.
-              </p>
-              <button
-                type="submit"
-                className="review-button"
-                disabled={busy || !ready}
+          <aside className="space-y-4">
+            <div>
+              <h2>Shared files</h2>
+              <p>Timestamped source folders, references, and EdiCut storage uploads for the editing team.</p>
+            </div>
+            {renderFilesSection(false)}
+            <details className="rounded-xl border border-slate-200/85 bg-white px-4 py-2">
+              <summary className="cursor-pointer py-1.5 text-xs font-bold text-slate-700">
+                + Attach a folder or reference link
+              </summary>
+              <form
+                className="review-source-form mt-2 border-t border-slate-100 pt-3"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = new FormData();
+                  form.set("intent", "add-source");
+                  form.set("fileName", fileName);
+                  form.set("shareUrl", shareUrl);
+                  const response = await submit(form);
+                  if (!response.error) {
+                    setFileName("");
+                    setShareUrl("");
+                  }
+                }}
               >
-                Attach link
-              </button>
-            </form>
+                <label htmlFor="review-source-name">
+                  File label
+                  <input
+                    id="review-source-name"
+                    className="review-field"
+                    required
+                    maxLength={160}
+                    value={fileName}
+                    onChange={(event) => setFileName(event.target.value)}
+                    placeholder="e.g. Brand assets"
+                    autoComplete="off"
+                  />
+                </label>
+                <label htmlFor="review-source-url">
+                  HTTPS sharing link
+                  <input
+                    id="review-source-url"
+                    className="review-field"
+                    type="url"
+                    required
+                    maxLength={2048}
+                    value={shareUrl}
+                    onChange={(event) => setShareUrl(event.target.value)}
+                    placeholder="https://drive.google.com/…"
+                    autoComplete="off"
+                  />
+                </label>
+                <p>
+                  Give your editor access in your storage provider. Never share passwords.
+                </p>
+                <button
+                  type="submit"
+                  className="review-button"
+                  disabled={busy || !ready}
+                >
+                  Attach link
+                </button>
+              </form>
+            </details>
           </aside>
         </section>
-      ) : null}
+        );
+      })() : null}
       {tab === "history" ? (
         <div className="review-history-layout">
           <section className="review-history">
@@ -795,8 +1333,10 @@ export function ProjectReviewWorkspace({
               title={project.title}
               members={data.members}
               editors={data.editorOptions}
+              managers={data.managerOptions ?? []}
               revision={project.reviewRevision ?? 0}
               canAssign={canAssign}
+              canAssignManager={Boolean(data.canAssignManager ?? actor.admin)}
               ready={ready && !busy}
               onSubmit={submit}
               compact

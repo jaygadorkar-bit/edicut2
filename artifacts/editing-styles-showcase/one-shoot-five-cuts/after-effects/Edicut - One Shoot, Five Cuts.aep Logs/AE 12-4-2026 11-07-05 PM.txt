@@ -1,0 +1,12 @@
+Adobe After Effects v27.0 Windows 64 render log for project “Edicut - One Shoot, Five Cuts.aep”
+
+Rendering started on 12/4/2026 at 11:07:05 PM
+
+  12/4/2026 11:07:05 PM: Starting composition “EDICUT - ONE SHOOT, FIVE CUTS | MASTER”.
+
+  Render Settings: Best Settings  Quality: Best  Resolution: Full  Size: 1920 x 1080  Proxy Use: Use No Proxies  Effects: Current Settings  Disk Cache: Read Only  Color Depth: Current Settings  Frame Blending: On for Checked Layers  Field Render: Off  Pulldown: Off  Motion Blur: On for Checked Layers     Solos: Current Settings     Time Span: Custom  Start: 0:00:01:01  End: 0:00:01:01  Duration: 0:00:00:01  Frame Rate: 24.00 (comp)  Guide Layers: All Off  Skip Existing Files: Off    Output Module: H.264 - Match Render Settings - 15 Mbps  Output To: E:\development\Edicut\artifacts\editing-styles-showcase\one-shoot-five-cuts\after-effects\revision-review\ae-probe.mp4  Format: H.264  Output Info: VBR, Target 15 Mbps  Include: Project Link  Output Audio: 48.000 kHz / 16 bit / Stereo (if comp has audio)  Channels: RGB  Depth: Millions of Colors  Color: Premultiplied  Resize: -  Crop: -  Final Size: 1920 x 1080  Profile: -  Embed Profile:      Post-Render Action: None             0:00:01:01 (1): 0 Seconds  12/4/2026 11:07:05 PM: Finished composition “EDICUT - ONE SHOOT, FIVE CUTS | MASTER”.
+
+
+  Total Time Elapsed: 0 Seconds
+Log closed on 12/4/2026 at 11:07:05 PM
+

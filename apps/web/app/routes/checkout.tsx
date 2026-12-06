@@ -38,6 +38,11 @@ import {
 import { createCryptomusInvoice, getCryptomusConfig } from "../lib/cryptomus.server";
 import { isActiveCryptomusInvoice } from "../lib/cryptomus";
 import { queueTelegramOrderNotice } from "../lib/telegram-notifications.server";
+import {
+  notifyOrderCreatedEvent,
+  notifySubscriptionInvoiceSent,
+  runMailTask,
+} from "../lib/mail-templates.server";
 import { PackageAddOns } from "../components/site/PackageAddOns";
 import { packageAddOnQuery, packageAddOnTotal, parsePackageAddOns, savedPackageAddOns, selectedPackageAddOns } from "../lib/package-addons";
 import addOnStyles from "../styles/package-addons.css?url";
@@ -252,6 +257,17 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         amountCents: saved.amountCents,
         currency: saved.currency,
       });
+      await runMailTask(context, () =>
+        notifyOrderCreatedEvent(db, context, {
+          subscriptionId: saved.id,
+          ownerId: userId,
+          customerName: validation.value.fullName,
+          recipientEmail: validation.value.email,
+          planName: saved.planName || editingPackage.name,
+          amountCents: saved.amountCents,
+          currency: saved.currency || "USD",
+        }),
+      );
       return redirect(`/checkout/${editingPackage.slug}?step=card&subscription=${saved.id}&requested=1`);
     } catch {
       console.error("Unable to save card billing profile details");
@@ -305,6 +321,14 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         const latest = await getOwnedSubscription(db, userId, saved.id, editingPackage.slug);
         if (latest?.cryptomusInvoiceUuid === invoice.uuid && isActiveCryptomusInvoice(latest.cryptomusPaymentUrl, latest.cryptomusInvoiceExpiresAt)) return redirect(latest.cryptomusPaymentUrl!);
         return { error: "The payment link was created but could not be saved. Refresh this page to retry safely." };
+      }
+      if (!saved.cryptomusInvoiceUuid) {
+        await runMailTask(context, () =>
+          notifySubscriptionInvoiceSent(db, context, {
+            subscriptionId: saved.id,
+            paymentUrl: invoice.url,
+          }),
+        );
       }
       return redirect(invoice.url);
     } catch {
@@ -378,6 +402,15 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         amountCents: saved.amountCents,
         currency: saved.currency,
       });
+      await runMailTask(context, () =>
+        notifyOrderCreatedEvent(db, context, {
+          subscriptionId: saved.id,
+          ownerId: userId,
+          planName: saved.planName,
+          amountCents: saved.amountCents,
+          currency: saved.currency,
+        }),
+      );
       return redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${saved.id}`);
     } catch {
       try {

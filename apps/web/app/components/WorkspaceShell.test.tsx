@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AdminPanelShell, adminPanelNavItems } from "./AdminPanelShell";
+import { materialSymbolNames } from "../lib/material-symbols";
 import { AdminToolbar } from "./admin/AdminToolbar";
 import { WorkspaceShell, type WorkspaceNavItem } from "./WorkspaceShell";
 import { ChatWorkspace, chatReadMessageId, mergeVisibleChatMessages } from "./ChatWorkspace";
@@ -11,6 +12,7 @@ import { clientNavigation } from "../lib/client-workspace-navigation";
 
 const account = { name: "Client", detail: "Client" };
 it("keeps Clients and Orders as separate navigation pages",()=>{expect(adminPanelNavItems.slice(0,4).map(item=>item.label)).toEqual(["Dashboard","Clients","Orders","Projects"]);});
+it("uses only bundled Material Symbols in admin navigation",()=>{for(const item of adminPanelNavItems){expect(materialSymbolNames).toContain(item.icon);}});
 it("places the Error Log and Threat Log after Analytics in the administrator navigation",()=>{const analytics=adminPanelNavItems.findIndex(item=>item.tab==="analytics");expect(analytics).toBeGreaterThanOrEqual(0);expect(adminPanelNavItems.slice(analytics,analytics+4).map(item=>item.label)).toEqual(["Analytics","Error log","Threat log","Infrastructure"]);});
 const navItems: WorkspaceNavItem[] = [{ label: "Dashboard", icon: "dashboard_customize", to: "/dashboard" }];
 
@@ -24,10 +26,12 @@ function renderAdminProfile(profile: { email: string; imageUrl: string }) {
 }
 
 describe("workspace shell header", () => {
-  it("links Marketing Time from the admin navigation", () => {
+  it("links Marketing Time and Mail templates from the admin navigation", () => {
     const html = render(<AdminPanelShell title="Marketing Time" activeTab="marketing-time" account={account}>Clock</AdminPanelShell>);
     expect(html).toContain('href="/site/node-logmin/marketing-time"');
     expect(html).toContain("Marketing Time");
+    expect(html).toContain('href="/site/node-logmin/mail-templates"');
+    expect(html).toContain("Mail templates");
   });
 
   it("places a client dashboard link beside the admin panel link in the admin toolbar", () => {
@@ -257,5 +261,12 @@ describe("chat and ticket navigation notifications", () => {
     expect(collapseSection).toContain("<svg");
     expect(collapseSection).not.toContain("chevron_left");
     expect(collapseSection).not.toContain("chevron_right");
+  });
+  it("renders the pending project badge count on Projects in the admin navigation", () => {
+    const html = render(<AdminPanelShell title="Projects" activeTab="projects" account={account} pendingProjectCount={4}><p>Projects</p></AdminPanelShell>);
+    const navigation = html.split('aria-label="Workspace navigation"')[1].split("</nav>")[0];
+    expect(navigation).toContain(">Projects</span>");
+    expect(navigation).toContain('class="neo-workspace__nav-count">4</span>');
+    expect(navigation).toContain("4 projects needing assignment");
   });
 });

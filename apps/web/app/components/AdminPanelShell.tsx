@@ -15,6 +15,7 @@ export const adminPanelNavItems = [
   { label: "Support tickets", icon: "confirmation_number", tab: "tickets" },
   { label: "Enquiries", icon: "mail", tab: "messages" },
   { label: "Send email", icon: "send", tab: "email" },
+  { label: "Mail templates", icon: "mark_email_read", tab: "mail-templates" },
   { label: "Recruiting forms", icon: "description", tab: "recruiting-forms" },
   { label: "Custom quotes", icon: "description", tab: "quotes" },
   { label: "Role permissions", icon: "shield_person", tab: "roles" },
@@ -44,6 +45,7 @@ type AdminPanelShellProps = {
   };
   unreadEnquiryCount?: number;
   pendingOrderCount?: number;
+  pendingProjectCount?: number;
   headerActions?: ReactNode;
   notificationCount?: number;
   navigationPanel?: WorkspaceNavigationPanel;
@@ -51,25 +53,38 @@ type AdminPanelShellProps = {
   children: ReactNode;
 };
 
-export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount, pendingOrderCount, headerActions, notificationCount = 0, navigationPanel, conversationTo, children }: AdminPanelShellProps) {
-  const rootData = useRouteLoaderData("root") as { unreadEnquiryCount?: number; pendingOrderCount?: number; adminProfile?: { email: string; imageUrl: string } | null } | undefined;
+export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount, pendingOrderCount, pendingProjectCount, headerActions, notificationCount = 0, navigationPanel, conversationTo, children }: AdminPanelShellProps) {
+  const rootData = useRouteLoaderData("root") as { unreadEnquiryCount?: number; pendingOrderCount?: number; pendingProjectCount?: number; adminProfile?: { email: string; imageUrl: string } | null } | undefined;
   const profileImageUrl = rootData?.adminProfile?.email.trim().toLowerCase() === account.detail.trim().toLowerCase()
     ? rootData.adminProfile.imageUrl : null;
-  const counts = useAdminNavigationCounts(pendingOrderCount ?? rootData?.pendingOrderCount ?? 0, unreadEnquiryCount ?? rootData?.unreadEnquiryCount ?? 0);
+  const counts = useAdminNavigationCounts(
+    pendingOrderCount ?? rootData?.pendingOrderCount ?? 0,
+    unreadEnquiryCount ?? rootData?.unreadEnquiryCount ?? 0,
+    0,
+    pendingProjectCount ?? rootData?.pendingProjectCount ?? 0,
+  );
   const navItems = adminPanelNavItems.map(({ label, icon, tab }) => ({
     label,
     bottomLabel: tab === "overview" ? "Overview" : undefined,
     icon,
-    to: tab === "messages" ? "/dashboard/messages" : ["clients", "orders", "analytics", "error-log", "threat-log", "infrastructure", "update", "subscriptions", "quotes", "recruiting-forms", "marketing-materials", "marketing-time", "email", "chat", "tickets", "projects", "seo"].includes(tab) ? adminPath(`/${tab}`) : adminPath(`?tab=${tab}`),
+    to: tab === "messages" ? "/dashboard/messages" : ["clients", "orders", "analytics", "error-log", "threat-log", "infrastructure", "update", "subscriptions", "quotes", "recruiting-forms", "marketing-materials", "marketing-time", "email", "mail-templates", "chat", "tickets", "projects", "seo"].includes(tab) ? adminPath(`/${tab}`) : adminPath(`?tab=${tab}`),
     active: tab === activeTab,
-    unreadCount: tab === "messages" ? counts.unreadEnquiryCount : tab === "update" ? counts.availableUpdateCount : undefined,
+    unreadCount: tab === "messages"
+      ? counts.unreadEnquiryCount
+      : tab === "update"
+        ? counts.availableUpdateCount
+        : tab === "projects"
+          ? counts.pendingProjectCount
+          : undefined,
     unreadLabel: tab === "recruiting-forms"
       ? "unread recruiting forms"
       : tab === "orders"
         ? "unread order notifications"
-        : tab === "update"
-          ? counts.availableUpdateCount === 1 ? "software update available" : "software updates available"
-          : "unread enquiries",
+        : tab === "projects"
+          ? (counts.pendingProjectCount === 1 ? "project needing assignment" : "projects needing assignment")
+          : tab === "update"
+            ? counts.availableUpdateCount === 1 ? "software update available" : "software updates available"
+            : "unread enquiries",
     notificationKind: tab === "recruiting-forms" ? "recruiting" as const : tab === "orders" ? "order" as const : undefined,
   }));
   return (

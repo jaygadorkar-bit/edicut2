@@ -7,12 +7,12 @@ import { getCatalogPackage } from "../lib/subscriptions";
 
 function packageLabel(purchase: ClientPurchase) {
   return purchase.type === "monthly"
-    ? `${purchase.name} · ${purchase.remaining / 60} editing hours available`
-    : `${purchase.name} · ${purchase.remaining} video credit available`;
+    ? `${purchase.name} · ${purchase.remaining / 60} editing hours`
+    : `${purchase.name} · ${purchase.remaining} credit`;
 }
 
 export function formatAssignedPackageLabel(packageSlug?: string | null) {
-  if (!packageSlug || packageSlug === "unassigned") return "Awaiting active package";
+  if (!packageSlug || packageSlug === "unassigned") return "Package needed";
   return getCatalogPackage(packageSlug)?.name ?? packageSlug;
 }
 
@@ -23,6 +23,7 @@ export function AdminProjectPackageAssignment({
   activePurchases,
   expectedUpdatedAt,
   disabled = false,
+  compact = false,
   onAssign,
 }: {
   projectId: string;
@@ -31,6 +32,7 @@ export function AdminProjectPackageAssignment({
   activePurchases: ClientPurchase[];
   expectedUpdatedAt?: string;
   disabled?: boolean;
+  compact?: boolean;
   onAssign?: (form: FormData) => Promise<{ error?: string; success?: string }>;
 }) {
   const defaultSubscriptionId =
@@ -45,16 +47,21 @@ export function AdminProjectPackageAssignment({
     : defaultSubscriptionId;
   const isUnassigned = !currentPackageSlug || currentPackageSlug === "unassigned";
 
+  // On spacious queue cards, avoid noise if a package is already assigned and no other active package needs action.
+  if (compact && !isUnassigned && !activePurchases.length) {
+    return null;
+  }
+
   const formContent = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-black text-[#17202a]">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
           <PackageCheck size={15} className="text-[#5141a9]" aria-hidden="true" />
-          Assign active package
+          {isUnassigned ? "Package needed" : "Active package"}
         </span>
         <span
           className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-            isUnassigned ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"
+            isUnassigned ? "bg-amber-100/80 text-amber-900" : "bg-emerald-50 text-emerald-700"
           }`}
         >
           {formatAssignedPackageLabel(currentPackageSlug)}
@@ -62,20 +69,20 @@ export function AdminProjectPackageAssignment({
       </div>
 
       {activePurchases.length ? (
-        <div className="mt-2.5 flex flex-wrap items-end gap-2.5">
+        <div className="mt-2.5 flex flex-wrap items-end gap-2">
           <input type="hidden" name="intent" value={onAssign ? "assign-package" : "workspace-project-assign-package"} />
           <input type="hidden" name="projectId" value={projectId} />
           {expectedUpdatedAt ? (
             <input type="hidden" name="expectedUpdatedAt" value={expectedUpdatedAt} />
           ) : null}
-          <label className="grid min-w-0 flex-1 basis-56 gap-1.5 text-xs font-bold text-[#536779]">
-            Active client packages
+          <label className="grid min-w-0 flex-1 basis-48 gap-1 text-[11px] font-semibold text-slate-600">
+            Active client package
             <Select
               name="subscriptionId"
               value={effectiveSelected}
               disabled={disabled || busy}
               onChange={(event) => setSelectedId(event.currentTarget.value)}
-              className="neo-workspace__profile-input h-11 min-w-0 rounded-xl px-3 text-xs font-bold"
+              className="neo-workspace__profile-input h-10 min-w-0 rounded-xl px-3 text-xs font-bold"
             >
               {activePurchases.map((purchase) => (
                 <option key={purchase.id} value={purchase.id}>
@@ -87,16 +94,16 @@ export function AdminProjectPackageAssignment({
           <button
             type="submit"
             disabled={disabled || busy || !effectiveSelected}
-            className="neo-workspace__secondary-action inline-flex h-11 shrink-0 items-center rounded-xl px-4 text-xs font-black disabled:opacity-60"
+            className="review-button inline-flex h-10 min-h-10 shrink-0 items-center rounded-xl px-3.5 text-xs font-bold disabled:opacity-60"
           >
             {busy ? "Assigning…" : "Assign package"}
           </button>
         </div>
       ) : (
-        <p className="mt-2 text-xs leading-5 text-[#687583]">
+        <p className="mt-2 text-xs leading-5 text-slate-600">
           {isUnassigned
-            ? "No active paid packages for this client yet. Confirm payment in Orders to assign a package here."
-            : "No additional active paid packages available for this client."}{" "}
+            ? "Awaiting an active paid package. Confirm payment in Orders, then assign it here."
+            : "No other active paid packages available."}{" "}
           <Link to="/site/node-logmin/orders" className="font-bold text-[#5141a9] underline">
             Open orders
           </Link>
@@ -115,9 +122,13 @@ export function AdminProjectPackageAssignment({
     </>
   );
 
+  const wrapperClass = isUnassigned
+    ? "admin-package-box admin-package-box--pending"
+    : "admin-package-box";
+
   if (!onAssign) {
     return (
-      <Form method="post" className="mt-3 rounded-xl border border-[#e3e7ee] bg-[#f8f8fb] p-3.5 sm:p-4">
+      <Form method="post" className={wrapperClass}>
         {formContent}
       </Form>
     );
@@ -125,7 +136,7 @@ export function AdminProjectPackageAssignment({
 
   return (
     <form
-      className="mt-3 rounded-xl border border-[#e3e7ee] bg-[#f8f8fb] p-3.5 sm:p-4"
+      className={wrapperClass}
       onSubmit={async (event) => {
         event.preventDefault();
         if (!effectiveSelected || busy) return;

@@ -12,6 +12,7 @@ import { clientNavigation } from "../lib/client-workspace-navigation";
 import { deleteUnpaidSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listCustomerSubscriptions, readSubscriptionForm, subscriptionPage } from "../lib/customer-subscriptions.server";
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
+import { notifyOrderCancelledEvent, runMailTask } from "../lib/mail-templates.server";
 
 export const meta: MetaFunction = () => [{ title: "Subscriptions | EdiCut" }, { name: "robots", content: "noindex,nofollow" }];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }; }
@@ -58,7 +59,16 @@ export async function action(args: ActionFunctionArgs) {
   if (!form) return { error: "Submit a valid purchase form under 4 KB." };
   if (form.get("intent") !== "delete-unpaid") return { error: "This purchase action is not available." };
   try {
-    const removed = await deleteUnpaidSubscription(db, user.id, String(form.get("subscriptionId") || ""));
+    const subscriptionId = String(form.get("subscriptionId") || "");
+    const removed = await deleteUnpaidSubscription(db, user.id, subscriptionId);
+    if (removed) {
+      await runMailTask(context, () =>
+        notifyOrderCancelledEvent(db, context, {
+          subscriptionId,
+          reason: "Cancelled by customer before payment",
+        }),
+      );
+    }
     return removed ? { success: "Unpaid package selection removed." } : { error: "This unpaid package selection is no longer available. Paid subscriptions cannot be deleted." };
   } catch {
     console.error("Unable to delete unpaid subscription");

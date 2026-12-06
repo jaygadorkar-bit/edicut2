@@ -1,0 +1,16 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "A filmmaker speaking casually to the guest across a table. Calm, close microphone, a quick natural read.",
+  "minimum_duration_seconds": 0.5,
+  "scenes": [
+    {
+      "title": "creator",
+      "cues": [
+        {
+          "text": "Watch the background."
+        }
+      ]
+    }
+  ]
+}

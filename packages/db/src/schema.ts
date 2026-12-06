@@ -722,6 +722,19 @@ export const projectReviewComments = pgTable("project_review_comments", {
   check("project_review_comments_category_check", sql`${table.category} IN ('change', 'question', 'praise') AND ${table.priority} IN ('normal', 'high')`),
 ]).enableRLS();
 
+export const projectMessages = pgTable("project_messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  projectId: uuid("project_id").notNull().references(() => workspaceProjects.id, { onDelete: "cascade" }),
+  actorKey: varchar("actor_key", { length: 64 }).notNull(),
+  authorName: varchar("author_name", { length: 120 }).notNull(),
+  authorRole: varchar("author_role", { length: 24 }).notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("project_messages_project_created_idx").on(table.projectId, table.createdAt, table.id),
+  check("project_messages_body_check", sql`length(${table.body}) BETWEEN 1 AND 4000`),
+]).enableRLS();
+
 export const usersRelations = relations(users, ({ many }) => ({
   projects: many(projects),
 }));

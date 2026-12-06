@@ -1,0 +1,55 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "A calm, assured film editor speaking directly to a creative producer. Natural neutral American English, clean close-mic recording, focused and energetic without announcer exaggeration. Keep each line distinct with one second of silence between lines for editing. Pronounce Edicut EH-dee-cut. Read only the supplied copy.",
+  "scenes": [
+    {
+      "title": "Line 1",
+      "cues": [
+        {
+          "text": "One shoot. Five ways to cut it."
+        }
+      ]
+    },
+    {
+      "title": "Line 2",
+      "cues": [
+        {
+          "text": "For YouTube, we build to the reveal."
+        }
+      ]
+    },
+    {
+      "title": "Line 3",
+      "cues": [
+        {
+          "text": "For short-form, we put the reveal up front."
+        }
+      ]
+    },
+    {
+      "title": "Line 4",
+      "cues": [
+        {
+          "text": "For product videos, we make the details easy to see."
+        }
+      ]
+    },
+    {
+      "title": "Line 5",
+      "cues": [
+        {
+          "text": "And when the idea needs motion, we build it into the shot."
+        }
+      ]
+    },
+    {
+      "title": "Line 6",
+      "cues": [
+        {
+          "text": "Send Edicut your next brief."
+        }
+      ]
+    }
+  ]
+}

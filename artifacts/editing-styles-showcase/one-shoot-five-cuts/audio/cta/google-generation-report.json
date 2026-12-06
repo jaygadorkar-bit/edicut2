@@ -1,0 +1,15 @@
+{
+  "provider": "Google Gemini API / Google AI Studio voice library",
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "Calm confident commercial read in neutral American English. The exact words are Send Edicut your next brief. Pronounce Edicut EH-dee-cut. Read only the line.",
+  "generated_utc": "2026-12-04T15:41:44.003787+00:00",
+  "source": "artifacts\\editing-styles-showcase\\one-shoot-five-cuts\\audio\\cta\\cta.wav",
+  "source_sha256": "a5e20b50945de35f88174c2d2e045b96e7980be2d0c66191d514d2f68415909f",
+  "sample_rate_hz": 24000,
+  "channels": 1,
+  "bit_depth": 16,
+  "duration_seconds": 2.23,
+  "bytes": 114800,
+  "transcript": "Send Edicut your next brief."
+}

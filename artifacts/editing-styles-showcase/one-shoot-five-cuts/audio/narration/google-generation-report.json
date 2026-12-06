@@ -1,0 +1,15 @@
+{
+  "provider": "Google Gemini API / Google AI Studio voice library",
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "A calm, assured film editor speaking directly to a creative producer. Natural neutral American English, clean close-mic recording, focused and energetic without announcer exaggeration. Keep each line distinct with one second of silence between lines for editing. Pronounce Edicut EH-dee-cut. Read only the supplied copy.",
+  "generated_utc": "2026-12-04T15:39:09.078509+00:00",
+  "source": "artifacts\\editing-styles-showcase\\one-shoot-five-cuts\\audio\\narration\\narration-ludo.wav",
+  "source_sha256": "4509e14512e3ec3b1c9e2d5bc26ed05e6f1bcd883408af1c70cbb85224bcdb6e",
+  "sample_rate_hz": 24000,
+  "channels": 1,
+  "bit_depth": 16,
+  "duration_seconds": 19.55,
+  "bytes": 946160,
+  "transcript": "One shoot. Five ways to cut it.\n\nFor YouTube, we build to the reveal.\n\nFor short-form, we put the reveal up front.\n\nFor product videos, we make the details easy to see.\n\nAnd when the idea needs motion, we build it into the shot.\n\nSend Edicut your next brief."
+}

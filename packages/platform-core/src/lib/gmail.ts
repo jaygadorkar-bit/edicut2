@@ -124,6 +124,15 @@ function randomBoundary(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function buildMessageId(senderEmail: string) {
+  const domainPart = senderEmail.split("@")[1]?.replace(/[^a-z0-9.-]/gi, "") || "edicut.com";
+  const token =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 12)}`;
+  return `<${token}@${domainPart}>`;
+}
+
 function buildMimeMessage({
   senderEmail,
   fromName,
@@ -133,6 +142,7 @@ function buildMimeMessage({
   html,
   text,
   inlineImages,
+  autoSubmitted,
 }: {
   senderEmail: string;
   fromName?: string;
@@ -142,11 +152,13 @@ function buildMimeMessage({
   html: string;
   text?: string;
   inlineImages?: GmailInlineImage[];
+  autoSubmitted?: boolean;
 }) {
   const fromHeader = formatAddressHeader(senderEmail, fromName);
   const toHeader = sanitizeHeaderValue(to, "recipient");
   const subjectHeader = encodeSubjectHeader(subject);
   const dateHeader = new Date().toUTCString().replace("GMT", "+0000");
+  const messageIdHeader = buildMessageId(senderEmail);
   const plainText = (text?.trim() || htmlToPlainText(html) || "View this message in an HTML-capable email client.").replace(/\r?\n/g, "\r\n");
 
   const altBoundary = randomBoundary("edicut_alt");
@@ -169,7 +181,9 @@ function buildMimeMessage({
     `To: ${toHeader}`,
     ...(replyTo ? [`Reply-To: ${formatAddressHeader(replyTo, fromName)}`] : []),
     `Date: ${dateHeader}`,
+    `Message-ID: ${messageIdHeader}`,
     "MIME-Version: 1.0",
+    ...(autoSubmitted ? ["Auto-Submitted: auto-generated"] : []),
     `Subject: ${subjectHeader}`,
   ];
 
@@ -225,6 +239,7 @@ export async function sendMailViaGmail({
   fromName = "EdiCut",
   replyTo,
   inlineImages,
+  autoSubmitted,
 }: {
   to: string;
   subject: string;
@@ -233,6 +248,7 @@ export async function sendMailViaGmail({
   fromName?: string;
   replyTo?: string;
   inlineImages?: GmailInlineImage[];
+  autoSubmitted?: boolean;
 }) {
   try {
     const senderEmail = requireEnv("GMAIL_SENDER_EMAIL");
@@ -247,6 +263,7 @@ export async function sendMailViaGmail({
       html,
       text,
       inlineImages,
+      autoSubmitted,
     });
 
     const response = await fetchWithTimeout(GMAIL_SEND_URL, {

@@ -363,4 +363,67 @@ describe("shared guarded order mutations", () => {
       expect.stringContaining("cannot be permanently deleted"),
     );
   });
+
+  it("blocks manual invoice and payment emails when those events are turned off in Mail Templates", async () => {
+    where.mockResolvedValueOnce([
+      {
+        key: "mail_event_templates",
+        value: JSON.stringify({
+          invoice_sent: { enabled: false },
+          payment_received: { enabled: false },
+        }),
+      } as never,
+    ]);
+    const invoiceForm = new FormData();
+    invoiceForm.set("intent", "send-payment-link-email");
+    invoiceForm.set("subscriptionId", orderId);
+    invoiceForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+    const invoiceResult = await mutateAdminOrder(db, {}, admin, invoiceForm, request());
+    expect(invoiceResult).toHaveProperty("error", expect.stringContaining("turned off"));
+    expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+
+    mocks.getForEmail.mockResolvedValueOnce({
+      subscription: {
+        id: orderId,
+        planName: "Creator Video",
+        purchaseType: "single",
+        addOns: [],
+        subtotalCents: 8000,
+        discountCents: 0,
+        amountCents: 8000,
+        currency: "USD",
+        couponCode: null,
+        status: "paid",
+        paidAt: new Date("2026-10-16T12:00:00.000Z"),
+        paymentProvider: null,
+        manualPaymentUrl: null,
+        country: "US",
+        phone: "+15551234567",
+        createdAt: new Date("2026-10-15T00:00:00.000Z"),
+      },
+      name: "Alex Morgan",
+      email: "alex@example.test",
+      billingEmail: "billing@example.test",
+      accountCountry: "United States",
+      accountPhone: "+15551234567",
+      address: "100 Main St",
+      zipCode: "10001",
+    });
+    where.mockResolvedValueOnce([
+      {
+        key: "mail_event_templates",
+        value: JSON.stringify({
+          invoice_sent: { enabled: false },
+          payment_received: { enabled: false },
+        }),
+      } as never,
+    ]);
+    const confirmForm = new FormData();
+    confirmForm.set("intent", "send-payment-confirmation-email");
+    confirmForm.set("subscriptionId", orderId);
+    confirmForm.set("expectedUpdatedAt", "2026-10-16T00:00:00.000Z");
+    const confirmResult = await mutateAdminOrder(db, {}, admin, confirmForm, request());
+    expect(confirmResult).toHaveProperty("error", expect.stringContaining("turned off"));
+    expect(mocks.sendPaymentConfirmationEmail).not.toHaveBeenCalled();
+  });
 });

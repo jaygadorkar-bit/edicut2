@@ -9,11 +9,15 @@ const creatorProfileLinks = ["channelUrl", "brandUrl", "referenceUrl"] as const;
 export type CreatorProfile = Partial<Record<keyof typeof CREATOR_PROFILE_TEXT_FIELDS | typeof creatorProfileLinks[number] | "platform", string>>;
 export const PROJECT_TYPE_OPTIONS = ["Video", "Reel"] as const;
 export type ProjectType = (typeof PROJECT_TYPE_OPTIONS)[number];
+export const DELIVERY_SPEED_OPTIONS = [
+  { value: "48h", label: "Standard (48 hours)", hours: 48 },
+  { value: "24h", label: "Ultra fast delivery (24 hours)", hours: 24 },
+] as const;
 export type ProjectBrief = {
   title: string; objective: string; videoType: string; projectType?: ProjectType; finishedMinutes: number;
   /** Read compatibility for older saved briefs; new briefs do not collect this. */
   rawMinutes?: number;
-  aspectRatio: string; resolution: string; deadline: string; footageUrl: string;
+  aspectRatio: string; resolution: string; deadline: string; deliverySpeed?: string; footageUrl: string;
   scriptUrl: string; referenceUrl: string; instructions: string; captions: string;
   editingMinutes: number;
 };
@@ -98,6 +102,13 @@ export function earliestProjectDeliveryDate(now = new Date()) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 }
 
+export function resolveDeliveryDateForHours(hours: number, now = new Date()) {
+  const target = new Date(now.getTime() + hours * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(target);
+  const part = (type: string) => parts.find(value => value.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export function validateProjectBrief(form: FormData, now = new Date()): IntakeResult<ProjectBrief> {
   const errors: Record<string, string> = {};
   const number = (key: string, max: number) => {
@@ -106,8 +117,10 @@ export function validateProjectBrief(form: FormData, now = new Date()): IntakeRe
     if (!/^\d+(?:\.\d{1,2})?$/.test(raw) || !Number.isFinite(value) || value <= 0 || value > max) errors[key] = `Enter a number greater than 0 and up to ${max}.`;
     return value;
   };
-  const deadline = text(form, "deadline");
-  if (!deadline || !isValidWorkspaceDate(deadline) || deadline < earliestProjectDeliveryDate(now)) errors.deadline = "Choose a delivery date at least 48 hours from now.";
+  const rawDeadline = text(form, "deadline");
+  const speedOption = DELIVERY_SPEED_OPTIONS.find(item => item.value === rawDeadline);
+  const deadline = speedOption ? resolveDeliveryDateForHours(speedOption.hours, now) : rawDeadline;
+  if (!speedOption && (!deadline || !isValidWorkspaceDate(deadline) || deadline < earliestProjectDeliveryDate(now))) errors.deadline = "Choose a delivery option or valid delivery date.";
   const uploadedFileIds = form.getAll("uploadedFileIds").filter((value): value is string => typeof value === "string" && value.trim().length > 0);
   const rawProjectType = text(form, "projectType");
   let projectType: ProjectType | undefined;
@@ -131,6 +144,7 @@ export function validateProjectBrief(form: FormData, now = new Date()): IntakeRe
     finishedMinutes,
     aspectRatio: option(form, "aspectRatio", ["16:9", "9:16", "1:1", "4:5"], errors),
     resolution: option(form, "resolution", ["1080p", "4K"], errors), deadline,
+    ...(speedOption ? { deliverySpeed: speedOption.label } : {}),
     footageUrl: link(form, "footageUrl", errors, uploadedFileIds.length === 0), scriptUrl: link(form, "scriptUrl", errors),
     referenceUrl: link(form, "referenceUrl", errors),
     instructions: required(form, "instructions", "Editing instructions", errors, 8000, 10),
@@ -158,7 +172,7 @@ export function projectBriefNotes(profile: CreatorProfile | null, brief: Project
     ...reusableDetails,
     `Goal: ${brief.objective}`, `Format: ${brief.videoType}, ${brief.aspectRatio}, ${brief.resolution}`,
     `Finished runtime: ${runtimeLabel}`,
-    `Target date: ${brief.deadline}`, `Footage: ${brief.footageUrl || "Uploaded directly to EdiCut Google Drive"}`, `Script: ${brief.scriptUrl || "None"}`,
+    `Target date: ${brief.deadline}${brief.deliverySpeed ? ` (${brief.deliverySpeed})` : ""}`, `Footage: ${brief.footageUrl || "Uploaded directly to EdiCut storage"}`, `Script: ${brief.scriptUrl || "None"}`,
     `Project reference: ${brief.referenceUrl || "None"}`, `Captions: ${brief.captions}`,
     brief.editingMinutes ? `Reserved editing time: ${brief.editingMinutes / 60} hours` : purchaseType === "monthly" ? "Editing hours: editor to confirm after reviewing the brief; no hours deducted at submission" : "Uses one purchased video credit",
     `Editing instructions:\n${brief.instructions}`,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { validateProjectBrief } from "./client-intake";
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   decryptSecret: vi.fn(),
   sendUpload: vi.fn(),
   verifyFile: vi.fn(),
+  downloadFile: vi.fn(),
   deleteFile: vi.fn(),
 }));
 
@@ -19,10 +21,12 @@ vi.mock("./google-drive-storage.server", async (original) => ({
   decryptGoogleDriveSecret: mocks.decryptSecret,
   sendGoogleDriveUpload: mocks.sendUpload,
   verifyGoogleDriveFile: mocks.verifyFile,
+  downloadGoogleDriveFile: mocks.downloadFile,
   deleteGoogleDriveFile: mocks.deleteFile,
 }));
 
 import {
+  downloadProjectSourceUpload,
   finalizeProjectSourceUpload,
   startProjectSourceUpload,
   verifyPaymentConfirmedForUpload,
@@ -194,5 +198,98 @@ describe("project source uploads metadata, payment gate, Google Drive upload, an
     expect(executed.some(q => q.includes("INSERT INTO workspace_project_files"))).toBe(true);
     expect(executed.some(q => q.includes("INSERT INTO project_file_upload_audits") && q.includes("upload_completed"))).toBe(true);
     expect(executed.some(q => q.includes("INSERT INTO project_file_upload_audits") && q.includes("upload_attached"))).toBe(true);
+  });
+
+  it("downloads saved Drive uploads without SQL ambiguity and forces attachment when download=true", async () => {
+    mocks.accessToken.mockResolvedValue("drive-token");
+    mocks.downloadFile.mockResolvedValue(
+      new Response("video-bytes", { status: 200, headers: { "Content-Length": "11" } }),
+    );
+    const executed: string[] = [];
+    const db = {
+      execute: vi.fn(async (statement: unknown) => {
+        const text = new PgDialect().sqlToQuery(statement as never).sql;
+        executed.push(text);
+        return [{
+          id: uploadId,
+          ownerId,
+          projectId,
+          projectFileId: null,
+          subscriptionId,
+          actorKey: `user:${ownerId}`,
+          fileName: "footage clip.mp4",
+          mime: "video/mp4",
+          bytes: 11,
+          receivedBytes: 11,
+          sessionUri: null,
+          driveFileId: "drive_file_123456",
+          driveVerified: true,
+          status: "saved",
+          paymentConfirmed: true,
+          paymentVerificationSource: `subscription:${subscriptionId}`,
+          leaseUntil: null,
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          uploadedAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+        }];
+      }),
+    } as unknown as Parameters<typeof downloadProjectSourceUpload>[0]["db"];
+
+    const attachmentResponse = await downloadProjectSourceUpload({
+      db,
+      context: {} as never,
+      actor: { id: ownerId, key: "admin:1", name: "Admin", role: "admin", admin: true },
+      uploadId,
+      download: true,
+    });
+    expect(executed[0]).not.toContain("LEFT JOIN workspace_projects");
+    expect(attachmentResponse.status).toBe(200);
+    expect(attachmentResponse.headers.get("Content-Disposition")).toContain("attachment;");
+    expect(attachmentResponse.headers.get("Content-Disposition")).toContain("footage%20clip.mp4");
+
+    const inlineResponse = await downloadProjectSourceUpload({
+      db,
+      context: {} as never,
+      actor: { id: ownerId, key: "admin:1", name: "Admin", role: "admin", admin: true },
+      uploadId,
+    });
+    expect(inlineResponse.headers.get("Content-Disposition")).toContain("inline;");
+  });
+
+  it("blocks downloading source uploads when payment is not confirmed", async () => {
+    const db = {
+      execute: vi.fn(async () => [{
+        id: uploadId,
+        ownerId,
+        projectId,
+        projectFileId: null,
+        subscriptionId: null,
+        actorKey: `user:${ownerId}`,
+        fileName: "unpaid-footage.mp4",
+        mime: "video/mp4",
+        bytes: 11,
+        receivedBytes: 11,
+        sessionUri: null,
+        driveFileId: "drive_file_123456",
+        driveVerified: true,
+        status: "saved",
+        paymentConfirmed: false,
+        paymentVerificationSource: null,
+        leaseUntil: null,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        uploadedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      }]),
+    } as unknown as Parameters<typeof downloadProjectSourceUpload>[0]["db"];
+
+    await expect(
+      downloadProjectSourceUpload({
+        db,
+        context: {} as never,
+        actor: { id: "editor-1", key: "user:editor-1", name: "Editor", role: "editor", admin: false },
+        uploadId,
+        download: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

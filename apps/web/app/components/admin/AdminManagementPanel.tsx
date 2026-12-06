@@ -1136,6 +1136,10 @@ function SettingsPanel({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <p className="text-xs font-black uppercase tracking-widest text-slate-500">Quick links</p>
         <div className="mt-4 flex flex-wrap gap-3">
+          <Link to={adminPath("/mail-templates")} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 ">
+            <span className="material-symbols-outlined text-[18px]">mark_email_read</span>
+            Mail templates &amp; events
+          </Link>
           <Link to="/" reloadDocument className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 ">
             <span className="material-symbols-outlined text-[18px]">home</span>
             Frontend homepage

@@ -89,6 +89,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       context: context as LoaderContext,
       actor,
       uploadId: fileId,
+      download: url.searchParams.get("download") === "1",
       range: request.headers.get("Range"),
       signal: request.signal,
     });

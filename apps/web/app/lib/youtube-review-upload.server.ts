@@ -22,6 +22,7 @@ import {
   verifyYouTubeVideo,
   youtubeAccessToken,
 } from "./youtube-storage.server";
+import { notifyProjectLifecycleEvent, runMailTask } from "./mail-templates.server";
 type UploadSession = {
   id: string;
   actorKey: string;
@@ -311,6 +312,13 @@ export async function youtubeUploadForm(
       };
     await db.execute(
       sql`UPDATE project_review_uploads SET status='saved',session_uri=NULL WHERE id=${id}::uuid AND actor_key=${actor.key}`,
+    );
+    await runMailTask(args.context, () =>
+      notifyProjectLifecycleEvent(db, args.context, {
+        projectId,
+        event: "video_ready_for_review",
+        versionTitle: session.title,
+      }),
     );
     return {
       success:

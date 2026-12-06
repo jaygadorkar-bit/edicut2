@@ -176,10 +176,13 @@ export async function action({ request, url, context }: ActionFunctionArgs) {
 
     try {
       configureGmailRuntimeEnv(getEnvFromContext(context));
+      const greeting = message.name ? `Hi ${message.name},` : "Hi,";
       await sendMailViaGmail({
         to: message.email,
         subject,
-        html: replyEmailHtml(message.name, reply),
+        html: replyEmailHtml(message.name, reply, subject),
+        text: `${greeting}\n\n${reply}\n\nEdiCut Team\nhttps://edicut.com`,
+        fromName: "EdiCut",
       });
     } catch (error) {
       console.error("Dashboard message reply email error:", error);
@@ -283,12 +286,18 @@ function getEnvFromContext(context: any) {
   };
 }
 
-function replyEmailHtml(name: string, reply: string) {
+function replyEmailHtml(name: string, reply: string, subject = "Reply from EdiCut") {
   const greeting = name ? `Hi ${escapeHtml(name)},` : "Hi,";
+  const preheader = reply.replace(/\s+/g, " ").trim().slice(0, 120);
   return [
+    `<!doctype html><html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${escapeHtml(subject)}</title></head>`,
+    `<body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17202a;">`,
+    preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;">${escapeHtml(preheader)}</div>` : "",
+    `<div style="max-width:620px;">`,
     `<p style="font-size:15px;line-height:1.6;margin:0 0 16px;">${greeting}</p>`,
-    `<div style="font-size:15px;line-height:1.7;white-space:pre-wrap;">${escapeHtml(reply)}</div>`,
-    `<p style="font-size:13px;line-height:1.6;margin-top:24px;color:#6b7280;">EdiCut Team</p>`,
+    `<div style="font-size:15px;line-height:1.7;white-space:pre-wrap;color:#334155;">${escapeHtml(reply)}</div>`,
+    `<p style="font-size:13px;line-height:1.6;margin-top:24px;color:#475569;">EdiCut Team &middot; <a href="https://edicut.com" target="_blank" rel="noopener noreferrer" style="color:#475569;text-decoration:none;">edicut.com</a></p>`,
+    `</div></body></html>`,
   ].join("");
 }
 

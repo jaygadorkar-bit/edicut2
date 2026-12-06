@@ -14,11 +14,21 @@ import {
   loadActivePurchasesByOwners,
   loadAssignedSubscriptionsByProjects,
 } from "./client-workspace.server";
+import { assignClientProjectManager } from "./client-project-managers.server";
+import { createChatStore } from "./chat-store.server";
+import { notifyChatAccessChange } from "./chat-realtime.server";
+import {
+  notifyProjectLifecycleEvent,
+  notifyRevisionRequestedEvent,
+  notifyStaffAssignedEvent,
+  runMailTask,
+} from "./mail-templates.server";
 import {
   validateReviewComment,
   decodeReviewMetadata,
   encodeReviewMetadata,
   type StoredReviewVoiceNote,
+  type ProjectMessage,
   type ReviewActor,
   type ReviewComment,
   type ReviewData,
@@ -143,6 +153,20 @@ export async function loadReviewEditorOptions(
     ORDER BY "activeProjects", "dueSoonProjects", name,u.id LIMIT 200`),
   );
 }
+export async function loadReviewManagerOptions(
+  db: DatabaseClient,
+): Promise<ReviewEditorOption[]> {
+  return reviewRows<ReviewEditorOption>(
+    await db.execute(sql`SELECT u.id, COALESCE(NULLIF(BTRIM(u.name), ''), 'Project manager') AS name, u.role,
+    count(p.id) FILTER (WHERE p.status <> 'delivered')::integer AS "activeProjects"
+    FROM users u
+    LEFT JOIN client_project_managers cpm ON cpm.manager_id = u.id
+    LEFT JOIN workspace_projects p ON p.owner_id = cpm.client_id
+    WHERE u.active AND u.deleted_at IS NULL AND u.role = 'project_manager'
+    GROUP BY u.id
+    ORDER BY "activeProjects", name, u.id LIMIT 200`),
+  );
+}
 export async function loadReviewTeamSummaries(
   db: DatabaseClient,
   actor: ReviewActor,
@@ -165,7 +189,23 @@ export async function loadReviewTeamSummaries(
     members: ReviewTeamMember[];
   }>(
     await db.execute(sql`SELECT p.id AS "projectId",p.review_revision AS revision,
-    COALESCE((SELECT json_agg(json_build_object('id',u.id,'name',COALESCE(u.name,'Editor'),'role',u.role) ORDER BY m.created_at,u.id) FROM project_review_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=p.id AND u.active AND u.deleted_at IS NULL),'[]'::json) AS members
+    COALESCE((
+      SELECT json_agg(json_build_object('id', member.id, 'name', member.name, 'role', member.role) ORDER BY member.sort_order, member.member_order, member.id)
+      FROM (
+        SELECT u.id, COALESCE(NULLIF(BTRIM(u.name), ''), CASE WHEN u.role='project_manager' THEN 'Project manager' ELSE 'Editor' END) AS name, u.role,
+          0 AS sort_order, m.created_at::text AS member_order
+        FROM project_review_members m
+        JOIN users u ON u.id=m.user_id
+        WHERE m.project_id=p.id AND u.active AND u.deleted_at IS NULL AND u.role IN ('editor','project_manager')
+        UNION ALL
+        SELECT mgr.id, COALESCE(NULLIF(BTRIM(mgr.name), ''), 'Project manager') AS name, mgr.role,
+          1 AS sort_order, cpm.assigned_at::text AS member_order
+        FROM client_project_managers cpm
+        JOIN users mgr ON mgr.id=cpm.manager_id
+        WHERE cpm.client_id=p.owner_id AND mgr.active AND mgr.deleted_at IS NULL AND mgr.role='project_manager'
+          AND NOT EXISTS (SELECT 1 FROM project_review_members m2 WHERE m2.project_id=p.id AND m2.user_id=mgr.id)
+      ) AS member
+    ),'[]'::json) AS members
     FROM workspace_projects p WHERE p.id IN (${sql.join(
       ids.map((id) => sql`${id}::uuid`),
       sql`,`,
@@ -179,6 +219,33 @@ export async function loadReviewTeamSummaries(
   );
 }
 const commentColumns = sql`c.id, c.version_id AS "versionId", c.parent_id AS "parentId", c.actor_key AS "actorKey", c.author_name AS "authorName", c.author_role AS "authorRole", c.body, c.timestamp_ms AS "timestampMs", c.end_ms AS "endMs", c.annotation, c.category, c.priority, c.resolved, c.created_at AS "createdAt", c.updated_at AS "updatedAt"`;
+const projectMessageColumns = sql`m.id, m.project_id AS "projectId", m.actor_key AS "actorKey", m.author_name AS "authorName", m.author_role AS "authorRole", m.body, m.created_at AS "createdAt"`;
+
+async function ensureProjectMessagesTable(db: DatabaseClient) {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS project_messages (
+    id uuid PRIMARY KEY,
+    project_id uuid NOT NULL REFERENCES workspace_projects(id) ON DELETE CASCADE,
+    actor_key varchar(64) NOT NULL,
+    author_name varchar(120) NOT NULL,
+    author_role varchar(24) NOT NULL,
+    body text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS project_messages_project_created_idx ON project_messages (project_id, created_at, id)`);
+}
+
+async function loadProjectMessages(db: DatabaseClient, actor: ReviewActor, projectId: string): Promise<ProjectMessage[]> {
+  try {
+    await ensureProjectMessagesTable(db);
+    return reviewRows<ProjectMessage>(
+      await db.execute(
+        sql`SELECT ${projectMessageColumns} FROM project_messages m JOIN workspace_projects p ON p.id=m.project_id WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY m.created_at ASC, m.id ASC LIMIT 500`,
+      ),
+    );
+  } catch {
+    return [];
+  }
+}
 export async function findReviewProject(
   db: DatabaseClient,
   actor: ReviewActor,
@@ -204,6 +271,10 @@ export async function loadProjectReview(
   versionId?: string | null,
 ): Promise<ReviewData & { selectedVersionId: string | null }> {
   const project = await findReviewProject(db, actor, id);
+  if (actor.admin) {
+    const { markAdminProjectsViewed } = await import("./admin-navigation-counts.server");
+    await markAdminProjectsViewed(db, actor.id, [id]);
+  }
   const base = {
     project,
     actor,
@@ -215,13 +286,14 @@ export async function loadProjectReview(
       actor.id === project.ownerId &&
       !["editor", "project_manager"].includes(actor.role),
     canAssign: canAssignReviewTeam(actor),
+    canAssignManager: actor.admin,
   };
   const files = reviewRows<ReviewData["files"][number]>(
     await db.execute(
-      sql`SELECT f.id,f.file_name AS "fileName",f.share_url AS "shareUrl",f.kind FROM workspace_project_files f JOIN workspace_projects p ON p.id=f.project_id WHERE p.id=${id}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY f.created_at DESC LIMIT 100`,
+      sql`SELECT f.id,f.file_name AS "fileName",f.share_url AS "shareUrl",f.kind,f.created_at AS "createdAt" FROM workspace_project_files f JOIN workspace_projects p ON p.id=f.project_id WHERE p.id=${id}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY f.created_at DESC,f.id DESC LIMIT 100`,
     ),
   );
-  const [uploadDetails, paymentCheck, ownerPurchases, assignedSubs] = await Promise.all([
+  const [uploadDetails, paymentCheck, ownerPurchases, assignedSubs, projectMessages] = await Promise.all([
     loadProjectSourceUploadDetails(db, [id]).catch(() => ({ uploads: [], audits: [] })),
     verifyPaymentConfirmedForUpload(db, project.ownerId, { projectId: id }).catch(() => ({
       confirmed: false as const,
@@ -232,6 +304,7 @@ export async function loadProjectReview(
     })),
     actor.admin ? loadActivePurchasesByOwners(db, [project.ownerId]).catch(() => ({})) : Promise.resolve({}),
     actor.admin ? loadAssignedSubscriptionsByProjects(db, [id]).catch(() => ({})) : Promise.resolve({}),
+    loadProjectMessages(db, actor, id),
   ]);
   const activeClientPurchases = (ownerPurchases as Record<string, Awaited<ReturnType<typeof loadActivePurchasesByOwners>>[string]>)[project.ownerId] ?? [];
   const assignedSubscriptionId = (assignedSubs as Record<string, string>)[id];
@@ -242,7 +315,7 @@ export async function loadProjectReview(
     actor.id === project.ownerId &&
     ["user", "customer"].includes(actor.role);
   try {
-    const [versions, members, editorOptions, revision] = await Promise.all([
+    const [versions, reviewMembers, clientManagers, editorOptions, managerOptions, revision] = await Promise.all([
       db
         .execute(
           sql`SELECT ${versionColumns} FROM project_review_versions v JOIN workspace_projects p ON p.id=v.project_id WHERE p.id=${id}::uuid AND ${projectReviewAccessSql(actor)} ORDER BY v.created_at DESC,v.id DESC LIMIT 100`,
@@ -253,8 +326,17 @@ export async function loadProjectReview(
           sql`SELECT u.id,COALESCE(u.name,'Editor') AS name,u.role FROM project_review_members m JOIN users u ON u.id=m.user_id JOIN workspace_projects p ON p.id=m.project_id WHERE p.id=${id}::uuid AND ${projectReviewAccessSql(actor)} AND u.active AND u.deleted_at IS NULL AND u.role IN ('editor','project_manager') ORDER BY m.created_at,u.id LIMIT 50`,
         )
         .then(reviewRows<ReviewTeamMember>),
+      db
+        .execute(
+          sql`SELECT u.id,COALESCE(NULLIF(BTRIM(u.name),''),'Project manager') AS name,u.role FROM client_project_managers cpm JOIN users u ON u.id=cpm.manager_id JOIN workspace_projects p ON p.id=${id}::uuid WHERE cpm.client_id=p.owner_id AND ${projectReviewAccessSql(actor)} AND u.active AND u.deleted_at IS NULL AND u.role='project_manager' LIMIT 1`,
+        )
+        .then(reviewRows<ReviewTeamMember>)
+        .catch(() => [] as ReviewTeamMember[]),
       canAssignReviewTeam(actor)
         ? loadReviewEditorOptions(db, actor)
+        : Promise.resolve([]),
+      actor.admin
+        ? loadReviewManagerOptions(db)
         : Promise.resolve([]),
       db
         .execute(
@@ -262,6 +344,10 @@ export async function loadProjectReview(
         )
         .then(reviewRows<{ revision: number }>),
     ]);
+    const members = [
+      ...reviewMembers,
+      ...clientManagers.filter((manager) => !reviewMembers.some((member) => member.id === manager.id)),
+    ];
     const selected = versionId
       ? versions.find((version) => version.id === versionId)
       : versions[0];
@@ -278,7 +364,7 @@ export async function loadProjectReview(
       ...base,
       canUpload:
         actor.admin ||
-        (base.canUpload && members.some((member) => member.id === actor.id)),
+        (base.canUpload && reviewMembers.some((member) => member.id === actor.id)),
       project: { ...project, reviewRevision: revision[0]?.revision ?? 0 },
       files,
       sourceUploads: uploadDetails.uploads,
@@ -288,8 +374,10 @@ export async function loadProjectReview(
       projectPaymentConfirmed,
       sourceUploadAllowed,
       versions,
+      projectMessages,
       members,
       editorOptions,
+      managerOptions,
       comments: comments.map(comment => {
         const { annotation, voice } = decodeReviewMetadata(comment.annotation);
         return { ...comment, annotation, voice: voice ? { mime: voice.mime, bytes: voice.bytes, durationMs: voice.durationMs } : null };
@@ -310,8 +398,10 @@ export async function loadProjectReview(
       sourceUploadAllowed,
       versions: [],
       comments: [],
+      projectMessages,
       members: [],
       editorOptions: [],
+      managerOptions: [],
       ready: false,
       selectedVersionId: null,
     };
@@ -324,8 +414,74 @@ export async function mutateProjectReview(
   projectId: string,
   form: FormData,
   voice?: StoredReviewVoiceNote,
+  context?: LoaderFunctionArgs["context"],
 ): Promise<ReviewResult> {
   const intent = String(form.get("intent") ?? "");
+  if (intent === "set-manager") {
+    if (!actor.admin) {
+      throw new Response("Only an administrator can assign a project manager.", { status: 403 });
+    }
+    const rawManagerId = String(form.get("userId") ?? "").trim();
+    const managerId = rawManagerId || null;
+    if (managerId && !isWorkspaceRecordId(managerId)) {
+      return { error: "Choose an active project manager from the list." };
+    }
+    const clientRows = reviewRows<{ ownerId: string; currentManagerId: string | null }>(
+      await db.execute(sql`
+        SELECT p.owner_id AS "ownerId", cpm.manager_id AS "currentManagerId"
+        FROM workspace_projects p
+        LEFT JOIN client_project_managers cpm ON cpm.client_id = p.owner_id
+        WHERE p.id = ${projectId}::uuid AND ${projectReviewAccessSql(actor)}
+        LIMIT 1
+      `),
+    );
+    const projectOwner = clientRows[0];
+    if (!projectOwner) {
+      return { error: "Project not found. Refresh and try again." };
+    }
+    await assignClientProjectManager(
+      db,
+      { id: actor.id, key: actor.key, name: actor.name, role: "admin", admin: true },
+      projectOwner.ownerId,
+      managerId,
+      projectOwner.currentManagerId,
+    );
+    if (context) {
+      try {
+        const chat = createChatStore(db, context);
+        const rooms = await chat.createChatRoomsForClient(
+          { id: actor.id, key: actor.key, name: actor.name, role: "admin", admin: true },
+          projectOwner.ownerId,
+        );
+        if (rooms[0]) {
+          await chat.assignChatManager(
+            { id: actor.id, key: actor.key, name: actor.name, role: "admin", admin: true },
+            rooms[0].id,
+            managerId,
+          );
+        }
+      } catch {
+        // Non-blocking chat sync if client hasn't paid or chat isn't initialized yet.
+      }
+      await notifyChatAccessChange(db, context, {
+        userIds: [projectOwner.ownerId, managerId, projectOwner.currentManagerId].filter((id): id is string => Boolean(id)),
+      }).catch(() => {});
+      if (managerId && managerId !== projectOwner.currentManagerId) {
+        await runMailTask(context, () =>
+          notifyStaffAssignedEvent(db, context, {
+            projectId,
+            assigneeUserId: managerId,
+            roleLabel: "Project manager",
+          }),
+        );
+      }
+    }
+    return {
+      success: managerId
+        ? "Project manager assigned to this project and client workspace."
+        : "Project manager removed from this client's projects.",
+    };
+  }
   if (intent === "assign-package") {
     if (!actor.admin) {
       throw new Response("Only an administrator can assign an active package.", { status: 403 });
@@ -352,13 +508,31 @@ export async function mutateProjectReview(
           "Choose an active editor and refresh the project before assigning.",
       };
     const result = await db.execute(sql`WITH eligible AS MATERIALIZED (
-      SELECT p.id FROM workspace_projects p WHERE p.id=${projectId}::uuid AND p.review_revision=${Number(revision)} AND ${projectReviewAccessSql(actor, "assign")} FOR UPDATE
+      SELECT p.id, p.status FROM workspace_projects p WHERE p.id=${projectId}::uuid AND p.review_revision=${Number(revision)} AND ${projectReviewAccessSql(actor, "assign")} FOR UPDATE
     ), chosen AS MATERIALIZED (SELECT u.id FROM users u WHERE u.id=${userId}::uuid AND u.active AND u.deleted_at IS NULL AND u.role='editor' AND EXISTS(SELECT 1 FROM eligible)),
     removed AS (DELETE FROM project_review_members m USING users u,eligible p WHERE m.project_id=p.id AND m.user_id=u.id AND u.role='editor' AND m.user_id<>${userId}::uuid AND EXISTS(SELECT 1 FROM chosen) RETURNING m.id),
     added AS (INSERT INTO project_review_members(project_id,user_id) SELECT p.id,u.id FROM eligible p CROSS JOIN chosen u ON CONFLICT(project_id,user_id) DO UPDATE SET user_id=excluded.user_id RETURNING project_id),
-    touched AS (UPDATE workspace_projects p SET review_revision=review_revision+1,updated_at=clock_timestamp(),status=CASE WHEN status='intake' THEN 'editing' ELSE status END FROM added a WHERE p.id=a.project_id RETURNING p.id)
-    SELECT id FROM touched`);
-    return reviewRows(result).length
+    touched AS (UPDATE workspace_projects p SET review_revision=review_revision+1,updated_at=clock_timestamp(),status=CASE WHEN p.status='intake' THEN 'editing' ELSE p.status END FROM added a, eligible e WHERE p.id=a.project_id AND e.id=a.project_id RETURNING p.id, (e.status='intake') AS "editingStarted")
+    SELECT id, "editingStarted" FROM touched`);
+    const updatedRows = reviewRows<{ id: string; editingStarted?: boolean }>(result);
+    if (updatedRows.length && context) {
+      await runMailTask(context, () =>
+        notifyStaffAssignedEvent(db, context, {
+          projectId,
+          assigneeUserId: userId,
+          roleLabel: "Editor",
+        }),
+      );
+      if (updatedRows[0]?.editingStarted) {
+        await runMailTask(context, () =>
+          notifyProjectLifecycleEvent(db, context, {
+            projectId,
+            event: "editing_started",
+          }),
+        );
+      }
+    }
+    return updatedRows.length
       ? {
           success:
             "Editor assigned. They can now open the project and upload review cuts.",
@@ -384,6 +558,58 @@ export async function mutateProjectReview(
       ? { success: "Source link attached to this project." }
       : { error: "Project access changed or the 100-file limit was reached." };
   }
+  if (intent === "add-project-message") {
+    const body = String(form.get("body") ?? "").trim();
+    const rawMessageId = String(form.get("messageId") ?? "").trim();
+    const messageId = rawMessageId || crypto.randomUUID();
+    if (!body || [...body].length > 4000) {
+      return { error: "Keep your message between 1 and 4,000 characters." };
+    }
+    if (!isWorkspaceRecordId(messageId)) {
+      return { error: "Refresh the message box and try again." };
+    }
+    await ensureProjectMessagesTable(db);
+    const result = await db.execute(sql`WITH eligible AS MATERIALIZED (
+      SELECT p.id FROM workspace_projects p WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} FOR UPDATE
+    ), inserted AS (
+      INSERT INTO project_messages (id, project_id, actor_key, author_name, author_role, body)
+      SELECT ${messageId}::uuid, p.id, ${actor.key}, ${actor.name}, ${actor.role}, ${body}
+      FROM eligible p
+      WHERE (SELECT count(*) FROM project_messages m WHERE m.project_id = p.id) < 500
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id
+    ), touched AS (
+      UPDATE workspace_projects p SET review_revision=review_revision+1,updated_at=clock_timestamp()
+      FROM inserted i WHERE p.id=${projectId}::uuid RETURNING p.id
+    )
+    SELECT id FROM inserted`);
+    if (reviewRows(result).length) {
+      return { success: "Message sent.", messageId };
+    }
+    return { error: "Could not send message. Refresh the page and try again." };
+  }
+  if (intent === "delete-project-message") {
+    const messageId = String(form.get("messageId") ?? "").trim();
+    if (!isWorkspaceRecordId(messageId)) {
+      return { error: "Choose a valid message." };
+    }
+    await ensureProjectMessagesTable(db);
+    const result = await db.execute(sql`WITH eligible AS MATERIALIZED (
+      SELECT p.id FROM workspace_projects p WHERE p.id=${projectId}::uuid AND ${projectReviewAccessSql(actor)} FOR UPDATE
+    ), deleted AS (
+      DELETE FROM project_messages m USING eligible p
+      WHERE m.id=${messageId}::uuid AND m.project_id=p.id AND (${actor.admin} OR m.actor_key=${actor.key})
+      RETURNING m.id
+    ), touched AS (
+      UPDATE workspace_projects p SET review_revision=review_revision+1,updated_at=clock_timestamp()
+      WHERE p.id=${projectId}::uuid AND EXISTS (SELECT 1 FROM deleted)
+      RETURNING p.id
+    )
+    SELECT id FROM deleted`);
+    return reviewRows(result).length
+      ? { success: "Message deleted." }
+      : { error: "This message could not be deleted." };
+  }
   if (intent === "assign-editor" || intent === "remove-editor") {
     if (!actor.admin)
       throw new Response("Only an administrator can assign the project team.", {
@@ -401,7 +627,17 @@ export async function mutateProjectReview(
         : await db.execute(
             sql`DELETE FROM project_review_members m USING workspace_projects p WHERE m.project_id=p.id AND p.id=${projectId}::uuid AND m.user_id=${userId}::uuid AND ${projectReviewAccessSql(actor)} RETURNING m.id`,
           );
-    return reviewRows(result).length
+    const updatedRows = reviewRows(result);
+    if (updatedRows.length && intent === "assign-editor" && context) {
+      await runMailTask(context, () =>
+        notifyStaffAssignedEvent(db, context, {
+          projectId,
+          assigneeUserId: userId,
+          roleLabel: "Editor",
+        }),
+      );
+    }
+    return updatedRows.length
       ? {
           success:
             intent === "assign-editor"
@@ -552,7 +788,25 @@ export async function mutateProjectReview(
       UPDATE workspace_projects p SET status=${decision === "approved" ? "delivered" : "revision"},review_revision=review_revision+1,updated_at=clock_timestamp() FROM decided d WHERE p.id=d.project_id RETURNING p.id,p.owner_id
     ) INSERT INTO workspace_project_reviews (project_id,owner_id,decision,feedback)
       SELECT id,owner_id,${decision === "approved" ? "approved" : "revision_requested"},${note || (decision === "approved" ? "Approved in video review." : "See timestamped comments in video review.")} FROM updated RETURNING id`);
-    return reviewRows(result).length
+    const savedDecision = reviewRows(result);
+    if (savedDecision.length && context) {
+      if (decision === "approved") {
+        await runMailTask(context, () =>
+          notifyProjectLifecycleEvent(db, context, {
+            projectId,
+            event: "video_complete",
+          }),
+        );
+      } else {
+        await runMailTask(context, () =>
+          notifyRevisionRequestedEvent(db, context, {
+            projectId,
+            feedback: note,
+          }),
+        );
+      }
+    }
+    return savedDecision.length
       ? {
           success:
             decision === "approved"
@@ -604,7 +858,9 @@ export async function loadAssignedProjects(
   view = "all",
   requestedPage = 1,
   includeBrief = true,
+  pageSize = 25,
 ) {
+  const safePageSize = Math.min(50, Math.max(1, Math.trunc(pageSize) || 25));
   try {
     const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
     const filter = sql`${projectReviewAccessSql(actor)} AND ${query ? sql`(p.title ILIKE ${pattern} OR p.channel_name ILIKE ${pattern})` : sql`true`} AND ${view === "unassigned" ? sql`p.status<>'delivered' AND NOT EXISTS(SELECT 1 FROM project_review_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=p.id AND u.active AND u.deleted_at IS NULL AND u.role='editor')` : view === "reviews" ? sql`p.status IN ('review','client_review')` : view === "delivered" ? sql`p.status='delivered'` : view === "active" ? sql`p.status<>'delivered'` : sql`true`}`;
@@ -614,20 +870,20 @@ export async function loadAssignedProjects(
           sql`SELECT count(*)::integer AS total FROM workspace_projects p WHERE ${filter}`,
         ),
       )[0]?.total ?? 0;
-    const pageCount = Math.max(1, Math.ceil(count / 25)),
-      page = Math.min(requestedPage, pageCount);
+    const pageCount = Math.max(1, Math.ceil(count / safePageSize)),
+      page = Math.min(Math.max(1, requestedPage), pageCount);
     const columns = includeBrief
       ? projectColumns
       : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt"`;
     const projects = reviewRows<ReviewProject>(
       await db.execute(
-        sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY p.updated_at DESC LIMIT 25 OFFSET ${(page - 1) * 25}`,
+        sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY p.updated_at DESC LIMIT ${safePageSize} OFFSET ${(page - 1) * safePageSize}`,
       ),
     );
-    return { projects, count, page, pageCount };
+    return { projects, count, page, pageCount, pageSize: safePageSize };
   } catch (error) {
     if (isMissingReviewSchema(error))
-      return { projects: [], count: 0, page: 1, pageCount: 1 };
+      return { projects: [], count: 0, page: 1, pageCount: 1, pageSize: safePageSize };
     throw error;
   }
 }

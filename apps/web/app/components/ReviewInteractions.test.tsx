@@ -217,3 +217,182 @@ describe("playback menu", () => {
     expect(trigger.disabled).toBe(true);
   });
 });
+
+describe("pre-cut messages and timestamped files", () => {
+  it("allows leaving project messages and switches to timestamped files locked until payment", async () => {
+    const uploadNew = "11111111-1111-4111-8111-111111111111";
+    const uploadOld = "22222222-2222-4222-8222-222222222222";
+    const send = vi.fn(async () => ({ success: "Message sent." }));
+    const awaitingData: ReviewData & { selectedVersionId: string | null } = {
+      ...data,
+      versions: [],
+      selectedVersionId: null,
+      projectPaymentConfirmed: false,
+      sourceUploadAllowed: false,
+      files: [
+        {
+          id: "f-old",
+          fileName: "old-clip.mp4",
+          shareUrl: `/api/project-source-uploads?operation=download&fileId=${uploadOld}`,
+          kind: "source",
+          createdAt: "2026-12-05T09:00:00.000Z",
+        },
+        {
+          id: "f-new",
+          fileName: "new-clip.mp4",
+          shareUrl: `/api/project-source-uploads?operation=download&fileId=${uploadNew}`,
+          kind: "source",
+          createdAt: "2026-12-06T12:00:00.000Z",
+        },
+      ],
+      sourceUploads: [
+        {
+          id: uploadOld,
+          ownerId: "client",
+          projectId: "project",
+          projectFileId: "f-old",
+          subscriptionId: null,
+          actorKey: "user:client",
+          fileName: "old-clip.mp4",
+          mime: "video/mp4",
+          bytes: 1024,
+          receivedBytes: 1024,
+          driveFileId: "drive-old",
+          driveVerified: true,
+          status: "saved",
+          paymentConfirmed: false,
+          paymentVerificationSource: null,
+          uploadedAt: "2026-12-05T09:00:00.000Z",
+          createdAt: "2026-12-05T09:00:00.000Z",
+        },
+        {
+          id: uploadNew,
+          ownerId: "client",
+          projectId: "project",
+          projectFileId: "f-new",
+          subscriptionId: null,
+          actorKey: "user:client",
+          fileName: "new-clip.mp4",
+          mime: "video/mp4",
+          bytes: 2048,
+          receivedBytes: 2048,
+          driveFileId: "drive-new",
+          driveVerified: true,
+          status: "saved",
+          paymentConfirmed: false,
+          paymentVerificationSource: null,
+          uploadedAt: "2026-12-06T12:00:00.000Z",
+          createdAt: "2026-12-06T12:00:00.000Z",
+        },
+      ],
+    };
+
+    const renderAwaiting = async (override: Partial<typeof awaitingData> = {}) => {
+      const router = createMemoryRouter([
+        {
+          path: "/",
+          element: (
+            <ProjectReviewWorkspace
+              data={{ ...awaitingData, ...override }}
+              mediaUrl={() => "/media"}
+              onAction={send}
+              onVersion={() => {}}
+            />
+          ),
+        },
+      ]);
+      await act(async () => root.render(createElement(RouterProvider, { router })));
+    };
+
+    await renderAwaiting();
+    const msgInput = host.querySelector<HTMLTextAreaElement>("#project-message-body")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        msgInput,
+        "Please prioritize the audio balance.",
+      );
+      msgInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      msgInput.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].get("intent")).toBe("add-project-message");
+    expect(send.mock.calls[0][0].get("body")).toBe("Please prioritize the audio balance.");
+
+    const filesTabBtn = [...host.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("Files (2)"),
+    )!;
+    await act(async () => filesTabBtn.click());
+
+    expect(host.textContent).toContain("Locked until payment");
+    expect(host.querySelector('a[download="new-clip.mp4"]')).toBeNull();
+    const items = [...host.querySelectorAll('ul[aria-label="Timestamped project files"] li')].map(
+      (li) => li.textContent,
+    );
+    expect(items[0]).toContain("new-clip.mp4");
+    expect(items[1]).toContain("old-clip.mp4");
+
+    await renderAwaiting({
+      actor: { id: "editor", key: "user:editor", name: "Editor", role: "editor", admin: false },
+      projectPaymentConfirmed: true,
+      sourceUploadAllowed: false,
+    });
+    const downloadLink = host.querySelector<HTMLAnchorElement>('a[download="new-clip.mp4"]');
+    expect(downloadLink).toBeTruthy();
+    expect(downloadLink?.textContent).toContain("Download");
+  });
+
+  it("renders the Brief tab with scannable cards and hides raw metadata noise", async () => {
+    await renderWorkspace(async () => ({ success: "ok" }));
+    const router = createMemoryRouter([
+      {
+        path: "/",
+        element: (
+          <ProjectReviewWorkspace
+            data={{
+              ...data,
+              projectPaymentConfirmed: false,
+              project: {
+                ...data.project,
+                deadline: "2026-12-07",
+                notes: [
+                  "Order status: No active packages yet",
+                  "Request reference: c98ad1ad-dc52-499a-9c77-ef1fbb2301fa",
+                  "Creator profile: Not provided (optional)",
+                  "Goal: Explain the product launch clearly.",
+                  "Format: Video, 16:9, 1080p",
+                  "Finished runtime: 5 minutes",
+                  "Target date: 2026-12-07 (Ultra fast delivery (24 hours))",
+                  "Footage: https://drive.google.com/drive/folders/test123",
+                  "Script: None",
+                  "Project reference: None",
+                  "Captions: Burned-in",
+                  "Uses one purchased video credit",
+                  "Editing instructions:\nClean crisp pacing.",
+                ].join("\n\n"),
+              },
+            }}
+            mediaUrl={() => "/media"}
+            onAction={async () => ({ success: "ok" })}
+            onVersion={() => {}}
+          />
+        ),
+      },
+    ]);
+    await act(async () => root.render(createElement(RouterProvider, { router })));
+    const briefBtn = [...host.querySelectorAll("button")].find(
+      (btn) => btn.textContent?.trim() === "Brief",
+    )!;
+    await act(async () => briefBtn.click());
+
+    expect(host.textContent).toContain("What this video is about");
+    expect(host.textContent).toContain("Explain the product launch clearly.");
+    expect(host.textContent).toContain("Editing instructions");
+    expect(host.textContent).toContain("7 Dec 2026 · 24h ultra fast");
+    expect(host.textContent).toContain("Link saved (locked until payment)");
+    expect(host.textContent).not.toContain("c98ad1ad-dc52-499a-9c77-ef1fbb2301fa");
+    expect(host.textContent).not.toContain("Not provided (optional)");
+    expect(host.textContent).not.toContain("Uses one purchased video credit");
+  });
+});

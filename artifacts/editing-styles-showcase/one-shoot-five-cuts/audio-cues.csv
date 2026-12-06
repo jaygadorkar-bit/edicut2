@@ -1,0 +1,15 @@
+timeline_seconds,track,file_relative_to_audio_prepared,duration_seconds
+0.2,Narration,vo-01-hook.wav,2.12
+3.72,Sound effect,shutter.wav,0.55
+4.08,Narration,vo-02-youtube.wav,2.4
+8.62,Sound effect,focus-ring.wav,0.55
+10.0,Sound effect,shutter.wav,0.55
+10.12,Narration,vo-03-short-form.wav,2.42
+16.15,Narration,vo-04-product.wav,3.8
+18.4,Sound effect,focus-ring.wav,0.55
+23.55,Dialogue,../guest/guest.wav,1.23
+25.35,Dialogue,../creator/creator.wav,1.01
+30.02,Sound effect,rise-hit.wav,0.55
+30.15,Narration,vo-05-motion.wav,3.34
+38.0,Sound effect,rise-hit.wav,0.55
+38.25,Narration,vo-06-close.wav,2.23

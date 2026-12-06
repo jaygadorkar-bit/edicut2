@@ -953,27 +953,33 @@ export async function downloadProjectSourceUpload(args: {
   context: LoaderContext;
   actor: UploadActor;
   uploadId: string;
+  download?: boolean;
   range?: string | null;
   signal?: AbortSignal;
 }) {
-  const { db, context, actor, uploadId, range, signal } = args;
+  const { db, context, actor, uploadId, download = false, range, signal } = args;
   if (!isWorkspaceRecordId(uploadId)) throw new Response("File not found.", { status: 404 });
   const upload = rows<StoredUploadRow>(
     await db.execute(sql`
       SELECT ${uploadColumns}
-      FROM project_source_uploads s
-      LEFT JOIN workspace_projects p ON p.id = s.project_id
-      WHERE s.id = ${uploadId}::uuid
-        AND s.status IN ('uploaded', 'saved')
-        AND s.drive_verified = true
-        AND s.drive_file_id IS NOT NULL
+      FROM project_source_uploads
+      WHERE id = ${uploadId}::uuid
+        AND status IN ('uploaded', 'saved')
+        AND drive_verified = true
+        AND drive_file_id IS NOT NULL
         AND (
           ${actor.admin}
-          OR s.owner_id = ${actor.id}::uuid
+          OR owner_id = ${actor.id}::uuid
           OR (
-            s.project_id IS NOT NULL AND (
-              EXISTS (SELECT 1 FROM project_review_members m WHERE m.project_id = s.project_id AND m.user_id = ${actor.id}::uuid)
-              OR EXISTS (SELECT 1 FROM client_project_managers cpm WHERE cpm.client_id = p.owner_id AND cpm.manager_id = ${actor.id}::uuid)
+            project_id IS NOT NULL AND (
+              EXISTS (SELECT 1 FROM project_review_members m WHERE m.project_id = project_source_uploads.project_id AND m.user_id = ${actor.id}::uuid)
+              OR EXISTS (
+                SELECT 1
+                FROM workspace_projects p
+                JOIN client_project_managers cpm ON cpm.client_id = p.owner_id
+                WHERE p.id = project_source_uploads.project_id
+                  AND cpm.manager_id = ${actor.id}::uuid
+              )
             )
           )
         )
@@ -983,10 +989,13 @@ export async function downloadProjectSourceUpload(args: {
   if (!upload || !safeGoogleDriveFileId(upload.driveFileId)) {
     throw new Response("Uploaded file not found.", { status: 404 });
   }
+  if (!upload.paymentConfirmed) {
+    throw new Response("Files are locked until payment is confirmed.", { status: 403 });
+  }
   const token = await googleDriveAccessToken(db, context);
   const response = await downloadGoogleDriveFile(upload.driveFileId, token, range, signal);
   const encodedName = encodeURIComponent(upload.fileName).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  const previewable = upload.mime.startsWith("image/") || upload.mime.startsWith("video/") || upload.mime.startsWith("audio/") || upload.mime === "application/pdf";
+  const previewable = !download && (upload.mime.startsWith("image/") || upload.mime.startsWith("video/") || upload.mime.startsWith("audio/") || upload.mime === "application/pdf");
   const headers = new Headers({
     "Content-Type": upload.mime,
     "Content-Disposition": `${previewable ? "inline" : "attachment"}; filename*=UTF-8''${encodedName}`,

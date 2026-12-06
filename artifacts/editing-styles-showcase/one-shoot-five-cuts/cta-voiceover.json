@@ -1,0 +1,16 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "Calm confident commercial read in neutral American English. The exact words are Send Edicut your next brief. Pronounce Edicut EH-dee-cut. Read only the line.",
+  "minimum_duration_seconds": 0.5,
+  "scenes": [
+    {
+      "title": "cta",
+      "cues": [
+        {
+          "text": "Send Edicut your next brief."
+        }
+      ]
+    }
+  ]
+}

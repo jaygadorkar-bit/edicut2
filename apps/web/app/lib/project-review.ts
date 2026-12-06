@@ -88,14 +88,25 @@ export type ReviewActor = {
   role: string;
   admin: boolean;
 };
+export type ProjectMessage = {
+  id: string;
+  projectId: string;
+  actorKey: string;
+  authorName: string;
+  authorRole: string;
+  body: string;
+  createdAt: string;
+};
 export type ReviewData = {
   project: ReviewProject;
   versions: ReviewVersion[];
   comments: ReviewComment[];
+  projectMessages?: ProjectMessage[];
   members: ReviewTeamMember[];
   editorOptions: ReviewEditorOption[];
+  managerOptions?: ReviewEditorOption[];
   storage?: ReviewStorage;
-  files: { id: string; fileName: string; shareUrl: string; kind: string }[];
+  files: { id: string; fileName: string; shareUrl: string; kind: string; createdAt?: string | null }[];
   sourceUploads?: ProjectSourceUploadRecord[];
   sourceUploadAudits?: ProjectFileUploadAuditRecord[];
   activeClientPurchases?: ClientPurchase[];
@@ -106,6 +117,7 @@ export type ReviewData = {
   canUpload: boolean;
   canDecide: boolean;
   canAssign: boolean;
+  canAssignManager?: boolean;
   actor: ReviewActor;
   features: string[];
 };
@@ -113,6 +125,7 @@ export type ReviewResult = {
   error?: string;
   success?: string;
   commentId?: string;
+  messageId?: string;
   versionId?: string;
   uploadId?: string;
   offset?: number;
@@ -284,4 +297,19 @@ export function reviewCsv(comments: ReviewComment[]) {
   ]
     .map((row) => row.map(cell).join(","))
     .join("\r\n");
+}
+
+export const PROJECT_PAGE_SIZE_OPTIONS = [5, 10, 25, 50] as const;
+
+/** Parse a validated server-side pagination size from query parameters. */
+export function parseProjectPageSize(
+  raw: string | null | undefined,
+  fallback: (typeof PROJECT_PAGE_SIZE_OPTIONS)[number] = 25,
+) {
+  const numeric = Number(raw);
+  return PROJECT_PAGE_SIZE_OPTIONS.includes(
+    numeric as (typeof PROJECT_PAGE_SIZE_OPTIONS)[number],
+  )
+    ? (numeric as (typeof PROJECT_PAGE_SIZE_OPTIONS)[number])
+    : fallback;
 }

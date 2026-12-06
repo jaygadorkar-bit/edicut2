@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { getAdminNavigationCounts } from "../lib/admin-navigation-counts.server";
+import { getAdminNavigationCounts, getAdminPendingProjectCount } from "../lib/admin-navigation-counts.server";
 import { countAvailableSoftwareUpdates } from "../lib/admin-software-versions";
 import { getAdminSoftwareVersionSnapshot } from "../lib/admin-software-versions.server";
 import { getAdminToolbarAccess } from "../lib/admin-toolbar-access.server";
@@ -25,12 +25,19 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     verifiedUserAdminCredentialVersion: session.get("adminCredentialVersion"),
   }, context);
   if (access !== "verified") return Response.json({ error: "Permission denied" }, { status: 403, headers });
-  const [counts, softwareVersions] = await Promise.all([
+  const verifiedAdminId = typeof adminUserId === "string"
+    ? adminUserId
+    : (session.get("adminAccessVerified") === true && typeof session.get("adminUserId") === "string"
+        ? String(session.get("adminUserId"))
+        : null);
+  const [counts, softwareVersions, pendingProjectCount] = await Promise.all([
     getAdminNavigationCounts(db),
     getAdminSoftwareVersionSnapshot(db),
+    getAdminPendingProjectCount(db, verifiedAdminId),
   ]);
   return Response.json({
     ...counts,
     availableUpdateCount: countAvailableSoftwareUpdates(softwareVersions.versions),
+    pendingProjectCount,
   }, { headers });
 }

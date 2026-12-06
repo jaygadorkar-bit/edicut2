@@ -19,7 +19,7 @@ import {
   useRouteError,
   isRouteErrorResponse,
 } from "react-router";
-import { getAdminNavigationCounts } from "./lib/admin-navigation-counts.server";
+import { getAdminNavigationCounts, getAdminPendingProjectCount } from "./lib/admin-navigation-counts.server";
 import { getAdminProfileImage } from "./lib/admin-profile.server";
 import stylesheetUrl from "./styles/global.css?url";
 import { resolveWebEnv } from "./lib/context.server";
@@ -129,6 +129,9 @@ async function loadRoot({
     }, context)
     : "none";
   const isAdminSignedIn = adminToolbarAccess === "verified";
+  const resolvedAdminId = isAdminSignedIn
+    ? (typeof adminUserId === "string" ? adminUserId : (typeof userAdminUserId === "string" ? userAdminUserId : null))
+    : null;
   const isAdminPanelPath = url.pathname === ADMIN_BASE_PATH || url.pathname.startsWith(`${ADMIN_BASE_PATH}/`);
   const storedAdminImage = adminSession.get("profileImageUrl");
   const storedAdminEmail = adminSession.get("profileEmail");
@@ -155,7 +158,7 @@ async function loadRoot({
     pageOverrides: [],
     redirects: [],
   };
-  const [adminProfile, { pendingOrderCount, unreadEnquiryCount }, siteSettings, seoSettings, geoSettings] = await Promise.all([
+  const [adminProfile, { pendingOrderCount, unreadEnquiryCount }, pendingProjectCount, siteSettings, seoSettings, geoSettings] = await Promise.all([
     isAdminSignedIn && (isAdminPanelPath || url.pathname === "/dashboard/messages")
       ? getAdminProfileImage(getRootDb(), adminUserId || userAdminUserId).then(profile => profile
         ?? (typeof storedAdminImage === "string" && storedAdminImage.startsWith("https://") && storedAdminImage.length <= 2048 && typeof storedAdminEmail === "string"
@@ -165,6 +168,9 @@ async function loadRoot({
     isAdminSignedIn && isAdminPanelPath && !isAdminLogin
       ? getAdminNavigationCounts(getRootDb())
       : { pendingOrderCount: 0, unreadEnquiryCount: 0 },
+    isAdminSignedIn && isAdminPanelPath && !isAdminLogin
+      ? getAdminPendingProjectCount(getRootDb(), resolvedAdminId)
+      : 0,
     shouldLoadRootSiteSettings(url.pathname)
       ? getSiteSettingsSnapshot(
           getSupabaseClient(context) ? null : getRootDb(),
@@ -247,6 +253,7 @@ async function loadRoot({
     adminToolbarAccess,
     unreadEnquiryCount,
     pendingOrderCount,
+    pendingProjectCount,
     adminToolbarEnabled,
     searchCrawlingEnabled,
     maintenanceModeEnabled,

@@ -1,0 +1,15 @@
+{
+  "provider": "Google Gemini API / Google AI Studio voice library",
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Ludo",
+  "style": "A filmmaker speaking casually to the guest across a table. Calm, close microphone, a quick natural read.",
+  "generated_utc": "2026-12-04T15:41:43.223401+00:00",
+  "source": "artifacts\\editing-styles-showcase\\one-shoot-five-cuts\\audio\\creator\\creator.wav",
+  "source_sha256": "5cc3635db8dbb410e8af6dc7a8c325e541267dd010d5af473dacbb48a180fdf1",
+  "sample_rate_hz": 24000,
+  "channels": 1,
+  "bit_depth": 16,
+  "duration_seconds": 1.01,
+  "bytes": 56240,
+  "transcript": "Watch the background."
+}

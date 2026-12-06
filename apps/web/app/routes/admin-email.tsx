@@ -294,6 +294,10 @@ export default function AdminEmailPage() {
                 ? `Sending via ${gmailStatus.senderEmail}`
                 : `Missing Gmail config: ${gmailStatus.missingKeys.join(", ")}`}
             </span>
+            <Link to={adminPath("/mail-templates")} className="neo-button">
+              <Sparkles size={16} aria-hidden="true" />
+              Mail templates
+            </Link>
             <Form method="post">
               <input type="hidden" name="intent" value="test-gmail" />
               <button type="submit" className="neo-button" disabled={busy}>

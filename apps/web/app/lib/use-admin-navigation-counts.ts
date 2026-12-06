@@ -3,19 +3,25 @@ import { adminPath } from "./admin-paths";
 import { startAdminNavigationPolling } from "./admin-navigation-live";
 import { subscribeWorkspaceRealtime, type WorkspaceRealtimeStatus } from "./workspace-realtime.client";
 
-type Counts = { pendingOrderCount: number; unreadEnquiryCount: number; availableUpdateCount: number };
+type Counts = { pendingOrderCount: number; unreadEnquiryCount: number; availableUpdateCount: number; pendingProjectCount: number };
 
 /** Native background requests keep notification updates out of the page loading overlay. */
-export function useAdminNavigationCounts(pendingOrderCount: number, unreadEnquiryCount: number, availableUpdateCount = 0) {
-  const [counts, setCounts] = useState<Counts>({ pendingOrderCount, unreadEnquiryCount, availableUpdateCount });
+export function useAdminNavigationCounts(
+  pendingOrderCount: number,
+  unreadEnquiryCount: number,
+  availableUpdateCount = 0,
+  pendingProjectCount = 0,
+) {
+  const [counts, setCounts] = useState<Counts>({ pendingOrderCount, unreadEnquiryCount, availableUpdateCount, pendingProjectCount });
   useEffect(() => {
-    setCounts({ pendingOrderCount, unreadEnquiryCount, availableUpdateCount });
-  }, [pendingOrderCount, unreadEnquiryCount, availableUpdateCount]);
+    setCounts({ pendingOrderCount, unreadEnquiryCount, availableUpdateCount, pendingProjectCount });
+  }, [pendingOrderCount, unreadEnquiryCount, availableUpdateCount, pendingProjectCount]);
 
   const apply = useCallback((next: Counts) => setCounts(previous =>
     previous.pendingOrderCount === next.pendingOrderCount
       && previous.unreadEnquiryCount === next.unreadEnquiryCount
       && previous.availableUpdateCount === next.availableUpdateCount
+      && previous.pendingProjectCount === next.pendingProjectCount
       ? previous
       : next), []);
 
@@ -33,7 +39,7 @@ export function useAdminNavigationCounts(pendingOrderCount: number, unreadEnquir
         });
         if (signal.aborted) return;
         if (response.status === 401 || response.status === 403) {
-          apply({ pendingOrderCount: 0, unreadEnquiryCount: 0, availableUpdateCount: 0 });
+          apply({ pendingOrderCount: 0, unreadEnquiryCount: 0, availableUpdateCount: 0, pendingProjectCount: 0 });
           return false;
         }
         if (!response.ok) return;
@@ -41,7 +47,15 @@ export function useAdminNavigationCounts(pendingOrderCount: number, unreadEnquir
         if (!signal.aborted && next && typeof next.pendingOrderCount === "number" && Number.isSafeInteger(next.pendingOrderCount) && next.pendingOrderCount >= 0
             && typeof next.unreadEnquiryCount === "number" && Number.isSafeInteger(next.unreadEnquiryCount) && next.unreadEnquiryCount >= 0
             && typeof next.availableUpdateCount === "number" && Number.isSafeInteger(next.availableUpdateCount) && next.availableUpdateCount >= 0) {
-          apply({ pendingOrderCount: next.pendingOrderCount, unreadEnquiryCount: next.unreadEnquiryCount, availableUpdateCount: next.availableUpdateCount });
+          const nextProjects = typeof next.pendingProjectCount === "number" && Number.isSafeInteger(next.pendingProjectCount) && next.pendingProjectCount >= 0
+            ? next.pendingProjectCount
+            : 0;
+          apply({
+            pendingOrderCount: next.pendingOrderCount,
+            unreadEnquiryCount: next.unreadEnquiryCount,
+            availableUpdateCount: next.availableUpdateCount,
+            pendingProjectCount: nextProjects,
+          });
         }
       } catch {
         // Keep the last successful counts through temporary network failures.
@@ -81,8 +95,10 @@ export function useAdminNavigationCounts(pendingOrderCount: number, unreadEnquir
       },
     );
     refresh();
+    window.addEventListener("edicut:admin-counts-refresh", refresh);
     return () => {
       disposed = true;
+      window.removeEventListener("edicut:admin-counts-refresh", refresh);
       stopRealtime();
       stopFallback?.();
       if (debounce !== undefined) window.clearTimeout(debounce);

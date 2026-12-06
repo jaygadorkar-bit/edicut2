@@ -11,6 +11,13 @@ import { adminUsers as adminUsersTable, customerSubscriptions, marketingAffiliat
 import { getDbFromContext, hasReturnedRows } from "../lib/db.server";
 import { loadAdminAffiliateProgram, reviewApplication, reviewPayout, saveProgramSettings, isMissingAffiliateSchema } from "../lib/affiliate-program.server";
 import {
+  notifyAffiliateReviewedEvent,
+  notifyProjectBillingEvent,
+  notifyProjectLifecycleEvent,
+  notifyRevisionRequestedEvent,
+  runMailTask,
+} from "../lib/mail-templates.server";
+import {
   destroyAdminSession,
   destroySession,
   commitAdminSession,
@@ -71,6 +78,7 @@ import {
 } from "../lib/role-feature-access";
 import { getAdminDataRequirements, getPageWithinRange, getPositivePage } from "../lib/admin-data-requirements";
 import { AdminPanelShell } from "../components/AdminPanelShell";
+import { getAdminPendingProjectCount, markAdminProjectsViewed } from "../lib/admin-navigation-counts.server";
 import { WorkspaceLoadingOverlay } from "../components/WorkspaceLoadingOverlay";
 import { isMissingWorkspaceSchema, parseBillingAmountToCents, parseWorkspaceShareUrl, WORKSPACE_MIGRATION_NOTICE } from "../lib/workspace";
 import { consumeUsageLimit, requestBodyExceedsLimit, type UsageLimitResult } from "../lib/usage-protection.server";
@@ -521,6 +529,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
             loadProjectSourceUploadDetails(db, visibleProjectIds),
             loadActivePurchasesByOwners(db, visibleOwnerIds),
             loadAssignedSubscriptionsByProjects(db, visibleProjectIds),
+            markAdminProjectsViewed(db, adminUser.id, visibleProjectIds),
           ]);
           workspaceFiles = loadedFiles;
           workspaceSourceUploads = uploadDetails.uploads;
@@ -610,6 +619,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const cloudinaryError = imageListResult.error;
   const { resources: cloudinaryVideos, error: cloudinaryVideoError } = videoListResult;
 
+  const pendingProjectCount = tab === "projects"
+    ? await getAdminPendingProjectCount(db, adminUser.id)
+    : 0;
+
   const payload = {
     adminUser: toPublicAdminUser(adminUser),
     users: users.map(user => toPublicAdminUser(user)),
@@ -619,6 +632,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     totalPages,
     currentPage: page,
     tab,
+    pendingProjectCount,
     workspaceProjectRows,
     workspaceFiles,
     workspaceSourceUploads,
@@ -754,7 +768,26 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
   if (["affiliate-save-settings", "affiliate-review-application", "affiliate-review-payout"].includes(intent)) {
     try {
       if (intent === "affiliate-save-settings") return await saveProgramSettings(db, formData);
-      if (intent === "affiliate-review-application") return await reviewApplication(db, adminUser.id, formData);
+      if (intent === "affiliate-review-application") {
+        const result = await reviewApplication(db, adminUser.id, formData);
+        if ("success" in result && result.success) {
+          const applicationId = String(formData.get("applicationId") ?? formData.get("id") ?? "").trim();
+          const decision = String(formData.get("decision") ?? formData.get("status") ?? "").trim();
+          if (decision === "approved" || decision === "rejected") {
+            const referralCode = String(formData.get("code") ?? "").trim().toUpperCase();
+            const note = String(formData.get("reviewNote") ?? formData.get("note") ?? "").trim();
+            await runMailTask(context, () =>
+              notifyAffiliateReviewedEvent(db, context, {
+                applicationId,
+                decision,
+                referralCode: referralCode || null,
+                note: note || null,
+              }),
+            );
+          }
+        }
+        return result;
+      }
       return await reviewPayout(db, adminUser.id, formData);
     } catch (error) {
       if (isMissingAffiliateSchema(error)) return { error: "Apply the affiliate program database migration before using these tools." };
@@ -972,6 +1005,27 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
           .returning();
         if (!updated) return { error: "This project changed while you were reviewing it. Refresh and try again." };
       }
+      if (status === "delivered") {
+        await runMailTask(context, () =>
+          notifyProjectLifecycleEvent(db, context, { projectId, event: "video_complete" }),
+        );
+      } else if (status === "editing") {
+        await runMailTask(context, () =>
+          notifyProjectLifecycleEvent(db, context, { projectId, event: "editing_started" }),
+        );
+      } else if (status === "review") {
+        await runMailTask(context, () =>
+          notifyProjectLifecycleEvent(db, context, {
+            projectId,
+            event: "video_ready_for_review",
+            versionTitle: "Review cut",
+          }),
+        );
+      } else if (status === "revision") {
+        await runMailTask(context, () =>
+          notifyRevisionRequestedEvent(db, context, { projectId }),
+        );
+      }
       return { success: status === "review" ? "Project moved to customer review with a preview link." : "Project status updated." };
     } catch (error) {
       if (isMissingWorkspaceSchema(error)) return { error: WORKSPACE_MIGRATION_NOTICE };
@@ -1014,6 +1068,21 @@ export async function action({ request, context }: ActionFunctionArgs): Promise<
         ))
         .returning();
       if (!updated) return { error: "This project changed while you were reviewing it. Refresh and try again." };
+      if (billingStatus === "quote_approved" || billingStatus === "invoice_pending" || billingStatus === "paid") {
+        await runMailTask(context, () =>
+          notifyProjectBillingEvent(db, context, {
+            projectId,
+            event:
+              billingStatus === "paid"
+                ? "payment_received"
+                : billingStatus === "invoice_pending"
+                  ? "invoice_sent"
+                  : "quote_approved",
+            invoiceUrl,
+            amountCents: finalAmountCents,
+          }),
+        );
+      }
       const labels: Record<string, string> = {
         quote_requested: "Billing moved back to quote requested.",
         quote_approved: "Final quote saved for the customer.",
@@ -1489,6 +1558,7 @@ export default function AdminRoute() {
 function AdminProjects() {
   const {
     adminUser,
+    pendingProjectCount,
     workspaceProjectRows,
     workspaceFiles,
     workspaceSourceUploads,
@@ -1531,6 +1601,7 @@ function AdminProjects() {
       activeTab="projects"
       account={{ name: adminUser.name || "Admin", detail: adminUser.email }}
       notificationCount={workspaceProjectReviewCount}
+      pendingProjectCount={pendingProjectCount}
       headerActions={(
         <Link to="?tab=overview" className="hidden h-10 items-center gap-2 rounded-full bg-[#6d55e8] px-4 text-xs font-black text-white shadow-[0_7px_18px_rgba(109,85,232,0.22)] transition hover:bg-[#5b44d3] md:inline-flex">
           <span className="material-symbols-outlined text-[17px]" aria-hidden="true">dashboard_customize</span>

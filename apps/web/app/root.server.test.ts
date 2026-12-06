@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_BASE_PATH, ADMIN_LOGIN_PATH } from "./lib/admin-paths";
 
 const mocks = vi.hoisted(() => ({
-  db: {}, database: vi.fn(), access: vi.fn(), profile: vi.fn(), counts: vi.fn(), settings: vi.fn(),
+  db: {}, database: vi.fn(), access: vi.fn(), profile: vi.fn(), counts: vi.fn(), pendingProjects: vi.fn(async () => 0), settings: vi.fn(),
   userSession: vi.fn(), adminSession: vi.fn(),
   captureError: vi.fn(),
 }));
@@ -14,7 +14,7 @@ vi.mock("./lib/session.server", () => ({
 }));
 vi.mock("./lib/admin-toolbar-access.server", () => ({ getAdminToolbarAccess: mocks.access }));
 vi.mock("./lib/admin-profile.server", () => ({ getAdminProfileImage: mocks.profile }));
-vi.mock("./lib/admin-navigation-counts.server", () => ({ getAdminNavigationCounts: mocks.counts }));
+vi.mock("./lib/admin-navigation-counts.server", () => ({ getAdminNavigationCounts: mocks.counts, getAdminPendingProjectCount: mocks.pendingProjects }));
 vi.mock("./lib/site-settings.server", () => ({ getSiteSettingsSnapshot: mocks.settings }));
 vi.mock("./integrations/supabase/client.server", () => ({ getSupabaseClient: () => null, getRecaptchaSiteKey: () => "" }));
 vi.mock("./lib/application-error-log.server", () => ({ scheduleApplicationErrorCapture: mocks.captureError }));

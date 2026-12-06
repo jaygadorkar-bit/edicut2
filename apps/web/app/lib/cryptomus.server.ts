@@ -230,6 +230,28 @@ export function parseCryptomusPaidWebhook(data: Record<string, unknown>) {
   return cents === null ? null : { orderId: data.order_id, invoiceUuid: data.uuid, amountCents: cents };
 }
 
+const CRYPTOMUS_FAILED_STATUS_REASONS: Record<string, string> = {
+  fail: "Payment failed",
+  system_fail: "Gateway processing error",
+  cancel: "Invoice cancelled",
+  wrong_amount: "Underpaid / wrong amount received",
+  wrong_amount_waiting: "Partial payment / wrong amount",
+};
+
+export function parseCryptomusFailedWebhook(data: Record<string, unknown>) {
+  if (data.type !== "payment"
+    || typeof data.status !== "string"
+    || !Object.hasOwn(CRYPTOMUS_FAILED_STATUS_REASONS, data.status)
+    || typeof data.order_id !== "string" || !UUID_PATTERN.test(data.order_id)
+    || typeof data.uuid !== "string" || !UUID_PATTERN.test(data.uuid)) return null;
+  return {
+    orderId: data.order_id,
+    invoiceUuid: data.uuid,
+    status: data.status,
+    reason: CRYPTOMUS_FAILED_STATUS_REASONS[data.status],
+  };
+}
+
 function parseUsdCents(value: unknown) {
   if (typeof value !== "string" || value.length > 24 || !/^\d+(?:\.\d{1,8})?$/u.test(value)) return null;
   const [wholePart, fractionPart = ""] = value.split(".");

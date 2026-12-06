@@ -7,6 +7,7 @@ import { getDbFromContext } from "./db.server";
 import { isContactEmailBlacklisted } from "./contact-email-blacklist.server";
 import { verifyRecaptchaToken } from "./recaptcha.server";
 import { queueTelegramContactInquiryNotice } from "./telegram-notifications.server";
+import { notifyEnquiryReceivedEvent, runMailTask } from "./mail-templates.server";
 import { consumeUsageLimit, hashUsageLimitKey, requestBodyExceedsLimit } from "./usage-protection.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "./mutation-request.server";
 import { CONTACT_LEAD_RECEIPT_FIELD, contactLeadCookie, contactLeadCookieName } from "./contact-lead-receipt";
@@ -89,6 +90,13 @@ export async function submitContactInquiry({
   }
 
   queueTelegramContactInquiryNotice(context, { messageId });
+  await runMailTask(context, () =>
+    notifyEnquiryReceivedEvent(getDbFromContext(context), context, {
+      to: parsed.data.email,
+      name: parsed.data.name,
+      projectType: parsed.data.projectType,
+    }),
+  );
   // Echo a short-lived, per-submission receipt only after persistence succeeds.
   // The browser uses it to report success without sending any inquiry fields.
   const receipt = returnTo === "/video-editor-partner" ? null : contactLeadCookieName(formData.get(CONTACT_LEAD_RECEIPT_FIELD));

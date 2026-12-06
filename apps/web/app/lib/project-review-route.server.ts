@@ -39,6 +39,7 @@ import { googleDriveUploadChunk, googleDriveUploadForm } from "./google-drive-re
 import { addReviewVoiceComment, streamReviewVoice } from "./review-voice.server";
 import { createChatStore } from "./chat-store.server";
 import { importMissingClientProjectManagers } from "./client-project-managers.server";
+import { notifyProjectLifecycleEvent, runMailTask } from "./mail-templates.server";
 
 async function bootstrapManagerAssignments(db: Awaited<ReturnType<typeof requireReviewActor>>["db"], context: LoaderFunctionArgs["context"], actor: Awaited<ReturnType<typeof requireReviewActor>>["actor"]) {
   if (actor.admin || actor.role !== "project_manager") return;
@@ -164,7 +165,7 @@ export async function projectReviewAction(
       return provider === "google_drive" ? await googleDriveUploadForm(args,db,actor,projectId,form) : await youtubeUploadForm(args,db,actor,projectId,form);
     }
     if (form.get("intent") !== "upload-version")
-      return await mutateProjectReview(db, actor, project.id, form);
+      return await mutateProjectReview(db, actor, project.id, form, undefined, args.context);
     if (!actor.admin && !["editor", "project_manager"].includes(actor.role))
       throw new Response("Only the project editor can upload video versions.", {
         status: 403,
@@ -223,6 +224,13 @@ export async function projectReviewAction(
         };
       }
       uploaded = false; // The committed record now owns this private asset.
+      await runMailTask(args.context, () =>
+        notifyProjectLifecycleEvent(db, args.context, {
+          projectId,
+          event: "video_ready_for_review",
+          versionTitle: title,
+        }),
+      );
       return {
         success: "Video version uploaded. Your client can review it now.",
         versionId: savedId,

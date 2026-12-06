@@ -1,7 +1,9 @@
-import { Form, Link, useSearchParams } from "react-router";
+import { Form, Link, useNavigate, useSearchParams } from "react-router";
+import { useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronDown,
   Clapperboard,
   FileText,
@@ -9,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import {
+  PROJECT_PAGE_SIZE_OPTIONS,
   projectBriefSections,
   projectStatusLabel,
   type ReviewProject,
@@ -16,6 +19,9 @@ import {
   type ReviewEditorOption,
   type ReviewResult,
 } from "../lib/project-review";
+import { eventBelongsToProject } from "../lib/notifications";
+import { useOptionalWorkspaceNotifications } from "./WorkspaceNotifications";
+import { FormSelect } from "./FormSelect";
 import { ProjectAssignment } from "./ProjectAssignment";
 import { AdminProjectPackageAssignment, formatAssignedPackageLabel } from "./AdminProjectPackageAssignment";
 import { ProjectUploadAuditPanel } from "./ProjectUploadAuditPanel";
@@ -32,12 +38,17 @@ export function ProjectLibrary({
   projectCounts,
   page = 1,
   pageCount = 1,
+  pageSize = 25,
+  showPageSizeSelector = false,
+  showMarkRead = false,
   staff = false,
   manager = false,
   reviewsEnabled = true,
   basePath = "/dashboard/projects",
   teams = {},
   editors = [],
+  managers = [],
+  canAssignManager = false,
   sourceUploads = [],
   sourceUploadAudits = [],
   purchasesByOwner = {},
@@ -45,18 +56,24 @@ export function ProjectLibrary({
   assignmentReady = false,
   onAssign,
   onAssignPackage,
+  onMarkProjectRead,
 }: {
   projects: ReviewProject[];
   total: number;
-  projectCounts?: { all: number; active: number; reviews: number; delivered: number };
+  projectCounts?: { all: number; active: number; reviews: number; delivered: number; unassigned?: number };
   page?: number;
   pageCount?: number;
+  pageSize?: number;
+  showPageSizeSelector?: boolean;
+  showMarkRead?: boolean;
   staff?: boolean;
   manager?: boolean;
   reviewsEnabled?: boolean;
   basePath?: string;
   teams?: Record<string, { members: ReviewTeamMember[]; revision: number }>;
   editors?: ReviewEditorOption[];
+  managers?: ReviewEditorOption[];
+  canAssignManager?: boolean;
   sourceUploads?: ProjectSourceUploadRecord[];
   sourceUploadAudits?: ProjectFileUploadAuditRecord[];
   purchasesByOwner?: Record<string, ClientPurchase[]>;
@@ -64,7 +81,12 @@ export function ProjectLibrary({
   assignmentReady?: boolean;
   onAssign?: (projectId: string, form: FormData) => Promise<ReviewResult>;
   onAssignPackage?: (projectId: string, form: FormData) => Promise<ReviewResult>;
+  onMarkProjectRead?: (projectId: string) => Promise<ReviewResult | void> | void;
 }) {
+  const notifications = useOptionalWorkspaceNotifications();
+  const navigate = useNavigate();
+  const [markingProjectIds, setMarkingProjectIds] = useState<Record<string, boolean>>({});
+  const [markedProjectIds, setMarkedProjectIds] = useState<Record<string, boolean>>({});
   const uploadsByProject = new Map<string, ProjectSourceUploadRecord[]>();
   for (const upload of sourceUploads) {
     if (!upload.projectId) continue;
@@ -90,16 +112,34 @@ export function ProjectLibrary({
   ].includes(requestedView)
     ? requestedView
     : "all";
-  function toPage(next: number, selectedView = view) {
+  function toPage(next: number, selectedView = view, selectedPerPage?: number) {
     const query = new URLSearchParams(params);
     query.set("page", String(next));
     if (selectedView === "all") query.delete("view");
     else query.set("view", selectedView);
-    return `?${query}#your-projects`;
+    if (selectedPerPage !== undefined) query.set("perPage", String(selectedPerPage));
+    return `${basePath}?${query}#your-projects`;
   }
+  const visiblePageNumbers = (() => {
+    const pages = new Set<number>([1, pageCount]);
+    for (let index = page - 1; index <= page + 1; index++) {
+      if (index >= 1 && index <= pageCount) pages.add(index);
+    }
+    const sorted = [...pages].sort((a, b) => a - b);
+    const items: Array<number | "ellipsis"> = [];
+    for (let index = 0; index < sorted.length; index++) {
+      const value = sorted[index]!;
+      if (index > 0 && value - sorted[index - 1]! > 1) items.push("ellipsis");
+      items.push(value);
+    }
+    return items;
+  })();
+  const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = total === 0 ? 0 : Math.min(page * pageSize, total);
   const stages = ["Brief", "Editing", "Review", "Delivered"];
+  const adminQueue = Boolean(staff && manager);
   return (
-    <div className="project-library">
+    <div className={adminQueue ? "project-library project-library--admin" : "project-library"}>
       <h2 id="your-projects-title" tabIndex={-1} className="sr-only">
         Projects
       </h2>
@@ -107,7 +147,9 @@ export function ProjectLibrary({
         <nav aria-label="Project filters">
           {[
             ["all", `All projects (${projectCounts?.all ?? total})`],
-            ...(manager && reviewsEnabled ? [["unassigned", "Needs editor"]] : []),
+            ...(manager && reviewsEnabled
+              ? [["unassigned", projectCounts?.unassigned === undefined ? "Needs editor" : `Needs editor (${projectCounts.unassigned})`]]
+              : []),
             ["active", `In progress (${projectCounts?.active ?? projects.filter(project => project.status !== "delivered").length})`],
             ...(reviewsEnabled ? [["reviews", `Ready for review (${projectCounts?.reviews ?? projects.filter(project => ["review", "client_review"].includes(project.status)).length})`]] : []),
             ["delivered", `Delivered (${projectCounts?.delivered ?? projects.filter(project => project.status === "delivered").length})`],
@@ -140,6 +182,9 @@ export function ProjectLibrary({
           {view !== "all" ? (
             <input type="hidden" name="view" value={view} />
           ) : null}
+          {params.get("perPage") ? (
+            <input type="hidden" name="perPage" value={params.get("perPage")!} />
+          ) : null}
           <button type="submit" aria-label="Search projects">
             <ArrowRight size={15} />
           </button>
@@ -165,50 +210,135 @@ export function ProjectLibrary({
             const runtime = project.notes?.match(
               /Finished runtime:\s*([^\n]+)/,
             )?.[1];
+            const projectUploads = uploadsByProject.get(project.id) ?? [];
+            const projectAudits = auditsByProject.get(project.id) ?? [];
             return (
               <article
                 key={project.id}
-                className={`project-card ${review ? "project-card--review" : ""}`}
+                className={`project-card ${review ? "project-card--review" : ""} ${adminQueue ? "project-card--admin" : ""}`}
               >
-                <header>
-                  <span
-                    className={`project-card__icon project-card__icon--${project.status}`}
-                  >
-                    <Clapperboard
-                      size={24}
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span
-                    className={`review-status review-status--${project.status}`}
-                  >
-                    {projectStatusLabel(project.status)}
-                  </span>
-                </header>
-                <h3>
-                  {reviewsEnabled ? <Link to={`${basePath}/${project.id}`}>{project.title}</Link> : project.title}
-                </h3>
-                <p className="project-card__creator">
-                  {project.channelName}
-                  {project.packageSlug ? <span>{formatAssignedPackageLabel(project.packageSlug)}</span> : null}
-                  {runtime ? <span>{runtime}</span> : null}
-                  {!staff && project.billingStatus && project.billingStatus !== "paid" ? (
-                    <span>Payment pending · Manager assigned after payment</span>
-                  ) : null}
-                </p>
-                {manager && onAssign && reviewsEnabled ? (
-                  <ProjectAssignment
-                    compact
-                    title={project.title}
-                    members={teams[project.id]?.members ?? []}
-                    editors={editors}
-                    revision={teams[project.id]?.revision ?? 0}
-                    canAssign
-                    ready={assignmentReady}
-                    onSubmit={(form) => onAssign(project.id, form)}
-                  />
-                ) : null}
+                {adminQueue ? (
+                  <header className="project-card__header--admin">
+                    <div className="project-card__header-main">
+                      <span
+                        className={`project-card__icon project-card__icon--${project.status}`}
+                      >
+                        <Clapperboard
+                          size={22}
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <div className="min-w-0">
+                        <h3>
+                          {reviewsEnabled ? <Link to={`${basePath}/${project.id}`}>{project.title}</Link> : project.title}
+                        </h3>
+                        <p className="project-card__creator">
+                          {project.channelName}
+                          {project.packageSlug ? <span>{formatAssignedPackageLabel(project.packageSlug)}</span> : null}
+                          {runtime ? <span>{runtime}</span> : null}
+                          {project.deadline ? (
+                            <span>
+                              Due{" "}
+                              {new Date(`${project.deadline}T00:00:00Z`).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                                timeZone: "UTC",
+                              })}
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="project-card__header-actions">
+                      {showMarkRead ? (() => {
+                        const unreadEvents = notifications
+                          ? (notifications.feed?.events ?? []).filter(
+                              (event) =>
+                                !notifications.reads[event.id] &&
+                                !notifications.dismissed[event.id] &&
+                                eventBelongsToProject(event, project.id),
+                            )
+                          : [];
+                        const isRead = markedProjectIds[project.id] || (Boolean(notifications?.feed) && unreadEvents.length === 0);
+                        const isBusy = Boolean(markingProjectIds[project.id]);
+                        return (
+                          <button
+                            type="button"
+                            className={`review-button project-card__mark-read${isRead ? " is-read" : ""}`}
+                            disabled={isRead || isBusy}
+                            onClick={async () => {
+                              setMarkingProjectIds((current) => ({ ...current, [project.id]: true }));
+                              try {
+                                if (unreadEvents.length) notifications?.mark(unreadEvents, true);
+                                setMarkedProjectIds((current) => ({ ...current, [project.id]: true }));
+                                await onMarkProjectRead?.(project.id);
+                              } finally {
+                                setMarkingProjectIds((current) => {
+                                  const next = { ...current };
+                                  delete next[project.id];
+                                  return next;
+                                });
+                              }
+                            }}
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            {isBusy ? "Saving…" : isRead ? "Read" : "Mark as read"}
+                          </button>
+                        );
+                      })() : null}
+                      <span
+                        className={`review-status review-status--${project.status}`}
+                      >
+                        {projectStatusLabel(project.status)}
+                      </span>
+                      {reviewsEnabled ? (
+                        <Link
+                          to={`${basePath}/${project.id}`}
+                          className={`review-button ${review ? "review-button--primary" : ""}`}
+                        >
+                          {review ? "Review cut" : "Open project"}
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      ) : (
+                        <span className="review-button" aria-label="Project details unavailable">
+                          Project details unavailable
+                        </span>
+                      )}
+                    </div>
+                  </header>
+                ) : (
+                  <>
+                    <header>
+                      <span
+                        className={`project-card__icon project-card__icon--${project.status}`}
+                      >
+                        <Clapperboard
+                          size={24}
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span
+                        className={`review-status review-status--${project.status}`}
+                      >
+                        {projectStatusLabel(project.status)}
+                      </span>
+                    </header>
+                    <h3>
+                      {reviewsEnabled ? <Link to={`${basePath}/${project.id}`}>{project.title}</Link> : project.title}
+                    </h3>
+                    <p className="project-card__creator">
+                      {project.channelName}
+                      {project.packageSlug ? <span>{formatAssignedPackageLabel(project.packageSlug)}</span> : null}
+                      {runtime ? <span>{runtime}</span> : null}
+                      {!staff && project.billingStatus && project.billingStatus !== "paid" ? (
+                        <span>Payment pending · Manager assigned after payment</span>
+                      ) : null}
+                    </p>
+                  </>
+                )}
                 <p className="project-card__description">
                   {review
                     ? reviewsEnabled
@@ -238,36 +368,77 @@ export function ProjectLibrary({
                     </li>
                   ))}
                 </ol>
-                <div className="project-card__delivery">
-                  <CalendarDays size={15} aria-hidden="true" />
-                  <span>
-                    {project.deadline ? (
-                      <>
-                        Target delivery{" "}
-                        <strong>
-                          {new Date(
-                            `${project.deadline}T00:00:00Z`,
-                          ).toLocaleDateString("en-GB", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                            timeZone: "UTC",
-                          })}
-                        </strong>
-                      </>
-                    ) : (
-                      "Delivery date to be confirmed"
-                    )}
-                  </span>
-                </div>
+                {adminQueue ? (
+                  <div className="admin-queue-actions">
+                    {onAssign && reviewsEnabled ? (
+                      <ProjectAssignment
+                        compact
+                        title={project.title}
+                        members={teams[project.id]?.members ?? []}
+                        editors={editors}
+                        managers={managers}
+                        revision={teams[project.id]?.revision ?? 0}
+                        canAssign
+                        canAssignManager={canAssignManager}
+                        ready={assignmentReady}
+                        onSubmit={(form) => onAssign(project.id, form)}
+                      />
+                    ) : null}
+                    {onAssignPackage ? (
+                      <AdminProjectPackageAssignment
+                        compact
+                        projectId={project.id}
+                        currentPackageSlug={project.packageSlug}
+                        assignedSubscriptionId={assignedSubscriptions[project.id]}
+                        activePurchases={purchasesByOwner[project.ownerId] ?? []}
+                        onAssign={(form) => onAssignPackage(project.id, form)}
+                      />
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="project-card__delivery">
+                    <CalendarDays size={15} aria-hidden="true" />
+                    <span>
+                      {project.deadline ? (
+                        <>
+                          Target delivery{" "}
+                          <strong>
+                            {new Date(
+                              `${project.deadline}T00:00:00Z`,
+                            ).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              timeZone: "UTC",
+                            })}
+                          </strong>
+                        </>
+                      ) : (
+                        "Delivery date to be confirmed"
+                      )}
+                    </span>
+                  </div>
+                )}
+                {staff ? (
+                  <ProjectUploadAuditPanel
+                    uploads={projectUploads}
+                    audits={projectAudits}
+                    paymentConfirmed={
+                      project.billingStatus === "paid" ||
+                      projectUploads.some((item) => item.paymentConfirmed)
+                    }
+                    compact
+                    adminScope={basePath.startsWith("/site/node-logmin")}
+                  />
+                ) : null}
                 <footer>
-                  {reviewsEnabled ? <Link
+                  {!adminQueue && reviewsEnabled ? <Link
                     to={`${basePath}/${project.id}`}
                     className={`review-button ${review ? "review-button--primary" : ""}`}
                   >
                     {review ? "Review latest cut" : "Open project"}
                     <ArrowRight size={15} aria-hidden="true" />
-                  </Link> : <span className="review-button" aria-label="Project details unavailable">Project details unavailable</span>}
+                  </Link> : !adminQueue ? <span className="review-button" aria-label="Project details unavailable">Project details unavailable</span> : null}
                   {reviewsEnabled ? <details className="project-card__brief">
                     <summary>
                       <FileText size={15} aria-hidden="true" />
@@ -275,46 +446,39 @@ export function ProjectLibrary({
                       <ChevronDown size={13} aria-hidden="true" />
                     </summary>
                     <div>
-                      <strong>Submitted brief</strong>
+                      <div className="project-card__brief-head">
+                        <strong>Submitted brief</strong>
+                        <Link to={`${basePath}/${project.id}`}>
+                          Open full project
+                          <ArrowRight size={13} />
+                        </Link>
+                      </div>
                       <dl>
-                        {projectBriefSections(project.notes).map(
-                          (section, index) => (
-                            <div key={index}>
-                              <dt>{section.label}</dt>
-                              <dd>{section.value}</dd>
-                            </div>
-                          ),
-                        )}
+                        {projectBriefSections(project.notes)
+                          .filter(
+                            (section) =>
+                              section.value !== "None" &&
+                              section.value !== "Not provided (optional)",
+                          )
+                          .map((section, index) => {
+                            const isWide =
+                              ["Your video", "Editing notes", "Notes"].includes(
+                                section.label,
+                              ) || section.value.length > 60;
+                            return (
+                              <div
+                                key={index}
+                                className={isWide ? "is-wide" : undefined}
+                              >
+                                <dt>{section.label}</dt>
+                                <dd>{section.value}</dd>
+                              </div>
+                            );
+                          })}
                       </dl>
-                      <Link to={`${basePath}/${project.id}`}>
-                        Open full project
-                        <ArrowRight size={13} />
-                      </Link>
                     </div>
                   </details> : null}
                 </footer>
-                {staff && manager && onAssignPackage ? (
-                  <AdminProjectPackageAssignment
-                    projectId={project.id}
-                    currentPackageSlug={project.packageSlug}
-                    assignedSubscriptionId={assignedSubscriptions[project.id]}
-                    activePurchases={purchasesByOwner[project.ownerId] ?? []}
-                    onAssign={(form) => onAssignPackage(project.id, form)}
-                  />
-                ) : null}
-                {staff ? (
-                  <ProjectUploadAuditPanel
-                    uploads={uploadsByProject.get(project.id) ?? []}
-                    audits={auditsByProject.get(project.id) ?? []}
-                    paymentConfirmed={
-                      project.billingStatus === "paid" ||
-                      (uploadsByProject.get(project.id) ?? []).some(
-                        (item) => item.paymentConfirmed,
-                      )
-                    }
-                    compact
-                  />
-                ) : null}
               </article>
             );
           })}
@@ -341,7 +505,7 @@ export function ProjectLibrary({
                   : "Choose Start project to share your idea and get your first edit underway."}
           </p>
           {view !== "all" || params.get("q") ? (
-            <Link to="/dashboard/projects" className="review-button">
+            <Link to={params.get("perPage") ? `${basePath}?perPage=${encodeURIComponent(params.get("perPage")!)}` : basePath} className="review-button">
               View all projects
             </Link>
           ) : !staff ? (
@@ -352,27 +516,72 @@ export function ProjectLibrary({
           ) : null}
         </div>
       )}
-      {pageCount > 1 ? (
-        <nav className="project-library__pagination" aria-label="Project pages">
+      <div className="project-library__pagination">
+        <div className="project-library__pagination-meta">
+          <span>
+            {total
+              ? `Showing ${rangeStart}–${rangeEnd} of ${total} project${total === 1 ? "" : "s"}`
+              : "0 projects in this view"}
+          </span>
+          {showPageSizeSelector ? (
+            <div className="project-library__page-size">
+              <label id="project-library-per-page-label" htmlFor="project-library-per-page">
+                Per page
+              </label>
+              <FormSelect
+                id="project-library-per-page"
+                name="perPage"
+                value={String(pageSize)}
+                options={PROJECT_PAGE_SIZE_OPTIONS.map((option) => ({
+                  value: String(option),
+                  label: String(option),
+                }))}
+                onChange={(nextValue) => {
+                  navigate(toPage(1, view, Number(nextValue)));
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+        <nav className="project-library__pagination-pages" aria-label="Project pages">
           {page > 1 ? (
             <Link to={toPage(page - 1)} className="review-button">
               Previous
             </Link>
           ) : (
-            <span />
+            <span className="review-button is-disabled" aria-disabled="true">
+              Previous
+            </span>
           )}
-          <span>
-            Page {page} of {pageCount}
-          </span>
+          <div className="project-library__page-numbers">
+            {visiblePageNumbers.map((item, index) =>
+              item === "ellipsis" ? (
+                <span key={`ellipsis-${index}`} className="project-library__ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <Link
+                  key={item}
+                  to={toPage(item)}
+                  aria-current={item === page ? "page" : undefined}
+                  className={`project-library__page-link${item === page ? " is-current" : ""}`}
+                >
+                  {item}
+                </Link>
+              ),
+            )}
+          </div>
           {page < pageCount ? (
             <Link to={toPage(page + 1)} className="review-button">
               Next
             </Link>
           ) : (
-            <span />
+            <span className="review-button is-disabled" aria-disabled="true">
+              Next
+            </span>
           )}
         </nav>
-      ) : null}
+      </div>
     </div>
   );
 }

@@ -6,9 +6,9 @@ import { count as drizzleCount, desc, eq, and, ilike, inArray, ne } from "drizzl
 import { workspaceProjects } from "@edicut/db/schema";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { ProjectLibrary } from "../components/ProjectLibrary";
-import { loadAssignedProjects, loadReviewEditorOptions, loadReviewTeamSummaries, isMissingReviewSchema } from "../lib/project-review.server";
+import { loadAssignedProjects, loadAssignedProjectSummary, loadReviewEditorOptions, loadReviewTeamSummaries, isMissingReviewSchema } from "../lib/project-review.server";
 import { sendReviewForm } from "../lib/review-upload-client";
-import type { ReviewEditorOption } from "../lib/project-review";
+import { parseProjectPageSize, type ReviewEditorOption } from "../lib/project-review";
 import { ProjectBriefForm } from "../components/ProjectBriefForm";
 import { isDatabaseConnectionError, retryDatabaseRead } from "../lib/database-errors";
 import { earliestProjectDeliveryDate, validateProjectBrief } from "../lib/client-intake";
@@ -23,6 +23,7 @@ import { workspaceProjectColumns, type WorkspaceProjectView } from "../lib/works
 import { getPageWithinRange, getPositivePage } from "../lib/admin-data-requirements";
 import { createChatStore } from "../lib/chat-store.server";
 import { importMissingClientProjectManagers } from "../lib/client-project-managers.server";
+import { notifyProjectSubmittedEvent, runMailTask } from "../lib/mail-templates.server";
 
 const PROJECTS_PER_PAGE = 25;
 export { creditLabel } from "../components/ProjectBriefForm";
@@ -36,6 +37,7 @@ async function loadProjects(args: LoaderFunctionArgs) {
   const { db, userId, user, features } = await requireClientWorkspace(args);
   const url = new URL(args.request.url);
   const requestedPage = getPositivePage(url.searchParams.get("page"));
+  const pageSize = parseProjectPageSize(url.searchParams.get("perPage"), PROJECTS_PER_PAGE);
   const reviewsEnabled = features.includes("reviews");
   const staff = ["editor", "project_manager"].includes(user.role);
   const requestedView = url.searchParams.get("view") || "all";
@@ -47,11 +49,21 @@ async function loadProjects(args: LoaderFunctionArgs) {
       await importMissingClientProjectManagers(db, { id: userId, key: `user:${userId}`, name: user.name || "Manager", role: user.role, admin: false }, await chat.listLegacyClientManagerAssignments({ id: userId, key: `user:${userId}`, name: user.name || "Manager", role: user.role, admin: false }));
     }
     const actor = { id: userId, key: `user:${userId}`, name: user.name || "Editor", role: user.role, admin: false } as const;
-    const assigned = await loadAssignedProjects(db, actor, (url.searchParams.get("q") || "").trim().slice(0,120), view, requestedPage, reviewsEnabled);
+    const [assigned, summary] = await Promise.all([
+      loadAssignedProjects(db, actor, (url.searchParams.get("q") || "").trim().slice(0,120), view, requestedPage, reviewsEnabled, pageSize),
+      loadAssignedProjectSummary(db, actor),
+    ]);
+    const projectCounts = {
+      all: summary.total,
+      active: summary.active,
+      reviews: summary.reviews,
+      delivered: summary.delivered,
+      unassigned: summary.unassigned,
+    };
     let editors:ReviewEditorOption[]=[],teams:Awaited<ReturnType<typeof loadReviewTeamSummaries>>={},assignmentReady=true;
     if(user.role==="project_manager" && reviewsEnabled)try{[editors,teams]=await Promise.all([loadReviewEditorOptions(db,actor),loadReviewTeamSummaries(db,actor,assigned.projects.map(project=>project.id))]);}catch(error){if(!isMissingReviewSchema(error))throw error;assignmentReady=false;}
     else if(user.role==="project_manager") assignmentReady=false;
-    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: assigned.projects, projectCount: assigned.count, page: assigned.page, pageCount: assigned.pageCount, hasNext: assigned.page < assigned.pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: true, editors, teams, assignmentReady, reviewsEnabled };
+    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: assigned.projects, projectCount: assigned.count, projectCounts, page: assigned.page, pageCount: assigned.pageCount, pageSize: assigned.pageSize ?? pageSize, hasNext: assigned.page < assigned.pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: true, editors, teams, assignmentReady, reviewsEnabled };
   }
   const query = (url.searchParams.get("q") || "").trim().slice(0, 120);
   const filter = and(eq(workspaceProjects.ownerId, userId), query ? ilike(workspaceProjects.title, `%${query.replace(/[\\%_]/g, "\\$&")}%`) : undefined,
@@ -63,10 +75,7 @@ async function loadProjects(args: LoaderFunctionArgs) {
       db.select({
         status: workspaceProjects.status,
         count: drizzleCount(),
-      }).from(workspaceProjects).where(and(
-        eq(workspaceProjects.ownerId, userId),
-        query ? ilike(workspaceProjects.title, `%${query.replace(/[\\%_]/g, "\\\\$&")}%`) : undefined,
-      )).groupBy(workspaceProjects.status),
+      }).from(workspaceProjects).where(eq(workspaceProjects.ownerId, userId)).groupBy(workspaceProjects.status),
       getGoogleDriveStorageStatus(db).catch(() => ({ connected: false })),
     ]);
     const projectCount = projectSummary[0]?.count ?? 0;
@@ -77,16 +86,16 @@ async function loadProjects(args: LoaderFunctionArgs) {
       reviews: (countsByStatus.get("review") ?? 0) + (countsByStatus.get("client_review") ?? 0),
       delivered: countsByStatus.get("delivered") ?? 0,
     };
-    const pageCount = Math.max(1, Math.ceil(projectCount / PROJECTS_PER_PAGE));
+    const pageCount = Math.max(1, Math.ceil(projectCount / pageSize));
     const page = getPageWithinRange(requestedPage, pageCount);
     const loadedProjects = await db.select(workspaceProjectColumns).from(workspaceProjects)
       .where(filter).orderBy(desc(workspaceProjects.updatedAt))
-      .limit(PROJECTS_PER_PAGE).offset((page - 1) * PROJECTS_PER_PAGE);
+      .limit(pageSize).offset((page - 1) * pageSize);
     const projects = reviewsEnabled ? loadedProjects : loadedProjects.map((project) => ({ ...project, notes: null }));
-    return { user, features, ...state, projects, projectCount, projectCounts, page, pageCount, hasNext: page < pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false, driveConnected: driveStorage.connected };
+    return { user, features, ...state, projects, projectCount, projectCounts, page, pageCount, pageSize, hasNext: page < pageCount, ready: true, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false, driveConnected: driveStorage.connected };
   } catch (error) {
     if (!isMissingClientWorkspaceSchema(error) && !isMissingWorkspaceSchema(error)) throw error;
-    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: [] as WorkspaceProjectView[], projectCount: 0, projectCounts: { all: 0, active: 0, reviews: 0, delivered: 0 }, page: 1, pageCount: 1, hasNext: false, ready: false, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false };
+    return { user, features, profile: null, purchases: [] as ClientPurchase[], projects: [] as WorkspaceProjectView[], projectCount: 0, projectCounts: { all: 0, active: 0, reviews: 0, delivered: 0 }, page: 1, pageCount: 1, pageSize, hasNext: false, ready: false, token: crypto.randomUUID(), minimumDeliveryDate: earliestProjectDeliveryDate(), staff: false };
   }
 }
 export async function loader(args: LoaderFunctionArgs) {
@@ -126,8 +135,16 @@ export async function action(args: ActionFunctionArgs) {
       : uploadedFileIds.length
         ? await createUnpaidProject(db, userId, packageSlug, token, result.value, uploadedFileIds)
         : await createUnpaidProject(db, userId, packageSlug, token, result.value);
-    if (saved.error) return { error: saved.error, values };
-    return redirect(`/dashboard/projects?created=${saved.id}#your-projects`);
+    if (saved.error || !saved.id) return { error: saved.error, values };
+    const projectId = saved.id;
+    await runMailTask(args.context, () =>
+      notifyProjectSubmittedEvent(db, args.context, {
+        projectId,
+        title: result.value.title,
+        deadline: result.value.deadline,
+      }),
+    );
+    return redirect(`/dashboard/projects?created=${projectId}#your-projects`);
   } catch (error) {
     if (isDatabaseConnectionError(error)) return { error: "We couldn’t confirm your submission because the connection dropped. Your answers are still here. Try sending again; the same brief won’t use your balance twice.", values };
     if (!isMissingClientWorkspaceSchema(error) && !isMissingWorkspaceSchema(error)) throw error;
@@ -136,7 +153,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 export default function ProjectsRoute() {
   const loaded = useLoaderData<typeof loader>();
-  const { user, features, profile, purchases, projects, projectCount, projectCounts, page, pageCount, ready, token, minimumDeliveryDate, staff } = loaded;
+  const { user, features, profile, purchases, projects, projectCount, projectCounts, page, pageCount, pageSize, ready, token, minimumDeliveryDate, staff } = loaded;
   const revalidator=useRevalidator();
   const result = useActionData<typeof action>();
   const location = useLocation();
@@ -162,18 +179,14 @@ export default function ProjectsRoute() {
           Project setup is waiting for its database migration. Please try again later.
         </p>
       ) : !staff ? (
-        <section id="new-project" hidden={!briefOpen} className="neo-workspace__panel mx-auto max-w-3xl scroll-mt-28 rounded-3xl p-5 sm:p-8" aria-labelledby="new-project-title">
-          <Link to="#your-projects" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-[#5141a9] outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={17} aria-hidden="true" />Back to projects<span className="sr-only">; keep this draft</span></Link>
-          <h2 id="new-project-title" tabIndex={-1} className="site-section-title outline-none">Let’s make your next video.</h2>
-          {!available.length ? (
-            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm leading-6 text-amber-950" role="status">
-              No active packages right now: your project brief will be saved now, and an administrator will assign your active package and project manager after payment is confirmed.
-            </p>
-          ) : null}
+        <section id="new-project" hidden={!briefOpen} className="neo-workspace__panel mx-auto max-w-2xl scroll-mt-28 rounded-3xl p-6 sm:p-8" aria-labelledby="new-project-title">
+          <Link to="#your-projects" className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={15} aria-hidden="true" />Back to projects<span className="sr-only">; keep this draft</span></Link>
+          <h2 id="new-project-title" tabIndex={-1} className="mt-3 text-2xl font-bold tracking-tight text-slate-900 outline-none sm:text-[1.75rem]">New project brief</h2>
+          <p className="mt-1 text-sm text-slate-500">Share your goal, footage, and delivery details in three quick steps.</p>
           <ProjectBriefForm key={token} purchases={available} token={token} result={result} minimumDeliveryDate={minimumDeliveryDate} hasProfile={Boolean(profile)} driveConnected={"driveConnected" in loaded ? loaded.driveConnected : true} />
         </section>
       ) : null}
-      {ready ? <section id="your-projects" hidden={briefOpen} className="scroll-mt-28" aria-labelledby="your-projects-title">{!reviewsEnabled ? <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="status">Reviews access is disabled. Project details, editor assignments, and review actions are unavailable.</p> : null}<ProjectLibrary projects={projects} total={projectCount} projectCounts={projectCounts} page={page} pageCount={pageCount} staff={staff} manager={user.role==="project_manager"} reviewsEnabled={reviewsEnabled} editors={"editors" in loaded?loaded.editors:[]} teams={"teams" in loaded?loaded.teams:{}} assignmentReady={"assignmentReady" in loaded&&loaded.assignmentReady} onAssign={async(id,form)=>{const response=await sendReviewForm(`/api/project-reviews/${id}`,form);if(!response.error)await revalidator.revalidate();return response;}}/></section> : null}
+      {ready ? <section id="your-projects" hidden={briefOpen} className="scroll-mt-28" aria-labelledby="your-projects-title">{!reviewsEnabled ? <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" role="status">Reviews access is disabled. Project details, editor assignments, and review actions are unavailable.</p> : null}<ProjectLibrary projects={projects} total={projectCount} projectCounts={projectCounts} page={page} pageCount={pageCount} pageSize={pageSize} showPageSizeSelector staff={staff} manager={user.role==="project_manager"} reviewsEnabled={reviewsEnabled} editors={"editors" in loaded?loaded.editors:[]} teams={"teams" in loaded?loaded.teams:{}} assignmentReady={"assignmentReady" in loaded&&loaded.assignmentReady} onAssign={async(id,form)=>{const response=await sendReviewForm(`/api/project-reviews/${id}`,form);if(!response.error)await revalidator.revalidate();return response;}}/></section> : null}
     </div>
   </WorkspaceShell>;
 }

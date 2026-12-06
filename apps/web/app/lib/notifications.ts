@@ -184,3 +184,15 @@ export function groupNotificationEvents(
         b.occurredAt.localeCompare(a.occurredAt),
     );
 }
+
+/** Match any workspace notification event belonging to the specified project ID. */
+export function eventBelongsToProject(
+  event: Pick<WorkspaceEvent, "id" | "to" | "groupKey">,
+  projectId: string,
+): boolean {
+  if (!projectId) return false;
+  if (event.id.startsWith(`project:${projectId}:`)) return true;
+  if (event.groupKey?.includes(`:${projectId}:`)) return true;
+  const path = event.to.split("?")[0] ?? "";
+  return path.endsWith(`/projects/${projectId}`);
+}

@@ -1,6 +1,14 @@
 import { configureGmailRuntimeEnv, sendMailViaGmail } from "@edicut/platform-core/lib/gmail";
+import { normalizeOptionalHttpsUrl } from "./admin-email";
 import { countryName } from "./checkout-contact";
 import { getConfiguredContactEmail } from "./contact-email";
+import {
+  DEFAULT_MAIL_TEMPLATES,
+  MAIL_ACCENT_COLOR_VALUES,
+  renderMailTemplateMultiline,
+  renderMailTemplateText,
+  type MailEventTemplate,
+} from "./mail-templates";
 import { savedPackageAddOns } from "./package-addons";
 
 export const EDICUT_EMAIL_LOGO_URL = "https://edicut.com/icons/edicut-email-logo.png";
@@ -25,6 +33,8 @@ export type OrderEmailBaseInput = {
   couponCode: string | null;
   createdAt: Date | string;
   supportEmail?: string;
+  template?: MailEventTemplate;
+  autoSubmitted?: boolean;
 };
 
 export type OrderInvoiceEmailInput = OrderEmailBaseInput & {
@@ -88,6 +98,8 @@ function buildOrderEmailLayout(
     headerLabel: string;
     headerStatus: string;
     headerStatusColor?: string;
+    preheaderText?: string;
+    greetingText?: string;
     introHtml: string;
     actionsHtml: string;
     summaryHeading: string;
@@ -105,7 +117,12 @@ function buildOrderEmailLayout(
   const currencyCode = /^[A-Z]{3}$/i.test(input.currency) ? input.currency.toUpperCase() : "USD";
   const safePlanName = input.planName.replace(/[\r\n]+/g, " ").trim();
   const cleanCustomerName = input.customerName?.replace(/[\r\n]+/g, " ").trim() || "";
-  const customerGreeting = cleanCustomerName ? `Hi ${escapeHtml(cleanCustomerName)},` : "Hi,";
+  const greetingText = options.greetingText?.trim()
+    ? options.greetingText.trim()
+    : cleanCustomerName
+      ? `Hi ${cleanCustomerName},`
+      : "Hi,";
+  const customerGreeting = escapeHtml(greetingText);
   const supportEmail = input.supportEmail || "edicutstudio@gmail.com";
 
   const addOnRows = addOns.map((item) => `
@@ -150,6 +167,7 @@ function buildOrderEmailLayout(
     <title>${escapeHtml(options.subject)}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#eef3f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17202a;">
+    ${options.preheaderText ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#eef3f7;">${escapeHtml(options.preheaderText)}</div>` : ""}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#eef3f7;padding:28px 16px;">
       <tr>
         <td align="center">
@@ -247,28 +265,78 @@ function buildOrderEmailLayout(
   return { referenceNumber, safePlanName, cleanCustomerName, addOns, basePackageCents, totalFormatted, currencyCode, supportEmail, html };
 }
 
+function renderBodyParagraphsHtml(bodyText: string) {
+  return bodyText
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split("\n").map((line) => escapeHtml(line)).join("<br>");
+      return `<p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#475767;">${lines}</p>`;
+    })
+    .join("");
+}
+
+function resolveOrderGreeting(template: MailEventTemplate, variables: Record<string, string>, cleanCustomerName: string) {
+  if (!cleanCustomerName && template.greeting.trim() === "Hi {{name}},") {
+    return "Hi,";
+  }
+  const rendered = renderMailTemplateText(template.greeting, variables).trim();
+  return !rendered || /^Hi\s*,$/i.test(rendered) ? "Hi," : rendered;
+}
+
 export function buildOrderInvoiceEmail(input: OrderInvoiceEmailInput) {
+  const template = input.template ?? DEFAULT_MAIL_TEMPLATES.invoice_sent;
   const safePlanName = input.planName.replace(/[\r\n]+/g, " ").trim();
+  const cleanCustomerName = input.customerName?.replace(/[\r\n]+/g, " ").trim() || "";
+  const referenceNumber = `INV-${input.orderId.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase()}`;
+  const totalFormatted = formatMoney(input.amountCents, input.currency);
   const issueDate = formatUtcDate(new Date());
   const orderDate = formatUtcDate(input.createdAt);
   const subscriptionsUrl = `https://edicut.com/dashboard/subscriptions?event=${encodeURIComponent(input.orderId)}`;
-  const subject = `Payment link for your EdiCut order (${safePlanName})`;
+  const supportEmail = input.supportEmail || "edicutstudio@gmail.com";
+
+  const variables = {
+    name: cleanCustomerName || "there",
+    plan: safePlanName,
+    amount: totalFormatted,
+    reference: referenceNumber,
+    order_id: input.orderId.slice(0, 8),
+    payment_url: input.paymentUrl,
+    order_url: subscriptionsUrl,
+    dashboard_url: "https://edicut.com/dashboard",
+    support_email: supportEmail,
+  };
+
+  const subject = renderMailTemplateText(template.subject, variables).trim()
+    || `Payment link for your EdiCut order (${safePlanName})`;
+  const headerLabel = renderMailTemplateText(template.headerLabel, variables).trim() || "Order Invoice";
+  const headerStatus = renderMailTemplateText(template.headerStatus, variables).trim() || "Awaiting payment";
+  const accentColor = MAIL_ACCENT_COLOR_VALUES.includes(template.accentColor)
+    ? template.accentColor
+    : "#17202a";
+  const greetingText = resolveOrderGreeting(template, variables, cleanCustomerName);
+  const bodyText = renderMailTemplateMultiline(template.body, variables).trim()
+    || `Thank you for selecting ${safePlanName} with EdiCut. Your order invoice and payment link are ready below.`;
+  const ctaLabel = renderMailTemplateText(template.ctaLabel, variables).trim() || "Open payment link";
+  const ctaUrl = normalizeOptionalHttpsUrl(renderMailTemplateText(template.ctaUrl, variables)) ?? input.paymentUrl;
+  const footerNote = renderMailTemplateMultiline(template.footerNote, variables).trim();
 
   const layout = buildOrderEmailLayout(input, {
     subject,
-    headerLabel: "Order Invoice",
-    headerStatus: "Awaiting payment",
-    introHtml: `
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#475767;">
-        Thank you for selecting <strong style="color:#17202a;">${escapeHtml(safePlanName)}</strong> with EdiCut. Your order invoice and payment link are ready below.
-      </p>
-    `,
+    headerLabel,
+    headerStatus,
+    headerStatusColor: accentColor,
+    preheaderText: `Order invoice ${referenceNumber} for ${safePlanName} (${totalFormatted}).`,
+    greetingText,
+    introHtml: renderBodyParagraphsHtml(bodyText),
     actionsHtml: `
       <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 22px;">
         <tr>
-          <td align="left" style="border-radius:10px;background-color:#17202a;">
-            <a href="${escapeHtml(input.paymentUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;border-radius:10px;background-color:#17202a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
-              Open payment link
+          <td align="left" style="border-radius:10px;background-color:${accentColor};">
+            <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;border-radius:10px;background-color:${accentColor};color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+              ${escapeHtml(ctaLabel)}
             </a>
           </td>
           <td style="padding-left:14px;">
@@ -290,17 +358,15 @@ export function buildOrderInvoiceEmail(input: OrderInvoiceEmailInput) {
       <p style="margin:0 0 14px;padding:10px 12px;border:1px solid #dce5ee;border-radius:8px;background-color:#ffffff;font-size:12px;line-height:1.5;word-break:break-all;color:#17202a;">
         <a href="${escapeHtml(input.paymentUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;text-decoration:underline;">${escapeHtml(input.paymentUrl)}</a>
       </p>
-      <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#687583;">
-        You received this email because you requested a manual payment link for your EdiCut order. Your project manager will be assigned after the payment is complete.
-      </p>
+      ${footerNote ? `<p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#687583;">${escapeHtml(footerNote)}</p>` : ""}
     `,
   });
 
   const isMonthly = input.purchaseType === "monthly";
   const text = [
-    layout.cleanCustomerName ? `Hi ${layout.cleanCustomerName},` : "Hi,",
+    greetingText,
     "",
-    `Thank you for choosing ${layout.safePlanName} with EdiCut. Here is your order summary and payment link.`,
+    bodyText,
     "",
     `Order reference: ${layout.referenceNumber}`,
     `Date: ${issueDate}`,
@@ -315,7 +381,8 @@ export function buildOrderInvoiceEmail(input: OrderInvoiceEmailInput) {
     `Complete payment here: ${input.paymentUrl}`,
     `View your order in EdiCut: ${subscriptionsUrl}`,
     "",
-    `Once your payment is complete, we will unlock your EdiCut project workspace and assign your project manager.`,
+    "Once your payment is complete, we will unlock your EdiCut project workspace and assign your project manager.",
+    ...(footerNote ? [footerNote] : []),
     `If you have any questions, reply to this email or write to ${layout.supportEmail}.`,
     "",
     "EdiCut - https://edicut.com",
@@ -325,30 +392,56 @@ export function buildOrderInvoiceEmail(input: OrderInvoiceEmailInput) {
 }
 
 export function buildPaymentReceivedEmail(input: PaymentReceivedEmailInput) {
+  const template = input.template ?? DEFAULT_MAIL_TEMPLATES.payment_received;
   const safePlanName = input.planName.replace(/[\r\n]+/g, " ").trim();
+  const cleanCustomerName = input.customerName?.replace(/[\r\n]+/g, " ").trim() || "";
+  const referenceNumber = `INV-${input.orderId.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase()}`;
   const paidDate = formatUtcDate(input.paidAt ?? new Date());
   const orderDate = formatUtcDate(input.createdAt);
   const subscriptionsUrl = `https://edicut.com/dashboard/subscriptions?event=${encodeURIComponent(input.orderId)}`;
   const dashboardUrl = "https://edicut.com/dashboard";
-  const subject = `Payment received for your EdiCut order (${safePlanName})`;
   const totalFormatted = formatMoney(input.amountCents, input.currency);
+  const supportEmail = input.supportEmail || "edicutstudio@gmail.com";
+
+  const variables = {
+    name: cleanCustomerName || "there",
+    plan: safePlanName,
+    amount: totalFormatted,
+    reference: referenceNumber,
+    order_id: input.orderId.slice(0, 8),
+    dashboard_url: dashboardUrl,
+    order_url: subscriptionsUrl,
+    support_email: supportEmail,
+  };
+
+  const subject = renderMailTemplateText(template.subject, variables).trim()
+    || `Payment received for your EdiCut order (${safePlanName})`;
+  const headerLabel = renderMailTemplateText(template.headerLabel, variables).trim() || "Payment Receipt";
+  const headerStatus = renderMailTemplateText(template.headerStatus, variables).trim() || "Payment confirmed";
+  const accentColor = MAIL_ACCENT_COLOR_VALUES.includes(template.accentColor)
+    ? template.accentColor
+    : "#0f6b47";
+  const greetingText = resolveOrderGreeting(template, variables, cleanCustomerName);
+  const bodyText = renderMailTemplateMultiline(template.body, variables).trim()
+    || `We have received your payment of ${totalFormatted} for ${safePlanName}. Your EdiCut workspace is active and ready for your project.`;
+  const ctaLabel = renderMailTemplateText(template.ctaLabel, variables).trim() || "Open your dashboard";
+  const ctaUrl = normalizeOptionalHttpsUrl(renderMailTemplateText(template.ctaUrl, variables)) ?? dashboardUrl;
+  const footerNote = renderMailTemplateMultiline(template.footerNote, variables).trim();
 
   const layout = buildOrderEmailLayout(input, {
     subject,
-    headerLabel: "Payment Receipt",
-    headerStatus: "Payment confirmed",
-    headerStatusColor: "#0f6b47",
-    introHtml: `
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#475767;">
-        We have received your payment of <strong style="color:#17202a;">${escapeHtml(totalFormatted)}</strong> for <strong style="color:#17202a;">${escapeHtml(safePlanName)}</strong>. Your EdiCut workspace is active and ready for your project.
-      </p>
-    `,
+    headerLabel,
+    headerStatus,
+    headerStatusColor: accentColor,
+    preheaderText: `Payment receipt ${referenceNumber} for ${safePlanName} (${totalFormatted}).`,
+    greetingText,
+    introHtml: renderBodyParagraphsHtml(bodyText),
     actionsHtml: `
       <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 22px;">
         <tr>
-          <td align="left" style="border-radius:10px;background-color:#0f6b47;">
-            <a href="${escapeHtml(dashboardUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;border-radius:10px;background-color:#0f6b47;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
-              Open your dashboard
+          <td align="left" style="border-radius:10px;background-color:${accentColor};">
+            <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;border-radius:10px;background-color:${accentColor};color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+              ${escapeHtml(ctaLabel)}
             </a>
           </td>
           <td style="padding-left:14px;">
@@ -366,18 +459,16 @@ export function buildPaymentReceivedEmail(input: PaymentReceivedEmailInput) {
       <div><strong>Status:</strong> Paid</div>
     `,
     totalLabel: "Total Paid",
-    footerNoteHtml: `
-      <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#687583;">
-        Thank you for choosing EdiCut. You can submit project details and track edits directly from your dashboard.
-      </p>
-    `,
+    footerNoteHtml: footerNote
+      ? `<p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#687583;">${escapeHtml(footerNote)}</p>`
+      : "",
   });
 
   const isMonthly = input.purchaseType === "monthly";
   const text = [
-    layout.cleanCustomerName ? `Hi ${layout.cleanCustomerName},` : "Hi,",
+    greetingText,
     "",
-    `We have received your payment of ${layout.totalFormatted} for ${layout.safePlanName}. Your EdiCut workspace is now active and ready for your project.`,
+    bodyText,
     "",
     `Receipt reference: ${layout.referenceNumber}`,
     `Payment date: ${paidDate}`,
@@ -389,7 +480,7 @@ export function buildPaymentReceivedEmail(input: PaymentReceivedEmailInput) {
       : []),
     `Total Paid (${layout.currencyCode}): ${layout.totalFormatted}`,
     "",
-    `Open your dashboard: ${dashboardUrl}`,
+    `Open your dashboard: ${ctaUrl}`,
     `View your order in EdiCut: ${subscriptionsUrl}`,
     "",
     `If you have any questions, reply to this email or write to ${layout.supportEmail}.`,
@@ -404,6 +495,7 @@ function sendBrandedOrderEmail(
   context: unknown,
   recipientEmail: string,
   supportEmailInput: string | undefined,
+  autoSubmitted: boolean | undefined,
   build: (supportEmail: string) => { subject: string; text: string; html: string },
 ) {
   configureGmailRuntimeEnv(runtimeEnv(context));
@@ -416,17 +508,18 @@ function sendBrandedOrderEmail(
     html,
     fromName: "EdiCut",
     replyTo: supportEmail,
+    ...(autoSubmitted ? { autoSubmitted: true } : {}),
   });
 }
 
 export async function sendOrderInvoiceEmail(context: unknown, input: OrderInvoiceEmailInput) {
-  return sendBrandedOrderEmail(context, input.recipientEmail, input.supportEmail, (supportEmail) =>
+  return sendBrandedOrderEmail(context, input.recipientEmail, input.supportEmail, input.autoSubmitted, (supportEmail) =>
     buildOrderInvoiceEmail({ ...input, supportEmail }),
   );
 }
 
 export async function sendPaymentReceivedEmail(context: unknown, input: PaymentReceivedEmailInput) {
-  return sendBrandedOrderEmail(context, input.recipientEmail, input.supportEmail, (supportEmail) =>
+  return sendBrandedOrderEmail(context, input.recipientEmail, input.supportEmail, input.autoSubmitted, (supportEmail) =>
     buildPaymentReceivedEmail({ ...input, supportEmail }),
   );
 }

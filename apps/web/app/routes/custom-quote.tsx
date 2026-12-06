@@ -11,6 +11,7 @@ import "../styles/custom-quotes.css";
 import { getCatalogPackage } from "../lib/subscriptions";
 import { monthlyAddOnQuotePrefill } from "../lib/package-addons";
 import { configuredEditingPackage, getPricingPackages } from "../lib/pricing.server";
+import { notifyQuoteRequestedEvent, runMailTask } from "../lib/mail-templates.server";
 
 export const meta: MetaFunction = () => [{ title: "Request a custom quote | EdiCut" }, { name: "robots", content: "noindex,nofollow" }];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }; }
@@ -52,6 +53,14 @@ export async function action({ request, context }: ActionFunctionArgs) {
   if (!captcha.success) return data<QuoteActionResult>({ error: captcha.error }, { status: 400 });
   try {
     const saved = await saveCustomQuote(db, customer, parsed.data);
+    await runMailTask(context, () =>
+      notifyQuoteRequestedEvent(db, context, {
+        quoteId: saved.id,
+        customerName: customer.name,
+        customerEmail: customer.email,
+        title: parsed.data.title,
+      }),
+    );
     return redirect(`/custom-quote?submitted=${saved.id}`);
   } catch {
     console.error("Unable to save custom quote request");

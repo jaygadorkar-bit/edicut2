@@ -79,6 +79,14 @@ describe("Cryptomus webhook", () => {
     expect(mocks.markSubscriptionPaidByCryptomus).not.toHaveBeenCalled();
   });
 
+  it("acknowledges signed failed/underpaid events without marking paid", async () => {
+    const body = signedBody({ type: "payment", uuid: invoiceUuid, order_id: orderId, status: "wrong_amount" });
+    const response = await action({ request: request(body), context } as Parameters<typeof action>[0]);
+
+    expect(response.status).toBe(200);
+    expect(mocks.markSubscriptionPaidByCryptomus).not.toHaveBeenCalled();
+  });
+
   it("rejects methods other than POST", async () => {
     const response = await action({ request: request("", "GET"), context } as Parameters<typeof action>[0]);
     expect(response.status).toBe(405);

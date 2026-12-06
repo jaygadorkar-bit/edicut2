@@ -52,6 +52,7 @@ export default [
     route("site/node-logmin/marketing-materials", "routes/admin-marketing-materials.tsx"),
     route("site/node-logmin/marketing-time", "routes/admin-marketing-time.tsx"),
     route("site/node-logmin/email", "routes/admin-email.tsx"),
+    route("site/node-logmin/mail-templates", "routes/admin-mail-templates.tsx"),
     route("site/node-logmin/account", "routes/admin-account.tsx"),
     route("site/node-logmin/chat", "routes/admin-chat.tsx"),
     route("site/node-logmin/tickets", "routes/admin-tickets.tsx"),

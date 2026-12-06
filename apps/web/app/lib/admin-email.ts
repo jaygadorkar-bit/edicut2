@@ -88,7 +88,7 @@ export const ADMIN_EMAIL_TEMPLATES: AdminEmailTemplate[] = [
     body: [
       "I follow your work on {{channel}} and thought an EdiCut creator partnership could be a natural fit for your audience.",
       "",
-      "Whenever other creators or brands in your circle ask who handles your editing—or if you feature production tools you recommend—our partner program pays recurring commission on referred editing packages and custom projects.",
+      "Whenever other creators or brands in your circle ask who handles your editing—or if you feature production tools you recommend—our partner program offers recurring referral rewards on referred editing packages and custom projects.",
       "",
       "Happy to set up a custom referral code for {{channel}} or chat through how it works.",
     ].join("\n"),
@@ -364,34 +364,39 @@ export function buildAdminDirectEmail({
   ];
   const text = textParts.join("\n");
 
+  const preheader = paragraphs[0]?.replace(/\s+/g, " ").slice(0, 120) || subject;
+
   if (emailStyle === "personal") {
     const ctaHtml = safeCtaUrl && safeCtaLabel
-      ? `<p style="margin:18px 0 18px;"><a href="${escapeEmailHtml(safeCtaUrl)}" style="color:#1b4d7e;font-weight:600;text-decoration:underline;">${escapeEmailHtml(safeCtaLabel)}</a> &rarr; <span style="color:#536779;font-size:13px;">${escapeEmailHtml(safeCtaUrl)}</span></p>`
+      ? `<p style="margin:18px 0 18px;"><a href="${escapeEmailHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1b4d7e;font-weight:600;text-decoration:underline;">${escapeEmailHtml(safeCtaLabel)}</a> &rarr; <span style="color:#475569;font-size:13px;">${escapeEmailHtml(safeCtaUrl)}</span></p>`
       : "";
     const html = [
-      `<!DOCTYPE html><html lang="en"><body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17202a;">`,
+      `<!doctype html><html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${escapeEmailHtml(subject)}</title></head>`,
+      `<body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17202a;">`,
+      `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;">${escapeEmailHtml(preheader)}</div>`,
       `<div style="max-width:620px;">`,
       `<p style="margin:0 0 14px;font-size:15px;line-height:1.7;color:#17202a;">${greetingHtml}</p>`,
       paragraphHtml,
       ctaHtml,
-      `<p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#475569;">Best,<br><strong>${escapeEmailHtml(safeFromName)}</strong><br><a href="https://edicut.com" style="color:#536779;text-decoration:none;">edicut.com</a></p>`,
+      `<p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#475569;">Best,<br><strong>${escapeEmailHtml(safeFromName)}</strong><br><a href="https://edicut.com" target="_blank" rel="noopener noreferrer" style="color:#475569;text-decoration:none;">edicut.com</a></p>`,
       `</div></body></html>`,
     ].join("");
     return { html, text };
   }
 
   const ctaButtonHtml = safeCtaUrl && safeCtaLabel
-    ? `<div style="margin:24px 0 8px;"><a href="${escapeEmailHtml(safeCtaUrl)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#17202a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeEmailHtml(safeCtaLabel)}</a></div>`
+    ? `<div style="margin:24px 0 8px;"><a href="${escapeEmailHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#17202a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeEmailHtml(safeCtaLabel)}</a></div>`
     : "";
 
   const html = [
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeEmailHtml(subject)}</title></head>`,
+    `<!doctype html><html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${escapeEmailHtml(subject)}</title></head>`,
     `<body style="margin:0;padding:28px 16px;background:#eef3f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17202a;">`,
+    `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#eef3f7;">${escapeEmailHtml(preheader)}</div>`,
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #d9e2ea;border-radius:18px;overflow:hidden;">`,
     `<tr><td style="padding:22px 28px;border-bottom:1px solid #e7edf3;background:#f8fbfd;">`,
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>`,
-    `<td style="vertical-align:middle;"><img src="${EDICUT_EMAIL_LOGO_URL}" alt="EdiCut" width="32" height="32" style="display:inline-block;vertical-align:middle;border-radius:8px;margin-right:10px;"><strong style="font-size:16px;letter-spacing:-0.02em;color:#17202a;vertical-align:middle;">${escapeEmailHtml(safeFromName)}</strong></td>`,
-    `<td align="right" style="vertical-align:middle;font-size:12px;color:#5b6b7c;">YouTube &amp; Creator Video Editing</td>`,
+    `<td style="vertical-align:middle;"><img src="${EDICUT_EMAIL_LOGO_URL}" alt="EdiCut" width="120" height="55" style="display:block;border:0;width:120px;height:auto;"></td>`,
+    `<td align="right" style="vertical-align:middle;font-size:12px;color:#475569;">YouTube &amp; Creator Video Editing</td>`,
     `</tr></table>`,
     `</td></tr>`,
     `<tr><td style="padding:28px;">`,
@@ -399,8 +404,8 @@ export function buildAdminDirectEmail({
     paragraphHtml,
     ctaButtonHtml,
     `</td></tr>`,
-    `<tr><td style="padding:18px 28px;border-top:1px solid #e7edf3;background:#f8fbfd;font-size:12px;line-height:1.6;color:#5b6b7c;">`,
-    `Sent by <strong>${escapeEmailHtml(safeFromName)}</strong> &middot; <a href="https://edicut.com" style="color:#1b4d7e;text-decoration:none;">edicut.com</a> &middot; <a href="https://edicut.com/portfolio" style="color:#1b4d7e;text-decoration:none;">Portfolio</a> &middot; <a href="https://edicut.com/custom-quote" style="color:#1b4d7e;text-decoration:none;">Custom quote</a>`,
+    `<tr><td style="padding:18px 28px;border-top:1px solid #e7edf3;background:#f8fbfd;font-size:12px;line-height:1.6;color:#475569;">`,
+    `Sent by <strong>${escapeEmailHtml(safeFromName)}</strong> &middot; <a href="https://edicut.com" target="_blank" rel="noopener noreferrer" style="color:#1b4d7e;text-decoration:none;">edicut.com</a> &middot; <a href="https://edicut.com/portfolio" target="_blank" rel="noopener noreferrer" style="color:#1b4d7e;text-decoration:none;">Portfolio</a> &middot; <a href="https://edicut.com/custom-quote" target="_blank" rel="noopener noreferrer" style="color:#1b4d7e;text-decoration:none;">Custom quote</a>`,
     `</td></tr>`,
     `</table></body></html>`,
   ].join("");

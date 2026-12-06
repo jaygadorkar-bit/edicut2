@@ -18,6 +18,13 @@ import {
   sendOrderInvoiceEmail,
   sendPaymentReceivedEmail,
 } from "./order-invoice-email.server";
+import { DEFAULT_MAIL_TEMPLATES } from "./mail-templates";
+import {
+  getMailTemplates,
+  notifyOrderCancelledEvent,
+  notifySubscriptionPaymentReceived,
+  runMailTask,
+} from "./mail-templates.server";
 import { consumeUsageLimit } from "./usage-protection.server";
 import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import { isAdminRole } from "./session.server";
@@ -197,6 +204,11 @@ export async function mutateAdminOrder(
       success = "Payment recorded for this order.";
       error =
         "This order changed, was already paid or removed, or its coupon is no longer available. Refresh and check its status.";
+      if (updated) {
+        await runMailTask(context, () =>
+          notifySubscriptionPaymentReceived(db, context, subscriptionId),
+        );
+      }
     } else if (intent === "mark-unpaid") {
       updated = await markSubscriptionUnpaid(
         db,
@@ -206,6 +218,14 @@ export async function mutateAdminOrder(
       success = "Order marked unpaid. Paid access has been removed.";
       error =
         "This order changed or has already been used for project work. Refresh and review its activity before changing payment status.";
+      if (updated) {
+        await runMailTask(context, () =>
+          notifyOrderCancelledEvent(db, context, {
+            subscriptionId,
+            reason: "Marked unpaid by administrator",
+          }),
+        );
+      }
     } else if (intent === "delete-purchase") {
       updated = await deleteAdminSubscription(
         db,
@@ -215,6 +235,14 @@ export async function mutateAdminOrder(
       success = "Order moved to trash and removed from the client's portal.";
       error =
         "This order changed, is an active Cryptomus invoice, has reserved affiliate payouts, or has already been used for project work.";
+      if (updated) {
+        await runMailTask(context, () =>
+          notifyOrderCancelledEvent(db, context, {
+            subscriptionId,
+            reason: "Order cancelled and removed from active billing",
+          }),
+        );
+      }
     } else if (intent === "restore-purchase") {
       const outcome = await restoreAdminSubscription(
         db,
@@ -305,10 +333,19 @@ export async function mutateAdminOrder(
         }
       }
 
+      const mailTemplates = await getMailTemplates(db, context as never).catch(() => DEFAULT_MAIL_TEMPLATES);
+      if (!mailTemplates.invoice_sent.enabled) {
+        return {
+          error:
+            "Invoice sent emails are currently turned off in Mail Templates. Enable the Invoice sent event to send this email.",
+        };
+      }
+
       try {
         await sendOrderInvoiceEmail(context, {
           ...resolvedEmail.baseInput,
           paymentUrl: effectiveUrl,
+          template: mailTemplates.invoice_sent,
         });
       } catch (emailError) {
         console.error("Failed to send order invoice email:", emailError);
@@ -340,10 +377,19 @@ export async function mutateAdminOrder(
         return { error: "Customer does not have a valid email address on file." };
       }
 
+      const mailTemplates = await getMailTemplates(db, context as never).catch(() => DEFAULT_MAIL_TEMPLATES);
+      if (!mailTemplates.payment_received.enabled) {
+        return {
+          error:
+            "Payment received emails are currently turned off in Mail Templates. Enable the Payment received event to send this email.",
+        };
+      }
+
       try {
         await sendPaymentReceivedEmail(context, {
           ...resolvedEmail.baseInput,
           paidAt: order.subscription.paidAt,
+          template: mailTemplates.payment_received,
         });
       } catch (emailError) {
         console.error("Failed to send payment confirmation email:", emailError);
