@@ -38,6 +38,10 @@ function readEnv(context: RuntimeContext | undefined, key: string) {
     ?? "";
 }
 
+export function isCryptomusCheckoutEnabled(context?: RuntimeContext) {
+  return readEnv(context, "CRYPTOMUS_CHECKOUT_ENABLED").trim().toLowerCase() !== "false";
+}
+
 export function getCryptomusConfig(context?: RuntimeContext): CryptomusConfig | null {
   const merchantId = readEnv(context, "CRYPTOMUS_MERCHANT_ID").trim();
   const paymentApiKey = readEnv(context, "CRYPTOMUS_PAYMENT_API_KEY").trim();

@@ -49,6 +49,18 @@ const baseLoader = {
 };
 
 describe("checkout payment & card billing UI", () => {
+  it("hides Cryptomus from checkout when disabled while keeping Nicky as the active crypto option", () => {
+    const html = renderCheckout({
+      ...baseLoader,
+      cryptomusEnabled: false,
+      nickyEnabled: true,
+    });
+    expect(html).toContain("Pay with Crypto");
+    expect(html).toContain("Pay $80.00 on Nicky");
+    expect(html).not.toContain("Cryptomus");
+    expect(html).not.toContain("Crypto payment provider");
+  });
+
   it("lets a returning Nicky customer check their existing payment without another payment prompt", () => {
     const html = renderCheckout({
       ...baseLoader,

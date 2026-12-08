@@ -112,6 +112,7 @@
     "APP_URL": "https://edicut.com",
     "NICKY_RECEIVER_SHORT_ID": "66SA4",
     "APP_ENV": "production",
+    "CRYPTOMUS_CHECKOUT_ENABLED": "false",
     "CRYPTOMUS_TEST_WEBHOOK_ENABLED": "false",
     "GOOGLE_DRIVE_ACCOUNT_EMAIL": "jaygadorkar@gmail.com",
     "DEBUG_MODE": "false",

@@ -49,7 +49,8 @@ vi.mock("../lib/customer-subscriptions.server", async importOriginal => ({
   saveNickyPaymentRequest: mocks.saveNickyPaymentRequest,
   saveUnpaidSubscription: mocks.saveUnpaidSubscription,
 }));
-vi.mock("../lib/cryptomus.server", () => ({
+vi.mock("../lib/cryptomus.server", async importOriginal => ({
+  ...await importOriginal<typeof import("../lib/cryptomus.server")>(),
   createCryptomusInvoice: mocks.createCryptomusInvoice,
   getCryptomusConfig: mocks.getCryptomusConfig,
 }));
@@ -766,5 +767,39 @@ describe("Nicky checkout", () => {
     expect(mocks.saveNickyPaymentRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       id: "saved-id", requestId: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", requestShortId: "A1bc23", assetId: "usd-fiat",
     }));
+  });
+
+  it("hides Cryptomus for new orders when CRYPTOMUS_CHECKOUT_ENABLED is false while preserving existing Cryptomus orders", async () => {
+    mocks.getCryptomusConfig.mockReturnValue({
+      merchantId: "62f88b36-a9d5-4fa6-aa26-e040c3dbf26d",
+      paymentApiKey: "test-key",
+      appUrl: "https://edicut.test",
+    });
+    const hiddenContext = { env: { CRYPTOMUS_CHECKOUT_ENABLED: "false" } };
+    const newOrderLoader = await loader(args("?step=payment&subscription=saved-id", undefined, "creator-pro", hiddenContext));
+    expect(newOrderLoader.cryptomusEnabled).toBe(false);
+
+    const blockedNewOrder = await action(args("", {
+      intent: "create-cryptomus-invoice", packageSlug: "creator-pro", subscriptionId: "saved-id",
+    }, "creator-pro", hiddenContext));
+    expect(blockedNewOrder).toHaveProperty("error");
+    expect(mocks.createCryptomusInvoice).not.toHaveBeenCalled();
+
+    mocks.getOwnedSubscription.mockResolvedValueOnce({
+      id: "saved-id",
+      planName: "Creator Pro",
+      packageSlug: "creator-pro",
+      status: "unpaid",
+      paymentProvider: "cryptomus",
+      subtotalCents: 314900,
+      discountCents: 0,
+      amountCents: 314900,
+      currency: "USD",
+      couponCode: null,
+      addOns: [],
+      updatedAt: new Date("2026-12-08T10:00:00.000Z"),
+    });
+    const existingCryptomusLoader = await loader(args("?step=payment&subscription=saved-id", undefined, "creator-pro", hiddenContext));
+    expect(existingCryptomusLoader.cryptomusEnabled).toBe(true);
   });
 });

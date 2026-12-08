@@ -38,7 +38,7 @@ import {
   saveUnpaidSubscription,
   type UserBillingProfile,
 } from "../lib/customer-subscriptions.server";
-import { createCryptomusInvoice, getCryptomusConfig } from "../lib/cryptomus.server";
+import { createCryptomusInvoice, getCryptomusConfig, isCryptomusCheckoutEnabled } from "../lib/cryptomus.server";
 import { isActiveCryptomusInvoice } from "../lib/cryptomus";
 import { isNickyPaymentUrl } from "../lib/nicky";
 import { cancelNickyPaymentRequest, createNickyPaymentRequest, getNickyConfig } from "../lib/nicky.server";
@@ -160,7 +160,8 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
   if (!demoMode && paymentStep) {
     try {
       const config = getCryptomusConfig(context);
-      cryptomusEnabled = Boolean(config?.appUrl.startsWith("https://"));
+      const allowCryptomus = isCryptomusCheckoutEnabled(context) || savedSubscription?.paymentProvider === "cryptomus";
+      cryptomusEnabled = Boolean(config?.appUrl.startsWith("https://")) && allowCryptomus;
     } catch {
       cryptomusEnabled = false;
     }
@@ -328,6 +329,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     const db = getDbFromContext(context);
     const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
     if (!saved || saved.status !== "unpaid" || saved.paymentProvider === "nicky") return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    if (saved.paymentProvider !== "cryptomus" && !isCryptomusCheckoutEnabled(context)) return { error: PAYMENT_UNAVAILABLE_NOTICE };
     if (saved.cryptomusInvoiceUuid && isActiveCryptomusInvoice(saved.cryptomusPaymentUrl, saved.cryptomusInvoiceExpiresAt)) {
       return redirect(saved.cryptomusPaymentUrl!);
     }
@@ -646,6 +648,7 @@ function CheckoutContent() {
     isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt),
   );
   const canUseCryptomus = demoMode || (lockedProvider !== "nicky" && (cryptomusEnabled || hasActiveCryptomus));
+  const showCryptomusOption = demoMode || lockedProvider === "cryptomus" || cryptomusEnabled;
   const canUseNicky = demoMode || (lockedProvider !== "cryptomus" && nickyEnabled && !savedSubscription?.manualPaymentUrl);
   const selectedProviderAvailable = nickyCheckout ? canUseNicky : canUseCryptomus;
   const demoSucceeded = actionData?.demoResult === "success" && (actionData.demoProvider ?? "cryptomus") === cryptoProvider;
@@ -1033,10 +1036,12 @@ function CheckoutContent() {
                         <div className="checkout-method__copy">
                           <div className="checkout-method__title-row">
                             <h3 className="checkout-method__title">Pay with Crypto</h3>
-                            <span className="checkout-method__badge">Cryptomus / Nicky</span>
+                            <span className="checkout-method__badge">{showCryptomusOption ? "Cryptomus / Nicky" : "Nicky"}</span>
                           </div>
                           <p className="checkout-method__description">
-                            Choose a provider below, then select a coin and network on its payment page.
+                            {showCryptomusOption
+                              ? "Choose a provider below, then select a coin and network on its payment page."
+                              : "Select your coin and network on Nicky’s secure payment page."}
                           </p>
                         </div>
                         <span className="checkout-method__check" aria-hidden="true">
@@ -1077,7 +1082,7 @@ function CheckoutContent() {
                     </label>
                   </fieldset> : null}
 
-                  {paymentOption === "crypto" || nickyOrder ? (
+                  {(paymentOption === "crypto" || nickyOrder) && showCryptomusOption ? (
                     <fieldset className="mt-4 grid gap-2" aria-describedby={lockedProvider ? "checkout-provider-lock" : undefined}>
                       <legend className="mb-2 text-sm font-bold neo-ink">Crypto payment provider</legend>
                       {([
