@@ -1,5 +1,4 @@
 import { createRequestHandler } from "@react-router/cloudflare";
-import * as build from "../build/server/index.js";
 import { createWebLoadContext } from "../app/lib/context.server";
 import {
   enforceEdgeRequestLimits,
@@ -17,7 +16,6 @@ import { scheduleApplicationErrorCapture } from "../app/lib/application-error-lo
 import { recordNotFoundRequest } from "../app/lib/seo-not-found.server";
 import { getSupabaseClient } from "../app/integrations/supabase/client.server";
 import { getDbFromContext } from "../app/lib/db.server";
-import { reconcilePendingNickyPayments } from "../app/lib/nicky-orders.server";
 export { ChatSocketHub } from "./chat-socket";
 
 type WorkerEnvironment = Record<string, unknown> & {
@@ -25,15 +23,22 @@ type WorkerEnvironment = Record<string, unknown> & {
   CHAT_SOCKET_HUB?: DurableObjectNamespace;
 };
 
-const handleRequest = createRequestHandler({
-    build,
-    getLoadContext({ context }) {
-      return createWebLoadContext({
-      env: context.cloudflare.env as unknown as Record<string, string | undefined>,
-      ctx: context.cloudflare.ctx as ExecutionContext,
+let cachedHandler: ReturnType<typeof createRequestHandler> | undefined;
+async function getRequestHandler() {
+  if (!cachedHandler) {
+    const build = await import("../build/server/index.js");
+    cachedHandler = createRequestHandler({
+      build,
+      getLoadContext({ context }) {
+        return createWebLoadContext({
+          env: context.cloudflare.env as unknown as Record<string, string | undefined>,
+          ctx: context.cloudflare.ctx as ExecutionContext,
+        });
+      },
     });
-  },
-});
+  }
+  return cachedHandler;
+}
 
 
 export default {
@@ -98,6 +103,7 @@ export default {
 
     let response: Response;
     try {
+      const handleRequest = await getRequestHandler();
       response = await handleRequest({
         request: boundedRequest.request,
         env,
@@ -146,6 +152,7 @@ export default {
     const context = createWebLoadContext({ env: env as Record<string, string | undefined>, ctx });
     ctx.waitUntil((async () => {
       try {
+        const { reconcilePendingNickyPayments } = await import("../app/lib/nicky-orders.server");
         const db = getDbFromContext(context);
         await reconcilePendingNickyPayments(db, context, 20);
       } catch (error) {
