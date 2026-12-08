@@ -9,9 +9,11 @@ const mocks = vi.hoisted(() => ({
   consumeUsageLimit: vi.fn(async () => "allowed"), requestBodyExceedsLimit: vi.fn(() => false),
   listCustomerSubscriptions: vi.fn(async () => [] as unknown[]), listAdminSubscriptions: vi.fn(async () => [] as unknown[]),
   listAdminSubscriptionsForExport: vi.fn(async () => [] as unknown[]), adminSubscriptionsCsv: vi.fn(() => "csv export"),
+  getOwnedUnpaidSubscriptionById: vi.fn(),
   deleteUnpaidSubscription: vi.fn(async () => true), markSubscriptionPaid: vi.fn(async () => true),
   markSubscriptionUnpaid: vi.fn(async () => true), deleteAdminSubscription: vi.fn(async () => true),
   notifyChatAccessChange: vi.fn(async () => {}),
+  getNickyConfig: vi.fn(() => null), cancelNickyPaymentRequest: vi.fn(async () => true),
 }));
 vi.mock("../lib/chat-realtime.server", () => ({ notifyChatAccessChange: mocks.notifyChatAccessChange }));
 vi.mock("../lib/session.server", () => ({ requireUserId: mocks.requireUserId, requireAdminUser: mocks.requireAdminUser, isAdminRole: (role: string) => role === "admin" }));
@@ -23,8 +25,14 @@ vi.mock("../lib/customer-subscriptions.server", async original => ({
   ...await original<typeof import("../lib/customer-subscriptions.server")>(),
   listCustomerSubscriptions: mocks.listCustomerSubscriptions, listAdminSubscriptions: mocks.listAdminSubscriptions,
   listAdminSubscriptionsForExport: mocks.listAdminSubscriptionsForExport, adminSubscriptionsCsv: mocks.adminSubscriptionsCsv,
+  getOwnedUnpaidSubscriptionById: mocks.getOwnedUnpaidSubscriptionById,
   deleteUnpaidSubscription: mocks.deleteUnpaidSubscription, markSubscriptionPaid: mocks.markSubscriptionPaid,
   markSubscriptionUnpaid: mocks.markSubscriptionUnpaid, deleteAdminSubscription: mocks.deleteAdminSubscription,
+}));
+vi.mock("../lib/nicky.server", async original => ({
+  ...await original<typeof import("../lib/nicky.server")>(),
+  getNickyConfig: mocks.getNickyConfig,
+  cancelUnpaidNickyPaymentRequest: mocks.cancelNickyPaymentRequest,
 }));
 import { action as customerAction, loader as customerLoader } from "./dashboard-subscriptions";
 import { action as adminAction, loader as adminLoader } from "./admin-subscriptions";
@@ -39,6 +47,8 @@ beforeEach(() => {
   mocks.requireAdminUser.mockResolvedValue({ id: "admin-id", role: "admin", active: true, email: "admin@example.test", name: "Admin", passwordHash: "secret" });
   mocks.getRoleFeatureAccessSettings.mockResolvedValue({ customer: ["overview", "billing"] });
   mocks.deleteUnpaidSubscription.mockResolvedValue(true); mocks.markSubscriptionPaid.mockResolvedValue(true);
+  mocks.getOwnedUnpaidSubscriptionById.mockResolvedValue({ id: "sub-id", status: "unpaid", paymentProvider: null });
+  mocks.getNickyConfig.mockReturnValue(null); mocks.cancelNickyPaymentRequest.mockResolvedValue(true);
   mocks.markSubscriptionUnpaid.mockResolvedValue(true); mocks.deleteAdminSubscription.mockResolvedValue(true);
   mocks.listCustomerSubscriptions.mockResolvedValue([]); mocks.listAdminSubscriptions.mockResolvedValue([]);
   mocks.listAdminSubscriptionsForExport.mockResolvedValue([]); mocks.adminSubscriptionsCsv.mockReturnValue("csv export");
@@ -62,7 +72,15 @@ describe("customer subscription route", () => {
   });
   it("deletes only through the owner-scoped helper", async () => {
     expect(await customerAction(args({ intent: "delete-unpaid", subscriptionId: "sub-id", ownerId: "foreign" }))).toHaveProperty("success");
-    expect(mocks.deleteUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), "customer-id", "sub-id");
+    expect(mocks.deleteUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), "customer-id", "sub-id", undefined);
+  });
+  it("cancels an active Nicky request before removing the owner's unpaid order", async () => {
+    const request = { id: "sub-id", status: "unpaid", paymentProvider: "nicky", nickyPaymentRequestId: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", nickyPaymentRequestShortId: "A1bc23", nickyAssetId: "usd", amountCents: 2000 };
+    mocks.getOwnedUnpaidSubscriptionById.mockResolvedValue(request);
+    mocks.getNickyConfig.mockReturnValue({ apiKey: "test", appUrl: "https://edicut.test", receiverShortId: "EDICUT1", webhookToken: "a".repeat(48) });
+    expect(await customerAction(args({ intent: "delete-unpaid", subscriptionId: "sub-id" }))).toHaveProperty("success");
+    expect(mocks.cancelNickyPaymentRequest).toHaveBeenCalledWith(expect.objectContaining({ config: expect.anything(), requestShortId: "A1bc23" }));
+    expect(mocks.deleteUnpaidSubscription).toHaveBeenCalledWith(expect.anything(), "customer-id", "sub-id", "A1bc23");
   });
   it("cannot mark a subscription paid", async () => {
     expect(await customerAction(args({ intent: "mark-paid", subscriptionId: "sub-id" }))).toHaveProperty("error");
@@ -127,7 +145,7 @@ describe("admin subscription route", () => {
   it("deletes purchases through the guarded admin helper", async () => {
     const result = await adminAction(args({ intent: "delete-purchase", subscriptionId: "sub-id", expectedUpdatedAt: "2026-10-03T00:00:00.000Z" }));
     expect(result).toHaveProperty("success", "Order moved to trash and removed from the client's portal.");
-    expect(mocks.deleteAdminSubscription).toHaveBeenCalledWith(expect.anything(), "sub-id", "2026-10-03T00:00:00.000Z");
+    expect(mocks.deleteAdminSubscription).toHaveBeenCalledWith(expect.anything(), "sub-id", "2026-10-03T00:00:00.000Z", undefined);
   });
   it("explains when a purchase cannot be changed after project work", async () => {
     mocks.markSubscriptionUnpaid.mockResolvedValue(false);

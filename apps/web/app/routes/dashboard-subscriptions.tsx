@@ -9,10 +9,11 @@ import { destroySession, getSession, requireUserId } from "../lib/session.server
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
 import { getAllowedDashboardFeatures, getDashboardLandingPath } from "../lib/role-feature-access";
 import { clientNavigation } from "../lib/client-workspace-navigation";
-import { deleteUnpaidSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listCustomerSubscriptions, readSubscriptionForm, subscriptionPage } from "../lib/customer-subscriptions.server";
+import { deleteUnpaidSubscription, getOwnedUnpaidSubscriptionById, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listCustomerSubscriptions, readSubscriptionForm, subscriptionPage } from "../lib/customer-subscriptions.server";
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
 import { notifyOrderCancelledEvent, runMailTask } from "../lib/mail-templates.server";
+import { cancelUnpaidNickyPaymentRequest, getNickyConfig } from "../lib/nicky.server";
 
 export const meta: MetaFunction = () => [{ title: "Subscriptions | EdiCut" }, { name: "robots", content: "noindex,nofollow" }];
 export function headers() { return { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }; }
@@ -60,7 +61,20 @@ export async function action(args: ActionFunctionArgs) {
   if (form.get("intent") !== "delete-unpaid") return { error: "This purchase action is not available." };
   try {
     const subscriptionId = String(form.get("subscriptionId") || "");
-    const removed = await deleteUnpaidSubscription(db, user.id, subscriptionId);
+    const saved = await getOwnedUnpaidSubscriptionById(db, user.id, subscriptionId);
+    if (!saved) return { error: "This unpaid package selection is no longer available. Paid subscriptions cannot be deleted." };
+    let cancelledNickyRequestShortId: string | undefined;
+    if (saved.paymentProvider === "nicky" && saved.nickyPaymentRequestId && saved.nickyPaymentRequestShortId && saved.nickyAssetId) {
+      const config = getNickyConfig(context);
+      if (!config || !await cancelUnpaidNickyPaymentRequest({
+        config, orderId: saved.id, requestId: saved.nickyPaymentRequestId, requestShortId: saved.nickyPaymentRequestShortId,
+        assetId: saved.nickyAssetId, amountCents: saved.amountCents,
+      })) {
+        return { error: "This Nicky request could not be canceled. If you sent any funds, check your payment status or contact support." };
+      }
+      cancelledNickyRequestShortId = saved.nickyPaymentRequestShortId;
+    }
+    const removed = await deleteUnpaidSubscription(db, user.id, subscriptionId, cancelledNickyRequestShortId);
     if (removed) {
       await runMailTask(context, () =>
         notifyOrderCancelledEvent(db, context, {
@@ -85,7 +99,7 @@ export default function SubscriptionsRoute() {
     account={{ name: user.name || user.email, detail: user.email, imageUrl: user.profileImageUrl }} mobileMenu navigationFeedback hideHeaderTitle profileTo={features.includes("settings") ? "/dashboard/profile" : null} profileNavAtBottom settingsTo={features.includes("settings") ? "/dashboard/settings" : null} startProjectTo={canStartProject ? "/dashboard/projects#new-project" : null} notificationsTo={reviewsEnabled ? "/dashboard/reviews" : null}
     accountAction={<ConfirmSignOutButton buttonClassName="neo-workspace__signout-trigger"><span className="material-symbols-outlined" aria-hidden="true">logout</span></ConfirmSignOutButton>}>
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div><h2 className="site-section-title">Subscriptions</h2><p className="mt-2 max-w-xl text-sm text-slate-600">Review your subscriptions and package selections, including their payment status. An issued Cryptomus payment link stays attached to its order until it expires.</p></div>
+      <div><h2 className="site-section-title">Subscriptions</h2><p className="mt-2 max-w-xl text-sm text-slate-600">Review your subscriptions and package selections, including their payment status. Issued payment requests stay attached to their orders until paid or canceled.</p></div>
       <Link to="/pricing" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Choose a package</Link>
     </div>
     {result ? <p role={result.error ? "alert" : "status"} className={`mb-5 rounded-xl p-4 text-sm ${result.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{result.error || result.success}</p> : null}

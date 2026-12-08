@@ -38,14 +38,15 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
   const pending = navigation.state !== "idle";
   const unpaid = record.status === "unpaid";
   const cryptomusOrder = record.paymentProvider === "cryptomus";
-  const manualPaymentUrl = !cryptomusOrder ? record.manualPaymentUrl ?? null : null;
+  const nickyOrder = record.paymentProvider === "nicky";
+  const manualPaymentUrl = !cryptomusOrder && !nickyOrder ? record.manualPaymentUrl ?? null : null;
   const invoiceExpired = record.cryptomusInvoiceExpiresAt
     ? new Date(record.cryptomusInvoiceExpiresAt).valueOf() <= Date.now()
     : new Date(record.updatedAt).valueOf() <= Date.now() - 12 * 60 * 60 * 1000;
   const generatedPaymentUrl = unpaid
     ? (manualPaymentUrl ?? (cryptomusOrder && !invoiceExpired && record.cryptomusPaymentUrl ? record.cryptomusPaymentUrl : null))
     : null;
-  const canDelete = admin ? !cryptomusOrder : !cryptomusOrder || (unpaid && invoiceExpired);
+  const canDelete = admin ? !cryptomusOrder && !nickyOrder : !cryptomusOrder || (unpaid && invoiceExpired);
   const isMonthly = record.purchaseType === "monthly";
   const addOns = savedPackageAddOns(record.addOns);
   const purchaseLabel = isMonthly ? "Monthly package" : "Single video edit";
@@ -53,16 +54,17 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
   return <article className="neo-workspace__panel min-w-0 rounded-3xl p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h3 className="text-xl font-black">{record.planName}</h3><p className="mt-1 text-sm text-slate-600">{purchaseLabel} · {amount}{isMonthly ? addOns.length ? " first month + extras" : " / month" : " one time"}</p><PurchaseAddOns addOns={addOns} currency={record.currency} /></div>
-      <span className={`rounded-full px-3 py-1 text-xs font-bold ${unpaid ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>{unpaid ? (generatedPaymentUrl ? "Payment verification pending" : "Unpaid") : "Paid"}</span>
+      <span className={`rounded-full px-3 py-1 text-xs font-bold ${unpaid ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>{unpaid ? (generatedPaymentUrl ? "Payment verification pending" : record.nickyPaymentRequestId ? "Payment pending" : "Unpaid") : "Paid"}</span>
     </div>
     {admin ? <p className="mt-4 break-words text-sm font-bold">{name || email}<span className="mt-1 block font-normal text-slate-600">{email}</span></p> : null}
     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
       <div><dt className="text-xs text-slate-500">Country</dt><dd className="mt-1 font-semibold">{record.country ? countryName(record.country) : "Not provided"}</dd></div>
       <div><dt className="text-xs text-slate-500">Phone</dt><dd className="mt-1 font-semibold">{record.phone || "Not provided"}</dd></div>
       <div><dt className="text-xs text-slate-500">Selected</dt><dd className="mt-1">{new Date(record.createdAt).toLocaleDateString("en-US", { timeZone: "UTC" })}</dd></div>
-      {record.paidAt ? <div><dt className="text-xs text-slate-500">Payment recorded</dt><dd className="mt-1">{new Date(record.paidAt).toLocaleDateString("en-US", { timeZone: "UTC" })} · {cryptomusOrder && !record.paidBy ? "Cryptomus" : "Manual confirmation"}</dd></div> : null}
+      {record.paidAt ? <div><dt className="text-xs text-slate-500">Payment recorded</dt><dd className="mt-1">{new Date(record.paidAt).toLocaleDateString("en-US", { timeZone: "UTC" })} · {(cryptomusOrder || nickyOrder) && !record.paidBy ? (nickyOrder ? "Nicky" : "Cryptomus") : "Manual confirmation"}</dd></div> : null}
       {unpaid && cryptomusOrder ? <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/85 px-3.5 py-2.5 text-slate-700"><dt className="text-xs font-bold text-slate-800">Payment</dt><dd className="mt-1 text-xs leading-5">{record.cryptomusInvoiceExpiresAt ? `Cryptomus invoice expires ${new Date(record.cryptomusInvoiceExpiresAt).toLocaleString("en-US", { timeZone: "UTC" })}.` : "Cryptomus payment setup is processing."} Your project manager will be assigned after the payment is complete.</dd></div> : null}
-      {unpaid && !cryptomusOrder ? (
+      {unpaid && nickyOrder ? <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/85 px-3.5 py-2.5 text-slate-700"><dt className="text-xs font-bold text-slate-800">Nicky payment</dt><dd className="mt-1 text-xs leading-5">{record.nickyPaymentRequestId ? "Nicky is checking this payment automatically." : "Nicky payment request setup is processing."} Your project manager will be assigned after the payment is complete.</dd></div> : null}
+      {unpaid && !cryptomusOrder && !nickyOrder ? (
         <div className={`sm:col-span-2 rounded-2xl border px-3.5 py-2.5 ${manualPaymentUrl ? "border-emerald-200 bg-emerald-50/75 text-emerald-950" : "border-slate-200 bg-slate-50/85 text-slate-700"}`}>
           <dt className={`text-xs font-bold ${manualPaymentUrl ? "text-emerald-800" : "text-slate-800"}`}>
             {manualPaymentUrl ? "Payment link ready" : "Manual payment link"}
@@ -81,7 +83,7 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
         <input type="hidden" name="intent" value={admin ? "mark-paid" : "delete-unpaid"} />
         <input type="hidden" name="subscriptionId" value={record.id} />
         <input type="hidden" name="expectedUpdatedAt" value={new Date(record.updatedAt).toISOString()} />
-        <p className="text-sm text-slate-600">{admin ? `Confirm you have received ${amount} for this ${purchaseLabel.toLowerCase()}. This records payment; it does not charge a card.` : `Delete this unpaid ${purchaseLabel.toLowerCase()}? You can select it again later.`}</p>
+        <p className="text-sm text-slate-600">{admin ? `Confirm you have received ${amount} for this ${purchaseLabel.toLowerCase()}. This records payment; it does not charge a card.` : nickyOrder && record.nickyPaymentRequestId ? `Cancel the Nicky payment request and delete this unpaid ${purchaseLabel.toLowerCase()}? You can select it again later.` : `Delete this unpaid ${purchaseLabel.toLowerCase()}? You can select it again later.`}</p>
         <div className="flex flex-wrap gap-3">
           <button disabled={pending} className="min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50">{pending ? "Saving…" : admin ? "Confirm payment received" : "Delete unpaid selection"}</button>
           <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold">Cancel</button>
@@ -89,8 +91,8 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
       </Form> : <div className="flex flex-wrap gap-3">
         {!admin && generatedPaymentUrl ? <a href={generatedPaymentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Pay with payment link</a> : null}
         {!admin ? <Link to={`/checkout/${record.packageSlug}?step=payment&subscription=${record.id}`} className={`inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-bold ${manualPaymentUrl ? "border border-slate-300" : "bg-slate-900 text-white"}`}>Review purchase</Link> : null}
-        {canDelete ? <button type="button" onClick={() => setConfirming(true)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold">{admin ? "Mark as paid" : cryptomusOrder ? "Remove expired invoice" : "Delete unpaid"}</button>
-          : <p className="self-center text-xs text-slate-500">This Cryptomus payment link stays attached to the order until it expires.</p>}
+        {canDelete ? <button type="button" onClick={() => setConfirming(true)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold">{admin ? "Mark as paid" : cryptomusOrder ? "Remove expired invoice" : nickyOrder && record.nickyPaymentRequestId ? "Cancel Nicky request" : "Delete unpaid"}</button>
+          : <p className="self-center text-xs text-slate-500">{nickyOrder ? "Cancel this Nicky request from your subscription page before removing the order." : "This Cryptomus payment link stays attached to the order until it expires."}</p>}
       </div>}
     </div> : null}
   </article>;

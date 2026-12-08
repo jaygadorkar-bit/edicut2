@@ -313,7 +313,8 @@ export const affiliatePayoutItems = pgTable("affiliate_payout_items", {
 
 // Checkout records are separate from editing orders. Provider payment references
 // remain attached to an order so signed gateway callbacks can be matched safely.
-export const customerSubscriptions = pgTable("customer_subscriptions", {
+// This column set also lets checkout write orders before the Nicky migration.
+export const customerSubscriptionBaseColumns = () => ({
   id: uuid("id").defaultRandom().primaryKey(),
   ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   purchaseType: varchar("purchase_type", { length: 16 }).notNull().default("monthly"),
@@ -343,6 +344,14 @@ export const customerSubscriptions = pgTable("customer_subscriptions", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const customerSubscriptions = pgTable("customer_subscriptions", {
+  ...customerSubscriptionBaseColumns(),
+  nickyPaymentRequestId: varchar("nicky_payment_request_id", { length: 64 }),
+  nickyPaymentRequestShortId: varchar("nicky_payment_request_short_id", { length: 64 }),
+  nickyAssetId: varchar("nicky_asset_id", { length: 64 }),
+  nickyPaymentUrl: varchar("nicky_payment_url", { length: 512 }),
 }, (table) => [
   index("customer_subscriptions_owner_created_idx").on(table.ownerId, table.createdAt),
   index("customer_subscriptions_created_idx").on(table.createdAt),
@@ -354,12 +363,21 @@ export const customerSubscriptions = pgTable("customer_subscriptions", {
   check("customer_subscriptions_amount_check", sql`${table.subtotalCents} > 0 AND ${table.discountCents} >= 0 AND ${table.amountCents} >= 0 AND ${table.amountCents} = ${table.subtotalCents} - ${table.discountCents}`),
   check("customer_subscriptions_purchase_type_check", sql`${table.purchaseType} IN ('single', 'monthly')`),
   check("customer_subscriptions_add_ons_check", sql`jsonb_typeof(${table.addOns}) = 'array' AND jsonb_array_length(${table.addOns}) <= 2`),
-  check("customer_subscriptions_payment_provider_check", sql`${table.paymentProvider} IS NULL OR ${table.paymentProvider} = 'cryptomus'`),
+  check("customer_subscriptions_payment_provider_check", sql`${table.paymentProvider} IS NULL OR ${table.paymentProvider} IN ('cryptomus', 'nicky')`),
   check("customer_subscriptions_manual_payment_url_check", sql`${table.manualPaymentUrl} IS NULL OR (${table.paymentProvider} IS NULL AND ${table.manualPaymentUrl} ~* '^https://')`),
-  check("customer_subscriptions_cryptomus_invoice_check", sql`(${table.paymentProvider} IS NULL AND ${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.paymentProvider} = 'cryptomus' AND ((${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.cryptomusInvoiceUuid} IS NOT NULL AND ${table.cryptomusPaymentUrl} IS NOT NULL AND ${table.cryptomusInvoiceExpiresAt} IS NOT NULL)))`),
-  check("customer_subscriptions_status_check", sql`(${table.status} = 'unpaid' AND ${table.paidAt} IS NULL AND ${table.paidBy} IS NULL) OR (${table.status} = 'paid' AND ${table.paidAt} IS NOT NULL AND ${table.deletedAt} IS NULL AND (${table.paidBy} IS NOT NULL OR (${table.paymentProvider} = 'cryptomus' AND ${table.cryptomusInvoiceUuid} IS NOT NULL)))`),
+  check("customer_subscriptions_cryptomus_invoice_check", sql`(${table.paymentProvider} IS NULL AND ${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.paymentProvider} = 'cryptomus' AND ((${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL) OR (${table.cryptomusInvoiceUuid} IS NOT NULL AND ${table.cryptomusPaymentUrl} IS NOT NULL AND ${table.cryptomusInvoiceExpiresAt} IS NOT NULL))) OR (${table.paymentProvider} = 'nicky' AND ${table.cryptomusInvoiceUuid} IS NULL AND ${table.cryptomusPaymentUrl} IS NULL AND ${table.cryptomusInvoiceExpiresAt} IS NULL)`),
+  check("customer_subscriptions_nicky_request_check", sql`
+    (${table.nickyPaymentRequestId} IS NULL AND ${table.nickyPaymentRequestShortId} IS NULL AND ${table.nickyAssetId} IS NULL AND ${table.nickyPaymentUrl} IS NULL)
+    OR (${table.paymentProvider} IS NOT DISTINCT FROM 'nicky' AND ${table.currency} = 'USD'
+      AND ${table.nickyPaymentRequestId} IS NOT NULL AND ${table.nickyPaymentRequestShortId} IS NOT NULL
+      AND ${table.nickyAssetId} IS NOT NULL AND ${table.nickyPaymentUrl} IS NOT NULL
+      AND ${table.nickyPaymentUrl} ~ '^https://pay[.]nicky[.]me/payment-order/[a-zA-Z0-9]{3,32}[?]paymentId=[a-zA-Z0-9]{3,32}$')
+  `),
+  check("customer_subscriptions_status_check", sql`(${table.status} = 'unpaid' AND ${table.paidAt} IS NULL AND ${table.paidBy} IS NULL) OR (${table.status} = 'paid' AND ${table.paidAt} IS NOT NULL AND ${table.deletedAt} IS NULL AND (${table.paidBy} IS NOT NULL OR (${table.paymentProvider} = 'cryptomus' AND ${table.cryptomusInvoiceUuid} IS NOT NULL) OR (${table.paymentProvider} = 'nicky' AND ${table.nickyPaymentRequestId} IS NOT NULL)))`),
   uniqueIndex("customer_subscriptions_cryptomus_invoice_idx").on(table.cryptomusInvoiceUuid)
     .where(sql`${table.cryptomusInvoiceUuid} IS NOT NULL`),
+  uniqueIndex("customer_subscriptions_nicky_request_idx").on(table.nickyPaymentRequestId)
+    .where(sql`${table.nickyPaymentRequestId} IS NOT NULL`),
 ]);
 
 export const affiliateOrderAttributions = pgTable("affiliate_order_attributions", {

@@ -4,5 +4,5 @@ export const PRICING_FAQS = [
   { question: "How is a single-video package different?", answer: "A single-video package is priced per deliverable, with a finished-length limit, raw-footage limit, and revision allowance. Open its package page for the full scope and first-cut target. Choose one when you have a specific edit rather than recurring monthly work." },
   { question: "Can I ask for work outside the listed scope?", answer: "Yes. Longer edits, extra source footage, custom VFX, project files, and work beyond reserved monthly hours can be quoted separately. We confirm any added price and timing before work begins." },
   { question: "What if I’m not satisfied with the work?", answer: "If you’re not satisfied with a purchase, contact our team within 14 calendar days of payment and we’ll issue a full refund for that purchase." },
-  { question: "Can I pay online today?", answer: "Yes. Checkout accepts cryptocurrency through Cryptomus. You can choose a supported coin and network on the hosted payment page." },
+  { question: "Can I pay online today?", answer: "Yes. Checkout accepts cryptocurrency through the available hosted payment providers. Choose an offered coin and network on the payment page, and check the network before sending." },
 ] as const;

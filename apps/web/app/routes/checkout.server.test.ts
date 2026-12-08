@@ -22,9 +22,14 @@ const mocks = vi.hoisted(() => {
   getUnpaidSubscriptionForPackage: vi.fn(),
   claimCryptomusInvoice: vi.fn(),
   saveCryptomusInvoice: vi.fn(),
+  claimNickyPaymentRequest: vi.fn(),
+  hasNickySubscriptionSchema: vi.fn(),
+  saveNickyPaymentRequest: vi.fn(),
   saveUnpaidSubscription: vi.fn(),
   createCryptomusInvoice: vi.fn(),
   getCryptomusConfig: vi.fn(),
+  createNickyPaymentRequest: vi.fn(),
+  getNickyConfig: vi.fn(),
   queueTelegramOrderNotice: vi.fn(),
   };
 });
@@ -39,11 +44,19 @@ vi.mock("../lib/customer-subscriptions.server", async importOriginal => ({
   getUnpaidSubscriptionForPackage: mocks.getUnpaidSubscriptionForPackage,
   claimCryptomusInvoice: mocks.claimCryptomusInvoice,
   saveCryptomusInvoice: mocks.saveCryptomusInvoice,
+  claimNickyPaymentRequest: mocks.claimNickyPaymentRequest,
+  hasNickySubscriptionSchema: mocks.hasNickySubscriptionSchema,
+  saveNickyPaymentRequest: mocks.saveNickyPaymentRequest,
   saveUnpaidSubscription: mocks.saveUnpaidSubscription,
 }));
 vi.mock("../lib/cryptomus.server", () => ({
   createCryptomusInvoice: mocks.createCryptomusInvoice,
   getCryptomusConfig: mocks.getCryptomusConfig,
+}));
+vi.mock("../lib/nicky.server", async importOriginal => ({
+  ...await importOriginal<typeof import("../lib/nicky.server")>(),
+  createNickyPaymentRequest: mocks.createNickyPaymentRequest,
+  getNickyConfig: mocks.getNickyConfig,
 }));
 vi.mock("../lib/cryptomus", () => ({
   isCryptomusPaymentUrl: (value: unknown) => typeof value === "string" && value.startsWith("https://pay.cryptomus.com/"),
@@ -88,7 +101,12 @@ beforeEach(() => {
   mocks.getUnpaidSubscriptionForPackage.mockResolvedValue(null);
   mocks.claimCryptomusInvoice.mockResolvedValue(true);
   mocks.saveCryptomusInvoice.mockResolvedValue(true);
+  mocks.claimNickyPaymentRequest.mockResolvedValue(new Date("2026-12-08T12:00:00Z"));
+  mocks.hasNickySubscriptionSchema.mockResolvedValue(true);
+  mocks.saveNickyPaymentRequest.mockResolvedValue(true);
   mocks.getCryptomusConfig.mockReturnValue({ merchantId: "merchant-id", paymentApiKey: "private-test-key", appUrl: "https://edicut.test" });
+  mocks.getNickyConfig.mockReturnValue(null);
+  mocks.createNickyPaymentRequest.mockResolvedValue({ id: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", shortId: "A1bc23", assetId: "usd-fiat", url: "https://pay.nicky.me/payment-order/EDICUT1?paymentId=A1bc23" });
   mocks.createCryptomusInvoice.mockResolvedValue({ uuid: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", url: "https://pay.cryptomus.com/pay/test", expiresAt: new Date(Date.now() + 60_000) });
   mocks.saveUnpaidSubscription.mockResolvedValue({ id: "saved-id", planName: "Max", amountCents: 314900, currency: "USD" });
 });
@@ -160,6 +178,16 @@ describe("payment-first checkout", () => {
     expect(mocks.saveUnpaidSubscription).not.toHaveBeenCalled();
     expect(mocks.createCryptomusInvoice).not.toHaveBeenCalled();
     expect(mocks.queueTelegramOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("simulates Nicky consent and settlement without calling either payment provider", async () => {
+    const fields = { intent: "simulate-demo-payment", packageSlug: "creator-pro", cryptoProvider: "nicky" };
+    expect(await action(args("?demo=1", fields))).toHaveProperty("error");
+    expect(await action(args("?demo=1", { ...fields, nickyDataConsent: "yes" }))).toEqual({ demoResult: "success", demoProvider: "nicky" });
+    expect(mocks.getOwnedSubscription).not.toHaveBeenCalled();
+    expect(mocks.saveUnpaidSubscription).not.toHaveBeenCalled();
+    expect(mocks.createNickyPaymentRequest).not.toHaveBeenCalled();
+    expect(mocks.createCryptomusInvoice).not.toHaveBeenCalled();
   });
 
   it("blocks live Cryptomus invoice creation when demo mode is active", async () => {
@@ -689,6 +717,54 @@ describe("payment-first checkout", () => {
       orderId: "saved-test-id",
       amountCents: 100,
       packageSlug: PAYMENT_TEST_PACKAGE_SLUG,
+    }));
+  });
+});
+
+describe("Nicky checkout", () => {
+  const config = { apiKey: "test-api-key", appUrl: "https://edicut.test", receiverShortId: "EDICUT1", webhookToken: "a".repeat(48) };
+
+  it("keeps Nicky unavailable before the schema migration, even with credentials", async () => {
+    mocks.getNickyConfig.mockReturnValue(config);
+    mocks.hasNickySubscriptionSchema.mockResolvedValue(false);
+    const data = await loader(args("?step=payment&subscription=saved-id"));
+    expect(data.nickyEnabled).toBe(false);
+    const response = await action(args("", {
+      intent: "create-nicky-payment-request", packageSlug: "creator-pro", subscriptionId: "saved-id", nickyDataConsent: "yes",
+    }));
+    expect(response).toHaveProperty("error");
+    expect(mocks.claimNickyPaymentRequest).not.toHaveBeenCalled();
+    expect(mocks.createNickyPaymentRequest).not.toHaveBeenCalled();
+  });
+
+  it("requires explicit customer-data consent before creating a Nicky request", async () => {
+    const result = await action(args("", {
+      intent: "create-nicky-payment-request", packageSlug: "creator-pro", subscriptionId: "saved-id",
+    }));
+    expect(result).toMatchObject({ error: expect.stringContaining("Confirm that Nicky can receive") });
+    expect(mocks.claimNickyPaymentRequest).not.toHaveBeenCalled();
+    expect(mocks.createNickyPaymentRequest).not.toHaveBeenCalled();
+  });
+
+  it("creates and saves the owner's Nicky payment request after consent", async () => {
+    mocks.getNickyConfig.mockReturnValue(config);
+    mocks.getUserBillingProfile.mockResolvedValue({
+      fullName: "Test Customer", email: "customer@example.test", country: "US", phone: "", address: "", zipCode: "",
+    });
+    const result = await action(args("", {
+      intent: "create-nicky-payment-request", packageSlug: "creator-pro", subscriptionId: "saved-id", nickyDataConsent: "yes",
+    }));
+
+    expect(result).toBeInstanceOf(Response);
+    expect((result as Response).status).toBe(302);
+    expect((result as Response).headers.get("Location")).toBe("https://pay.nicky.me/payment-order/EDICUT1?paymentId=A1bc23");
+    expect(mocks.claimNickyPaymentRequest).toHaveBeenCalledWith(expect.anything(), "saved-id", 314900);
+    expect(mocks.createNickyPaymentRequest).toHaveBeenCalledWith(expect.objectContaining({
+      config, orderId: "saved-id", amountCents: 314900,
+      customerName: "Test Customer", customerEmail: "customer@example.test", packageSlug: "creator-pro",
+    }));
+    expect(mocks.saveNickyPaymentRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      id: "saved-id", requestId: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360", requestShortId: "A1bc23", assetId: "usd-fiat",
     }));
   });
 });

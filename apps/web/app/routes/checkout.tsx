@@ -25,19 +25,26 @@ import {
 import { isCheckoutDemoMode } from "../lib/checkout-demo.server";
 import {
   claimCryptomusInvoice,
+  claimNickyPaymentRequest,
   getLatestCustomerContact,
   getOwnedSubscription,
   getUnpaidSubscriptionForPackage,
   getUserBillingProfile,
+  hasNickySubscriptionSchema,
   isSameSiteMutation,
   readSubscriptionForm,
   saveCryptomusInvoice,
+  saveNickyPaymentRequest,
   saveUnpaidSubscription,
   type UserBillingProfile,
 } from "../lib/customer-subscriptions.server";
 import { createCryptomusInvoice, getCryptomusConfig } from "../lib/cryptomus.server";
 import { isActiveCryptomusInvoice } from "../lib/cryptomus";
+import { isNickyPaymentUrl } from "../lib/nicky";
+import { cancelNickyPaymentRequest, createNickyPaymentRequest, getNickyConfig } from "../lib/nicky.server";
+import { reconcileNickyPayment } from "../lib/nicky-orders.server";
 import { queueTelegramOrderNotice } from "../lib/telegram-notifications.server";
+import { scheduleApplicationErrorCapture } from "../lib/application-error-log.server";
 import {
   notifyOrderCreatedEvent,
   notifySubscriptionInvoiceSent,
@@ -60,13 +67,16 @@ type CheckoutActionData = {
   couponError?: string;
   couponPreview?: CouponPreview;
   demoResult?: "success";
+  demoProvider?: CryptoProvider;
   cardDemoResult?: "saved";
   cardFieldErrors?: CardBillingFieldErrors;
   cardValues?: CardBillingDetails;
+  paymentPending?: boolean;
 };
 type CouponAffiliate = { id: string; userId: string; code: string; commissionRateBps: number };
 type ResolvedCouponActionData = CheckoutActionData & { affiliate: CouponAffiliate | null };
 type PaymentOption = "crypto" | "card";
+type CryptoProvider = "cryptomus" | "nicky";
 const COUPON_UNAVAILABLE_NOTICE = "Coupons are temporarily unavailable. Remove the code to continue, or try again later.";
 const PAYMENT_UNAVAILABLE_NOTICE = "Cryptocurrency payment is temporarily unavailable. Please try again shortly.";
 const MANAGER_ASSIGNMENT_NOTICE = "Your project manager will be assigned after the payment is complete.";
@@ -134,6 +144,27 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
     throw redirect(`/checkout/${editingPackage.slug}${review.size ? `?${review}` : ""}`);
   }
   if (savedSubscription?.status === "paid") throw redirect("/dashboard/projects");
+  if (cardStep && savedSubscription?.paymentProvider === "nicky") {
+    throw redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${savedSubscription.id}`);
+  }
+
+  let nickyEnabled = false;
+  let cryptomusEnabled = false;
+  if (!demoMode && paymentStep && savedSubscription?.paymentProvider !== "cryptomus") {
+    try {
+      nickyEnabled = Boolean(getNickyConfig(context)) && await hasNickySubscriptionSchema(getDbFromContext(context));
+    } catch {
+      nickyEnabled = false;
+    }
+  }
+  if (!demoMode && paymentStep) {
+    try {
+      const config = getCryptomusConfig(context);
+      cryptomusEnabled = Boolean(config?.appUrl.startsWith("https://"));
+    } catch {
+      cryptomusEnabled = false;
+    }
+  }
 
   let billingProfile: UserBillingProfile | null = null;
   if (cardStep && !demoMode) {
@@ -175,10 +206,15 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
   const referral = demoMode ? null : await readAffiliateReferral(request, context);
   const referralSettings = referral ? await loadAffiliateProgram(getDbFromContext(context)) : null;
   const rememberedCode = referral && referralSettings && isReferralWithinWindow(referral, referralSettings.settings.attributionDays) ? referral.code : "";
+  const demoPreview = new URL(url.pathname, url.origin);
+  demoPreview.searchParams.set("step", "payment");
+  demoPreview.searchParams.set("demo", "1");
   return {
     editingPackage, total, addOns, coupon, couponCode,
-    paymentStep, cardStep, cardRequested, initialPaymentOption, billingProfile,
+    paymentStep, cardStep, cardRequested, initialPaymentOption, billingProfile, nickyEnabled, cryptomusEnabled,
     savedSubscription, demoMode,
+    demoPaymentHref: paymentStep && !demoMode && isCheckoutDemoMode(context, demoPreview.href)
+      ? `${demoPreview.pathname}${demoPreview.search}` : null,
     gatewayError: url.searchParams.get("gateway") === "unavailable",
     affiliateCode: normalizeMarketingCode(url.searchParams.get("ref") || savedSubscription?.affiliateCode || rememberedCode) || "",
   };
@@ -204,6 +240,12 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug) {
       return { error: "Choose a valid package before simulating payment." };
     }
+    const demoProvider = formData.get("cryptoProvider");
+    if (demoProvider === "nicky") {
+      if (formData.get("nickyDataConsent") !== "yes") return { error: "Confirm the Nicky consent step to continue the simulation." };
+      return { demoResult: "success", demoProvider };
+    }
+    if (demoProvider !== null && demoProvider !== "cryptomus") return { error: "Choose a supported crypto provider." };
     return { demoResult: "success" };
   }
   if (intent === "save-card-billing") {
@@ -231,7 +273,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     }
     const db = getDbFromContext(context);
     const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
-    if (!saved || saved.status !== "unpaid") {
+    if (!saved || saved.status !== "unpaid" || saved.paymentProvider === "nicky") {
       return { error: "This order could not be found or is already paid.", cardValues: validation.value };
     }
     try {
@@ -285,7 +327,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     }
     const db = getDbFromContext(context);
     const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
-    if (!saved || saved.status !== "unpaid") return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    if (!saved || saved.status !== "unpaid" || saved.paymentProvider === "nicky") return { error: PAYMENT_UNAVAILABLE_NOTICE };
     if (saved.cryptomusInvoiceUuid && isActiveCryptomusInvoice(saved.cryptomusPaymentUrl, saved.cryptomusInvoiceExpiresAt)) {
       return redirect(saved.cryptomusPaymentUrl!);
     }
@@ -295,7 +337,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     } catch {
       return { error: PAYMENT_UNAVAILABLE_NOTICE };
     }
-    if (!config) return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    if (!config?.appUrl.startsWith("https://")) return { error: PAYMENT_UNAVAILABLE_NOTICE };
     try {
       if (saved.paymentProvider !== "cryptomus") {
         const claimed = await claimCryptomusInvoice(db, saved.id, saved.amountCents);
@@ -336,6 +378,90 @@ export async function action({ request, url, params, context }: ActionFunctionAr
       return { error: "The crypto payment page could not be created. Please try again." };
     }
   }
+  if (intent === "create-nicky-payment-request" && demoMode) {
+    return Response.json({ error: "Live Nicky payments are disabled in demo mode." }, { status: 403 });
+  }
+  if (intent === "check-nicky-payment") {
+    if (demoMode) return Response.json({ error: PAYMENT_UNAVAILABLE_NOTICE }, { status: 403 });
+    const editingPackage = await getCheckoutPackage(params.slug, context);
+    if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug) return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    try {
+      const db = getDbFromContext(context);
+      const saved = await getOwnedSubscription(db, userId, String(formData.get("subscriptionId") || ""), editingPackage.slug);
+      if (!saved || saved.paymentProvider !== "nicky") return { error: PAYMENT_UNAVAILABLE_NOTICE };
+      if (saved.status === "paid") return redirect("/dashboard/projects");
+      const config = getNickyConfig(context);
+      if (!config) return { error: PAYMENT_UNAVAILABLE_NOTICE };
+      return await reconcileNickyPayment(db, context, config, saved)
+        ? redirect("/dashboard/projects")
+        : { paymentPending: true };
+    } catch (error) {
+      scheduleApplicationErrorCapture(context, request, error);
+      return { error: "EdiCut could not verify this payment. If you already sent it, check again before sending another payment." };
+    }
+  }
+  if (intent === "create-nicky-payment-request") {
+    const editingPackage = await getCheckoutPackage(params.slug, context);
+    const subscriptionId = String(formData.get("subscriptionId") || "");
+    if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug || !subscriptionId) {
+      return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    }
+    const db = getDbFromContext(context);
+    const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
+    if (!saved || saved.status !== "unpaid" || saved.paymentProvider === "cryptomus" || saved.amountCents < 1) {
+      return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    }
+    if (saved.paymentProvider === "nicky" && saved.nickyPaymentRequestId && isNickyPaymentUrl(saved.nickyPaymentUrl)) {
+      return redirect(saved.nickyPaymentUrl!);
+    }
+    if (formData.get("nickyDataConsent") !== "yes") {
+      return { error: "Confirm that Nicky can receive your name and email to identify this payment." };
+    }
+    try {
+      const config = getNickyConfig(context);
+      if (!config || !await hasNickySubscriptionSchema(db)) return { error: PAYMENT_UNAVAILABLE_NOTICE };
+      const billingProfile = await getUserBillingProfile(db, userId);
+      if (!billingProfile?.email) return { error: "Add a billing email to your profile before using Nicky." };
+      const claimedAt = await claimNickyPaymentRequest(db, saved.id, saved.amountCents);
+      if (!claimedAt) {
+        const latest = await getOwnedSubscription(db, userId, saved.id, editingPackage.slug);
+        if (latest?.status === "unpaid" && isNickyPaymentUrl(latest.nickyPaymentUrl)) return redirect(latest.nickyPaymentUrl);
+        return { error: "This order changed or its payment request is being prepared. Refresh the page to check its status." };
+      }
+      const createdPayment = await createNickyPaymentRequest({
+        config,
+        orderId: saved.id,
+        amountCents: saved.amountCents,
+        packageName: saved.planName || editingPackage.name,
+        customerName: billingProfile.fullName,
+        customerEmail: billingProfile.email,
+        packageSlug: editingPackage.slug,
+      });
+      const stored = await saveNickyPaymentRequest(db, {
+        id: saved.id,
+        claimedAt,
+        amountCents: saved.amountCents,
+        requestId: createdPayment.id,
+        requestShortId: createdPayment.shortId,
+        assetId: createdPayment.assetId,
+        paymentUrl: createdPayment.url,
+      });
+      if (!stored) {
+        const latest = await getOwnedSubscription(db, userId, saved.id, editingPackage.slug);
+        if (latest?.nickyPaymentRequestId === createdPayment.id && isNickyPaymentUrl(latest.nickyPaymentUrl)) return redirect(latest.nickyPaymentUrl);
+        await cancelNickyPaymentRequest({ config, requestShortId: createdPayment.shortId }).catch(() => false);
+        return { error: "The Nicky payment link was created but could not be saved. Contact support before paying." };
+      }
+      await runMailTask(context, () => notifySubscriptionInvoiceSent(db, context, {
+        subscriptionId: saved.id,
+        paymentUrl: createdPayment.url,
+      }));
+      return redirect(createdPayment.url);
+    } catch {
+      console.error("Nicky payment request creation failed");
+      return { error: "EdiCut could not confirm the Nicky payment link. Refresh this page to check for a saved link before retrying." };
+    }
+  }
   // Saving an unpaid selection never creates an editing order or records payment.
   if (intent !== "validate-coupon" && intent !== "start-checkout") return Response.json({ error: PAYMENT_UNAVAILABLE_NOTICE }, { status: 503 });
   const code = String(formData.get("couponCode") || "").trim();
@@ -359,7 +485,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     try {
       const db = getDbFromContext(context);
       const existing = await getUnpaidSubscriptionForPackage(db, userId, editingPackage.slug);
-      if (existing?.paymentProvider === "cryptomus") {
+      if (existing?.paymentProvider === "cryptomus" || existing?.paymentProvider === "nicky") {
         return redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${existing.id}`);
       }
       const referral = await readAffiliateReferral(request, context);
@@ -415,7 +541,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
     } catch {
       try {
         const latest = await getUnpaidSubscriptionForPackage(getDbFromContext(context), userId, editingPackage.slug);
-        if (latest?.paymentProvider === "cryptomus") {
+        if (latest?.paymentProvider === "cryptomus" || latest?.paymentProvider === "nicky") {
           return redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${latest.id}`);
         }
       } catch {
@@ -430,7 +556,7 @@ export async function action({ request, url, params, context }: ActionFunctionAr
 
 export default function CheckoutRoute() {
   const { editingPackage, paymentStep, cardStep, cardRequested, couponCode, addOns, savedSubscription } = useLoaderData<typeof loader>();
-  return <CheckoutContent key={`${editingPackage.slug}:${savedSubscription?.id ?? ""}:${savedSubscription?.manualPaymentUrl ?? ""}:${paymentStep}:${cardStep}:${cardRequested}:${couponCode}:${addOns.map(item => item.id).join(",")}`} />;
+  return <CheckoutContent key={`${editingPackage.slug}:${savedSubscription?.id ?? ""}:${savedSubscription?.manualPaymentUrl ?? ""}:${savedSubscription?.nickyPaymentUrl ?? ""}:${paymentStep}:${cardStep}:${cardRequested}:${couponCode}:${addOns.map(item => item.id).join(",")}`} />;
 }
 
 function CheckoutContent() {
@@ -448,6 +574,9 @@ function CheckoutContent() {
     savedSubscription,
     gatewayError,
     demoMode,
+    nickyEnabled,
+    cryptomusEnabled,
+    demoPaymentHref,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const location = useLocation();
@@ -459,6 +588,9 @@ function CheckoutContent() {
   const [couponRequestCode, setCouponRequestCode] = useState("");
   const [selectedAddOnIds, setSelectedAddOnIds] = useState(initialAddOns.map(item => item.id));
   const [paymentOption, setPaymentOption] = useState<PaymentOption>(initialPaymentOption);
+  const lockedProvider = savedSubscription?.paymentProvider === "nicky" || savedSubscription?.paymentProvider === "cryptomus"
+    ? savedSubscription.paymentProvider : null;
+  const [chosenProvider, setChosenProvider] = useState<CryptoProvider>(() => lockedProvider ?? (nickyEnabled && !cryptomusEnabled ? "nicky" : "cryptomus"));
   const addOns = paymentStep ? initialAddOns : selectedPackageAddOns(selectedAddOnIds, editingPackage.packageType, editingPackage.slug);
   const addOnCents = packageAddOnTotal(addOns);
   const subtotalCents = paymentStep && savedSubscription ? savedSubscription.subtotalCents : Math.round(editingPackage.basePrice * 100) + addOnCents;
@@ -500,10 +632,22 @@ function CheckoutContent() {
   const cardHref = `/checkout/${editingPackage.slug}?${cardStepQuery}`;
 
   const includedTeam = getIncludedPackageStaffing(editingPackage);
+  const nickyOrder = savedSubscription?.paymentProvider === "nicky";
+  const cryptoProvider = lockedProvider ?? chosenProvider;
+  const nickyCheckout = paymentStep && cryptoProvider === "nicky";
+  const hasActiveNicky = Boolean(
+    savedSubscription?.paymentProvider === "nicky" && savedSubscription.nickyPaymentRequestId
+      && isNickyPaymentUrl(savedSubscription.nickyPaymentUrl),
+  );
+  const nickyPaymentReported = new URLSearchParams(location.search).get("payment") === "reported";
   const hasActiveCryptomus = Boolean(
     savedSubscription?.cryptomusInvoiceUuid &&
     isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt),
   );
+  const canUseCryptomus = demoMode || (lockedProvider !== "nicky" && (cryptomusEnabled || hasActiveCryptomus));
+  const canUseNicky = demoMode || (lockedProvider !== "cryptomus" && nickyEnabled && !savedSubscription?.manualPaymentUrl);
+  const selectedProviderAvailable = nickyCheckout ? canUseNicky : canUseCryptomus;
+  const demoSucceeded = actionData?.demoResult === "success" && (actionData.demoProvider ?? "cryptomus") === cryptoProvider;
 
   const cardValues: CardBillingDetails = {
     fullName: actionData?.cardValues?.fullName ?? billingProfile?.fullName ?? "",
@@ -521,7 +665,7 @@ function CheckoutContent() {
   const formIntent = cardStep
     ? "save-card-billing"
     : paymentStep
-      ? demoMode ? "simulate-demo-payment" : "create-cryptomus-invoice"
+      ? demoMode ? "simulate-demo-payment" : hasActiveNicky ? "check-nicky-payment" : nickyCheckout ? "create-nicky-payment-request" : "create-cryptomus-invoice"
       : "start-checkout";
 
   function applyCoupon() {
@@ -861,16 +1005,15 @@ function CheckoutContent() {
                 <section className="neo-surface checkout-panel rounded-2xl p-4 sm:rounded-3xl sm:p-6" aria-labelledby="payment-title">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 id="payment-title" className="text-lg font-black neo-ink sm:text-xl">{demoMode ? "Demo payment" : "Payment method"}</h2>
-                    <span className="neo-section-label">2 options</span>
                   </div>
 
-                  {demoMode && actionData?.demoResult === "success" ? (
+                  {demoMode && demoSucceeded ? (
                     <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
-                      Demo payment succeeded. No real payment was recorded.
+                      {nickyCheckout ? "Nicky demo payment succeeded." : "Demo payment succeeded."} No real payment was recorded.
                     </p>
                   ) : null}
 
-                  <fieldset className="checkout-methods" aria-label="Choose payment method">
+                  {!nickyOrder ? <fieldset className="checkout-methods" aria-label="Choose payment method">
                     <legend className="sr-only">Choose a payment option</legend>
 
                     <label className="checkout-method" data-selected={paymentOption === "crypto"}>
@@ -889,10 +1032,10 @@ function CheckoutContent() {
                         <div className="checkout-method__copy">
                           <div className="checkout-method__title-row">
                             <h3 className="checkout-method__title">Pay with Crypto</h3>
-                            <span className="checkout-method__badge">Cryptomus</span>
+                            <span className="checkout-method__badge">Cryptomus / Nicky</span>
                           </div>
                           <p className="checkout-method__description">
-                            Instant crypto checkout on Cryptomus. Page stays valid for 1 hour.
+                            Choose a provider below, then select a coin and network on its payment page.
                           </p>
                         </div>
                         <span className="checkout-method__check" aria-hidden="true">
@@ -900,7 +1043,7 @@ function CheckoutContent() {
                         </span>
                       </div>
                       {paymentOption === "crypto" && gatewayError ? (
-                        <p id="gateway-notice" role="status" className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">Cryptomus setup is still being completed. Try again later.</p>
+                        <p id="gateway-notice" role="status" className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">Crypto checkout setup is still being completed. Try again later.</p>
                       ) : null}
                     </label>
 
@@ -931,10 +1074,28 @@ function CheckoutContent() {
                         </span>
                       </div>
                     </label>
-                  </fieldset>
+                  </fieldset> : null}
+
+                  {paymentOption === "crypto" || nickyOrder ? (
+                    <fieldset className="mt-4 grid gap-2" aria-describedby={lockedProvider ? "checkout-provider-lock" : undefined}>
+                      <legend className="mb-2 text-sm font-bold neo-ink">Crypto payment provider</legend>
+                      {([
+                        { id: "cryptomus", label: "Cryptomus", available: canUseCryptomus },
+                        { id: "nicky", label: "Nicky", available: canUseNicky },
+                      ] as const).map(({ id, label, available }) => (
+                        <label key={id} className="flex min-h-11 items-center gap-3 rounded-xl border neo-line px-3 py-2 text-sm neo-ink">
+                          <input type="radio" name="cryptoProvider" value={id} checked={cryptoProvider === id}
+                            onChange={() => setChosenProvider(id)} disabled={!available || Boolean(lockedProvider)} className="size-4 shrink-0 accent-violet-600" />
+                          <span className="font-bold">{label}</span>
+                          {!available && lockedProvider !== id ? <span className="ml-auto text-xs neo-muted">{lockedProvider ? "Unavailable for this order" : "Setup pending"}</span> : null}
+                        </label>
+                      ))}
+                      {lockedProvider ? <p id="checkout-provider-lock" className="text-xs neo-muted">This order is linked to {nickyOrder ? "Nicky" : "Cryptomus"}. Choose a provider when starting a new order.</p> : null}
+                    </fieldset>
+                  ) : null}
 
                   <div className="mt-auto pt-4">
-                    {paymentOption === "card" ? (
+                    {paymentOption === "card" && !nickyOrder ? (
                       <>
                         {savedSubscription?.manualPaymentUrl && savedSubscription.status === "unpaid" ? (
                           <a href={savedSubscription.manualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
@@ -952,24 +1113,49 @@ function CheckoutContent() {
                         </p>
                       </>
                     ) : demoMode ? (
-                      <button type="submit" disabled={saving} className="checkout-cta-primary">
-                        <Check size={16} aria-hidden="true" /> {saving ? "Simulating…" : actionData?.demoResult === "success" ? "Simulate again" : "Simulate successful payment"}
-                      </button>
+                      <>
+                        {nickyCheckout ? <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border neo-line px-3 py-2 text-sm leading-5 neo-ink">
+                          <input type="checkbox" name="nickyDataConsent" value="yes" required className="size-[18px] shrink-0 accent-violet-600" />
+                          <span>I agree to the demo consent step. The simulation does not share my information with Nicky.</span>
+                        </label> : null}
+                        <button type="submit" disabled={saving} className="checkout-cta-primary">
+                          <Check size={16} aria-hidden="true" /> {saving ? "Simulating…" : nickyCheckout ? "Simulate Nicky payment" : demoSucceeded ? "Simulate again" : "Simulate successful payment"}
+                        </button>
+                      </>
                     ) : (
                       <>
-                        {hasActiveCryptomus ? (
+                        {nickyCheckout && nickyEnabled && !hasActiveNicky ? (
+                          <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border neo-line px-3 py-2 text-sm leading-5 neo-ink">
+                            <input type="checkbox" name="nickyDataConsent" value="yes" required className="size-[18px] shrink-0 accent-violet-600" />
+                            <span>I agree to share my EdiCut profile name and billing email with Nicky to identify this payment.</span>
+                          </label>
+                        ) : null}
+                        {!selectedProviderAvailable ? (
+                          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{nickyCheckout ? "Nicky" : "Cryptomus"} needs a public HTTPS checkout and working provider settings. {lockedProvider ? "If you already sent a payment, check its status before paying again." : "Choose an available payment option."}</p>
+                        ) : hasActiveNicky ? (
+                          <div className="grid gap-3">
+                            {actionData?.paymentPending || nickyPaymentReported ? (
+                              <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">EdiCut is waiting for Nicky to confirm your payment. You can check its status below.</p>
+                            ) : null}
+                            {!nickyPaymentReported ? <a href={savedSubscription!.nickyPaymentUrl!} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
+                              <Wallet size={16} aria-hidden="true" /> Open Nicky payment <ArrowRight size={16} aria-hidden="true" />
+                            </a> : null}
+                            <button type="submit" disabled={saving} className="min-h-11 rounded-xl border neo-line px-4 text-sm font-bold neo-ink focus-visible:outline-2 focus-visible:outline-primary">{saving ? "Checking…" : "Check payment status"}</button>
+                          </div>
+                        ) : hasActiveCryptomus ? (
                           <a href={savedSubscription!.cryptomusPaymentUrl!} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
                             <Wallet size={16} aria-hidden="true" /> Open Cryptomus payment <ArrowRight size={16} aria-hidden="true" />
                           </a>
                         ) : (
                           <button type="submit" disabled={saving || savedSubscription?.status !== "unpaid"} className="checkout-cta-primary">
-                            <Wallet size={16} aria-hidden="true" /> {saving ? "Preparing…" : savedSubscription?.cryptomusInvoiceUuid ? `Renew ${formatUsd(amountCents)} on Cryptomus` : `Pay ${formatUsd(amountCents)} on Cryptomus`} <ArrowRight size={16} aria-hidden="true" />
+                            <Wallet size={16} aria-hidden="true" /> {saving ? "Preparing…" : nickyCheckout ? `Pay ${formatUsd(amountCents)} on Nicky` : savedSubscription?.cryptomusInvoiceUuid ? `Renew ${formatUsd(amountCents)} on Cryptomus` : `Pay ${formatUsd(amountCents)} on Cryptomus`} <ArrowRight size={16} aria-hidden="true" />
                           </button>
                         )}
-                        <p className="mt-2.5 text-center text-xs neo-muted">Hosted securely by Cryptomus.</p>
+                        {selectedProviderAvailable ? <p className="mt-2.5 text-center text-xs neo-muted">Hosted securely by {nickyCheckout ? "Nicky" : "Cryptomus"}.</p> : null}
                       </>
                     )}
                   </div>
+                  {demoPaymentHref ? <Link to={demoPaymentHref} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-bold neo-ink underline underline-offset-4">Test both providers in demo checkout</Link> : null}
                 </section>
               )}
             </>

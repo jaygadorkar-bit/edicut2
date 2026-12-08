@@ -1,10 +1,12 @@
-import { and, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
-import { customerSubscriptions as subscriptions, users } from "@edicut/db/schema";
+import { and, desc, eq, getTableColumns, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { pgTable } from "drizzle-orm/pg-core";
+import { customerSubscriptionBaseColumns, customerSubscriptions as subscriptions, users } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
 import { hasReturnedRows } from "./db.server";
 import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import { savedPackageAddOns } from "./package-addons";
 import { resolveCountryCode } from "./checkout-contact";
+import { isNickyPaymentUrl } from "./nicky";
 
 export type CustomerSubscription = typeof subscriptions.$inferSelect;
 export type SubscriptionPaymentFilter = "paid" | "unpaid";
@@ -14,6 +16,26 @@ export type SubscriptionInput = Pick<typeof subscriptions.$inferInsert, "ownerId
   purchaseType: "single" | "monthly";
 };
 const visible = isNull(subscriptions.deletedAt);
+const baseSubscriptions = pgTable("customer_subscriptions", customerSubscriptionBaseColumns());
+
+// Postgres resolves all named columns before running a query. Reading the
+// optional fields through the row allows both schema versions during rollout.
+const nickyFields = {
+  nickyPaymentRequestId: sql<string | null>`CASE WHEN ${subscriptions.paymentProvider} = 'nicky' THEN to_jsonb(${subscriptions})->>'nicky_payment_request_id' END`,
+  nickyPaymentRequestShortId: sql<string | null>`CASE WHEN ${subscriptions.paymentProvider} = 'nicky' THEN to_jsonb(${subscriptions})->>'nicky_payment_request_short_id' END`,
+  nickyAssetId: sql<string | null>`CASE WHEN ${subscriptions.paymentProvider} = 'nicky' THEN to_jsonb(${subscriptions})->>'nicky_asset_id' END`,
+  nickyPaymentUrl: sql<string | null>`CASE WHEN ${subscriptions.paymentProvider} = 'nicky' THEN to_jsonb(${subscriptions})->>'nicky_payment_url' END`,
+};
+const subscriptionFields = { ...getTableColumns(baseSubscriptions), ...nickyFields };
+
+export async function hasNickySubscriptionSchema(db: DatabaseClient) {
+  const rows = await db.execute<{ ready: boolean }>(sql`
+    SELECT count(*) = 4 AS ready FROM pg_attribute
+    WHERE attrelid = to_regclass('customer_subscriptions') AND attnum > 0 AND NOT attisdropped
+      AND attname IN ('nicky_payment_request_id', 'nicky_payment_request_short_id', 'nicky_asset_id', 'nicky_payment_url')
+  `);
+  return rows[0]?.ready === true;
+}
 
 export function isMissingCustomerSubscriptionSchema(error: unknown) {
   const seen = new Set<object>();
@@ -50,27 +72,44 @@ export async function saveUnpaidSubscription(db: DatabaseClient, input: Subscrip
   };
   if (country !== undefined && country !== null) updateSet.country = country;
   if (phone !== undefined && phone !== null) updateSet.phone = phone;
-  const [saved] = await db.insert(subscriptions).values(input).onConflictDoUpdate({
+  const [saved] = await db.insert(baseSubscriptions).values(input).onConflictDoUpdate({
     target: [subscriptions.ownerId, subscriptions.packageSlug],
     targetWhere: sql`${subscriptions.status} = 'unpaid' AND ${subscriptions.deletedAt} IS NULL`,
     set: updateSet,
     setWhere: isNull(subscriptions.paymentProvider),
-  }).returning();
-  if (!saved) throw new Error("Cryptomus checkout is already in progress.");
+  }).returning(getTableColumns(baseSubscriptions));
+  if (!saved) throw new Error("A payment request is already in progress.");
   return saved;
 }
 
 export async function getOwnedSubscription(db: DatabaseClient, ownerId: string, id: string, packageSlug: string) {
   if (!isWorkspaceRecordId(id)) return null;
-  const [record] = await db.select().from(subscriptions).where(and(
+  const [record] = await db.select(subscriptionFields).from(baseSubscriptions).where(and(
     eq(subscriptions.id, id), eq(subscriptions.ownerId, ownerId), eq(subscriptions.packageSlug, packageSlug), visible,
   )).limit(1);
   return record ?? null;
 }
 
+export async function getOwnedUnpaidSubscriptionById(db: DatabaseClient, ownerId: string, id: string) {
+  if (!isWorkspaceRecordId(id)) return null;
+  const [record] = await db.select(subscriptionFields).from(baseSubscriptions).where(and(
+    eq(subscriptions.id, id), eq(subscriptions.ownerId, ownerId), eq(subscriptions.status, "unpaid"), visible,
+  )).limit(1);
+  return record ?? null;
+}
+
 export async function getUnpaidSubscriptionForPackage(db: DatabaseClient, ownerId: string, packageSlug: string) {
-  const [record] = await db.select().from(subscriptions).where(and(
+  const [record] = await db.select({ id: subscriptions.id, paymentProvider: subscriptions.paymentProvider }).from(subscriptions).where(and(
     eq(subscriptions.ownerId, ownerId), eq(subscriptions.packageSlug, packageSlug),
+    eq(subscriptions.status, "unpaid"), visible,
+  )).limit(1);
+  return record ?? null;
+}
+
+export async function getUnpaidSubscriptionByNickyRequestId(db: DatabaseClient, requestId: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)) return null;
+  const [record] = await db.select().from(subscriptions).where(and(
+    eq(subscriptions.nickyPaymentRequestId, requestId), eq(subscriptions.paymentProvider, "nicky"),
     eq(subscriptions.status, "unpaid"), visible,
   )).limit(1);
   return record ?? null;
@@ -122,8 +161,64 @@ export async function saveCryptomusInvoice(db: DatabaseClient, input: {
   return hasReturnedRows(result);
 }
 
+export async function claimNickyPaymentRequest(db: DatabaseClient, id: string, amountCents: number) {
+  if (!isWorkspaceRecordId(id) || !Number.isSafeInteger(amountCents) || amountCents < 1) return null;
+  const now = new Date();
+  const recoverableClaim = and(
+    eq(subscriptions.paymentProvider, "nicky"),
+    isNull(subscriptions.nickyPaymentRequestId),
+    isNull(subscriptions.nickyPaymentRequestShortId),
+    isNull(subscriptions.nickyAssetId),
+    isNull(subscriptions.nickyPaymentUrl),
+    lte(subscriptions.updatedAt, new Date(Date.now() - 10 * 60 * 1000)),
+  );
+  const result = await db.update(subscriptions).set({
+    paymentProvider: "nicky",
+    manualPaymentUrl: null,
+    manualPaymentLinkUpdatedAt: null,
+    manualPaymentEmailSentAt: null,
+    updatedAt: now,
+  }).where(and(
+    eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), eq(subscriptions.amountCents, amountCents),
+    eq(subscriptions.currency, "USD"), isNull(subscriptions.manualPaymentUrl), visible,
+    or(
+      and(isNull(subscriptions.paymentProvider), isNull(subscriptions.cryptomusInvoiceUuid), isNull(subscriptions.nickyPaymentRequestId)),
+      recoverableClaim,
+    ),
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result) ? now : null;
+}
+
+export async function saveNickyPaymentRequest(db: DatabaseClient, input: {
+  id: string;
+  claimedAt: Date;
+  amountCents: number;
+  requestId: string;
+  requestShortId: string;
+  assetId: string;
+  paymentUrl: string;
+}) {
+  const { id, claimedAt, amountCents, requestId, requestShortId, assetId, paymentUrl } = input;
+  if (!isWorkspaceRecordId(id) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)
+    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !/^[a-z0-9_-]{1,64}$/iu.test(assetId)
+    || !Number.isSafeInteger(amountCents) || amountCents < 1 || !isNickyPaymentUrl(paymentUrl)) return false;
+  const result = await db.update(subscriptions).set({
+    nickyPaymentRequestId: requestId,
+    nickyPaymentRequestShortId: requestShortId,
+    nickyAssetId: assetId,
+    nickyPaymentUrl: paymentUrl,
+    updatedAt: new Date(),
+  }).where(and(
+    eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), eq(subscriptions.amountCents, amountCents),
+    eq(subscriptions.paymentProvider, "nicky"), eq(subscriptions.updatedAt, claimedAt), visible,
+    isNull(subscriptions.nickyPaymentRequestId), isNull(subscriptions.nickyPaymentRequestShortId),
+    isNull(subscriptions.nickyAssetId), isNull(subscriptions.nickyPaymentUrl),
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
+}
+
 export function listCustomerSubscriptions(db: DatabaseClient, ownerId: string, page = 1, eventId?: string) {
-  return db.select().from(subscriptions).where(and(eq(subscriptions.ownerId, ownerId), visible, eventId ? eq(subscriptions.id, eventId) : undefined))
+  return db.select(subscriptionFields).from(baseSubscriptions).where(and(eq(subscriptions.ownerId, ownerId), visible, eventId ? eq(subscriptions.id, eventId) : undefined))
     .orderBy(desc(subscriptions.createdAt), desc(subscriptions.id)).limit(26).offset((page - 1) * 25);
 }
 
@@ -170,7 +265,7 @@ export function listAdminSubscriptions(db: DatabaseClient, page = 1, status: Adm
   const order = status === "trash"
     ? [desc(subscriptions.deletedAt), desc(subscriptions.createdAt), desc(subscriptions.id)]
     : [desc(subscriptions.createdAt), desc(subscriptions.id)];
-  return db.select({ subscription: subscriptions, name: users.name, email: users.email,
+  return db.select({ subscription: subscriptionFields, name: users.name, email: users.email,
     billingEmail: users.billingEmail, accountCountry: users.country, accountPhone: users.phone, address: users.address, zipCode: users.zipCode,
     isClient: sql<boolean>`${users.role} IN ('user','customer') AND ${users.deletedAt} IS NULL`,
   }).from(subscriptions)
@@ -183,7 +278,7 @@ export function listAdminSubscriptions(db: DatabaseClient, page = 1, status: Adm
 export async function getAdminSubscriptionOrderForInvoiceEmail(db: DatabaseClient, id: string) {
   if (!isWorkspaceRecordId(id)) return null;
   const [row] = await db.select({
-    subscription: subscriptions,
+    subscription: subscriptionFields,
     name: users.name,
     email: users.email,
     billingEmail: users.billingEmail,
@@ -255,7 +350,7 @@ export async function markManualPaymentEmailSent(db: DatabaseClient, id: string)
 }
 
 export function listAdminSubscriptionsForExport(db: DatabaseClient, status: SubscriptionPaymentFilter | "all" = "all") {
-  return db.select({ subscription: subscriptions, name: users.name, email: users.email }).from(subscriptions)
+  return db.select({ subscription: subscriptionFields, name: users.name, email: users.email }).from(subscriptions)
     .innerJoin(users, eq(subscriptions.ownerId, users.id))
     .where(status === "all" ? visible : and(visible, eq(subscriptions.status, status)))
     .orderBy(desc(subscriptions.createdAt), desc(subscriptions.id));
@@ -286,7 +381,7 @@ export function adminSubscriptionsCsv(rows: AdminSubscriptionExportRow[]) {
   return `\uFEFF${[columns, ...records].map(row => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
-export async function deleteUnpaidSubscription(db: DatabaseClient, ownerId: string, id: string) {
+export async function deleteUnpaidSubscription(db: DatabaseClient, ownerId: string, id: string, cancelledNickyRequestShortId?: string) {
   if (!isWorkspaceRecordId(id)) return false;
   const expiredCryptomus = and(
     eq(subscriptions.paymentProvider, "cryptomus"),
@@ -295,9 +390,20 @@ export async function deleteUnpaidSubscription(db: DatabaseClient, ownerId: stri
       and(isNull(subscriptions.cryptomusInvoiceExpiresAt), lte(subscriptions.updatedAt, new Date(Date.now() - 12 * 60 * 60 * 1000))),
     ),
   );
+  const cancelledNicky = cancelledNickyRequestShortId && /^[a-z0-9]{3,32}$/iu.test(cancelledNickyRequestShortId)
+    ? and(
+      eq(subscriptions.paymentProvider, "nicky"),
+      eq(subscriptions.nickyPaymentRequestShortId, cancelledNickyRequestShortId),
+      isNotNull(subscriptions.nickyPaymentRequestId),
+    )
+    : undefined;
+  const staleNickyClaim = and(
+    eq(subscriptions.paymentProvider, "nicky"), isNull(nickyFields.nickyPaymentRequestId),
+    lte(subscriptions.updatedAt, new Date(Date.now() - 10 * 60 * 1000)),
+  );
   const result = await db.update(subscriptions).set({ deletedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(subscriptions.id, id), eq(subscriptions.ownerId, ownerId), eq(subscriptions.status, "unpaid"), or(isNull(subscriptions.paymentProvider), expiredCryptomus), visible))
-    .returning();
+    .where(and(eq(subscriptions.id, id), eq(subscriptions.ownerId, ownerId), eq(subscriptions.status, "unpaid"), or(isNull(subscriptions.paymentProvider), expiredCryptomus, cancelledNicky, staleNickyClaim), visible))
+    .returning({ id: subscriptions.id });
   return hasReturnedRows(result);
 }
 
@@ -307,7 +413,7 @@ export async function markSubscriptionPaid(db: DatabaseClient, id: string, admin
   // Compare at millisecond precision because JS Dates cannot retain Postgres's
   // microseconds. This guard prevents confirming a changed contact/price record.
   const unchanged = sql`date_trunc('milliseconds', ${subscriptions.updatedAt}) = ${expected.toISOString()}::timestamptz`;
-  const [record] = await db.select().from(subscriptions).where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), unchanged, visible)).limit(1);
+  const [record] = await db.select({ couponCode: subscriptions.couponCode }).from(subscriptions).where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), unchanged, visible)).limit(1);
   if (!record) return false;
   if (record.couponCode) {
     // Redeem and record payment in one statement. A failed status transition or
@@ -331,7 +437,7 @@ export async function markSubscriptionPaid(db: DatabaseClient, id: string, admin
   }
   const result = await db.update(subscriptions).set({ status: "paid", paidAt: new Date(), paidBy: adminId, updatedAt: new Date() })
     .where(and(eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), isNull(subscriptions.couponCode), unchanged, visible))
-    .returning();
+    .returning({ id: subscriptions.id });
   return hasReturnedRows(result);
 }
 
@@ -343,7 +449,7 @@ export async function markSubscriptionPaidByCryptomus(db: DatabaseClient, input:
   const { id, invoiceUuid, amountCents } = input;
   if (!isWorkspaceRecordId(id) || !/^[0-9a-f-]{36}$/iu.test(invoiceUuid)
     || !Number.isSafeInteger(amountCents) || amountCents < 1) return false;
-  const [record] = await db.select().from(subscriptions).where(and(
+  const [record] = await db.select({ couponCode: subscriptions.couponCode }).from(subscriptions).where(and(
     eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), visible,
     eq(subscriptions.paymentProvider, "cryptomus"), eq(subscriptions.cryptomusInvoiceUuid, invoiceUuid),
     eq(subscriptions.amountCents, amountCents),
@@ -374,6 +480,52 @@ export async function markSubscriptionPaidByCryptomus(db: DatabaseClient, input:
       eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), visible,
       eq(subscriptions.paymentProvider, "cryptomus"), eq(subscriptions.cryptomusInvoiceUuid, invoiceUuid),
       eq(subscriptions.amountCents, amountCents), isNull(subscriptions.couponCode),
+    )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
+}
+
+export async function markSubscriptionPaidByNicky(db: DatabaseClient, input: {
+  id: string;
+  requestId: string;
+  requestShortId: string;
+  assetId: string;
+  amountCents: number;
+}) {
+  const { id, requestId, requestShortId, assetId, amountCents } = input;
+  if (!isWorkspaceRecordId(id) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)
+    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !/^[a-z0-9_-]{1,64}$/iu.test(assetId)
+    || !Number.isSafeInteger(amountCents) || amountCents < 1) return false;
+  const [record] = await db.select().from(subscriptions).where(and(
+    eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), visible,
+    eq(subscriptions.paymentProvider, "nicky"), eq(subscriptions.nickyPaymentRequestId, requestId),
+    eq(subscriptions.nickyPaymentRequestShortId, requestShortId), eq(subscriptions.nickyAssetId, assetId),
+    eq(subscriptions.amountCents, amountCents),
+  )).limit(1);
+  if (!record) return false;
+
+  if (record.couponCode) {
+    const result = await db.execute(sql`
+      WITH target AS MATERIALIZED (
+        SELECT * FROM customer_subscriptions WHERE id = ${id} AND status = 'unpaid' AND deleted_at IS NULL
+          AND payment_provider = 'nicky' AND nicky_payment_request_id = ${requestId}
+          AND nicky_payment_request_short_id = ${requestShortId} AND nicky_asset_id = ${assetId}
+          AND amount_cents = ${amountCents} AND currency = 'USD' FOR UPDATE
+      ), redeemed AS (
+        -- The customer has already paid the saved price. Later coupon edits
+        -- affect new quotes and must not leave those funds unrecorded.
+        UPDATE marketing_coupons c SET redemption_count = c.redemption_count + 1, updated_at = now()
+        FROM target t WHERE c.code = t.coupon_code
+      ) UPDATE customer_subscriptions s SET status = 'paid', paid_at = now(), paid_by = NULL, updated_at = now()
+        FROM target t WHERE s.id = t.id RETURNING s.id
+    `);
+    return hasReturnedRows(result);
+  }
+  const result = await db.update(subscriptions).set({ status: "paid", paidAt: new Date(), paidBy: null, updatedAt: new Date() })
+    .where(and(
+      eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), visible,
+      eq(subscriptions.paymentProvider, "nicky"), eq(subscriptions.nickyPaymentRequestId, requestId),
+      eq(subscriptions.nickyPaymentRequestShortId, requestShortId), eq(subscriptions.nickyAssetId, assetId),
+      eq(subscriptions.amountCents, amountCents), eq(subscriptions.currency, "USD"), isNull(subscriptions.couponCode),
     )).returning({ id: subscriptions.id });
   return hasReturnedRows(result);
 }
@@ -411,9 +563,12 @@ export async function markSubscriptionUnpaid(db: DatabaseClient, id: string, exp
   return hasReturnedRows(result);
 }
 
-export async function deleteAdminSubscription(db: DatabaseClient, id: string, expectedUpdatedAt: string) {
+export async function deleteAdminSubscription(db: DatabaseClient, id: string, expectedUpdatedAt: string, cancelledNickyRequestShortId?: string) {
   const expected = new Date(expectedUpdatedAt);
   if (!isWorkspaceRecordId(id) || Number.isNaN(expected.valueOf()) || expected.toISOString() !== expectedUpdatedAt) return false;
+  const safeCancelledNickyShortId = cancelledNickyRequestShortId && /^[a-z0-9]{3,32}$/iu.test(cancelledNickyRequestShortId)
+    ? cancelledNickyRequestShortId
+    : null;
   // Keep the record in Trash for restore/audit history and allow expired
   // unpaid Cryptomus invoices to be trashed too. Paid coupon redemptions
   // are released only when the soft delete can safely remove customer access.
@@ -426,6 +581,11 @@ export async function deleteAdminSubscription(db: DatabaseClient, id: string, ex
             s.status = 'unpaid' AND s.payment_provider = 'cryptomus' AND (
               s.cryptomus_invoice_expires_at <= now()
               OR (s.cryptomus_invoice_expires_at IS NULL AND s.updated_at <= now() - interval '12 hours')
+            )
+          ) OR (
+            s.status = 'unpaid' AND s.payment_provider = 'nicky' AND (
+              (to_jsonb(s)->>'nicky_payment_request_short_id' = ${safeCancelledNickyShortId})
+              OR (to_jsonb(s)->>'nicky_payment_request_id' IS NULL AND s.updated_at <= now() - interval '10 minutes')
             )
           )
         )
@@ -473,8 +633,9 @@ export async function restoreAdminSubscription(db: DatabaseClient, id: string, e
   try {
     const result = await db.execute(sql`
       WITH target AS MATERIALIZED (
-        SELECT s.id, s.owner_id, s.package_slug FROM customer_subscriptions s
+      SELECT s.id, s.owner_id, s.package_slug FROM customer_subscriptions s
         WHERE s.id = ${id} AND s.deleted_at IS NOT NULL AND s.status = 'unpaid'
+          AND s.payment_provider IS DISTINCT FROM 'nicky'
           AND date_trunc('milliseconds', s.updated_at) = ${expected.toISOString()}::timestamptz
         FOR UPDATE OF s
       ), changed AS (
@@ -494,12 +655,12 @@ export async function restoreAdminSubscription(db: DatabaseClient, id: string, e
     `);
     if (hasReturnedRows(result)) return "restored";
     const [existing] = await db
-      .select({ id: subscriptions.id, deletedAt: subscriptions.deletedAt, updatedAt: subscriptions.updatedAt })
+      .select({ id: subscriptions.id, deletedAt: subscriptions.deletedAt, updatedAt: subscriptions.updatedAt, paymentProvider: subscriptions.paymentProvider })
       .from(subscriptions)
       .where(eq(subscriptions.id, id))
       .limit(1);
     if (
-      existing?.deletedAt &&
+      existing?.deletedAt && existing.paymentProvider !== "nicky" &&
       new Date(existing.updatedAt).getTime() === expected.getTime()
     ) {
       return "conflict";

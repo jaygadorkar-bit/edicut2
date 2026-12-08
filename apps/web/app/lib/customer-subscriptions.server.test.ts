@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { SQL } from "drizzle-orm";
-import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
+import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionByNickyRequestId, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionPaidByNicky, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
 import { CHECKOUT_COUNTRIES, countryName, resolveCountryCode, validateCheckoutContact } from "./checkout-contact";
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -107,10 +107,28 @@ describe("subscription persistence protections", () => {
     expect(await deleteUnpaidSubscription(db, owner, id)).toBe(true);
     const compiled = query(chain.where.mock.calls[0][0]);
     expect(compiled.params.slice(0, 4)).toEqual([id, owner, "unpaid", "cryptomus"]);
-    expect(compiled.params.slice(4)).toHaveLength(2);
+    expect(compiled.params).toContain("nicky");
     expect(compiled.sql).toContain('"cryptomus_invoice_expires_at"');
     expect(compiled.sql).toContain('"updated_at" <=');
+    expect(compiled.sql).toContain("->>'nicky_payment_request_id' END is null");
     expect(chain.set.mock.calls[0][0].deletedAt).toBeInstanceOf(Date);
+  });
+  it("removes an active Nicky order only when its saved request short ID was canceled", async () => {
+    const { db, chain } = fakeDb([{ id }]);
+    expect(await deleteUnpaidSubscription(db, owner, id, "A1bc23")).toBe(true);
+    const compiled = query(chain.where.mock.calls[0][0]);
+    expect(compiled.params).toContain("A1bc23");
+    expect(compiled.sql).toContain('"nicky_payment_request_short_id"');
+    expect(compiled.sql).toContain('"nicky_payment_request_id" is not null');
+  });
+  it("looks up webhook requests only by a valid Nicky ID and unpaid visible order", async () => {
+    const { db, chain } = fakeDb([], [{ id }]);
+    expect(await getUnpaidSubscriptionByNickyRequestId(db, "9d4d98aa-f971-4d85-9f21-2b4b2fb99360")).toEqual({ id });
+    expect(query(chain.where.mock.calls[0][0]).sql).toContain('"payment_provider" =');
+    expect(query(chain.where.mock.calls[0][0]).sql).toContain('"deleted_at" is null');
+    const { db: invalidDb, raw } = fakeDb();
+    expect(await getUnpaidSubscriptionByNickyRequestId(invalidDb, "invalid")).toBeNull();
+    expect(raw.select).not.toHaveBeenCalled();
   });
   it("reports a paid, deleted, or foreign record as unavailable", async () => {
     const { db } = fakeDb(); expect(await deleteUnpaidSubscription(db, owner, id)).toBe(false);
@@ -125,6 +143,22 @@ describe("subscription persistence protections", () => {
     expect(compiled.params).toEqual([id, "unpaid", updatedAt]);
     expect(compiled.sql).toContain('"coupon_code" is null');
     expect(compiled.sql).not.toContain("payment_provider");
+  });
+  it("marks only the matching Nicky payment request and amount as paid", async () => {
+    const requestId = "9d4d98aa-f971-4d85-9f21-2b4b2fb99360";
+    const { db, chain } = fakeDb([{ id }], [{ id, couponCode: null }]);
+    expect(await markSubscriptionPaidByNicky(db, {
+      id, requestId, requestShortId: "A1bc23", assetId: "usd-fiat", amountCents: 314900,
+    })).toBe(true);
+    expect(chain.set.mock.calls[0][0]).toMatchObject({ status: "paid", paidBy: null, paidAt: expect.any(Date) });
+    const guard = query(chain.where.mock.calls[1][0]);
+    expect(guard.params).toContain(requestId);
+    expect(guard.params).toContain("A1bc23");
+    expect(guard.params).toContain("usd-fiat");
+    expect(guard.params).toContain(314900);
+    expect(await markSubscriptionPaidByNicky(db, {
+      id, requestId, requestShortId: "!", assetId: "usd-fiat", amountCents: 314900,
+    })).toBe(false);
   });
   it("rejects invalid timestamps and already paid/deleted/stale records", async () => {
     const { db, raw } = fakeDb();
@@ -164,7 +198,7 @@ describe("subscription persistence protections", () => {
     const { db, raw } = fakeDb([{ id }]);
     expect(await deleteAdminSubscription(db, id, updatedAt)).toBe(true);
     const compiled = query(raw.execute.mock.calls[0][0]);
-    expect(compiled.params).toEqual([id, updatedAt]);
+    expect(compiled.params).toEqual([id, null, updatedAt]);
     expect(compiled.sql).toContain("deleted_at = now()");
     expect(compiled.sql).toContain("t.status = 'paid'");
     expect(compiled.sql).toContain("t.status = 'unpaid' OR t.coupon_code IS NULL");

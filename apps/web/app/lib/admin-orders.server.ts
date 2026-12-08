@@ -30,6 +30,7 @@ import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import { isAdminRole } from "./session.server";
 import { notifyChatAccessChange } from "./chat-realtime.server";
 import type { LoaderFunctionArgs } from "react-router";
+import { cancelUnpaidNickyPaymentRequest, getNickyConfig } from "./nicky.server";
 
 export const ADMIN_ORDER_PAGE_SIZE = 25;
 export async function loadAdminOrders(
@@ -227,14 +228,27 @@ export async function mutateAdminOrder(
         );
       }
     } else if (intent === "delete-purchase") {
-      updated = await deleteAdminSubscription(
-        db,
-        subscriptionId,
-        expectedUpdatedAt,
-      );
+      const selected = await getAdminSubscriptionOrderForInvoiceEmail(db, subscriptionId);
+      const selectedRecord = selected?.subscription;
+      let cancelledNickyRequestShortId: string | undefined;
+      if (selectedRecord?.status === "unpaid" && selectedRecord.paymentProvider === "nicky" && selectedRecord.nickyPaymentRequestId && selectedRecord.nickyPaymentRequestShortId && selectedRecord.nickyAssetId) {
+        if (new Date(selectedRecord.updatedAt).toISOString() !== expectedUpdatedAt) {
+          return { error: "This order changed. Refresh and check its status before canceling the payment request." };
+        }
+        const config = getNickyConfig(context);
+        if (!config || !await cancelUnpaidNickyPaymentRequest({
+          config, orderId: selectedRecord.id, requestId: selectedRecord.nickyPaymentRequestId,
+          requestShortId: selectedRecord.nickyPaymentRequestShortId, assetId: selectedRecord.nickyAssetId,
+          amountCents: selectedRecord.amountCents,
+        })) {
+          return { error: "This Nicky request could not be canceled. Check its payment history before trying again." };
+        }
+        cancelledNickyRequestShortId = selectedRecord.nickyPaymentRequestShortId;
+      }
+      updated = await deleteAdminSubscription(db, subscriptionId, expectedUpdatedAt, cancelledNickyRequestShortId);
       success = "Order moved to trash and removed from the client's portal.";
       error =
-        "This order changed, is an active Cryptomus invoice, has reserved affiliate payouts, or has already been used for project work.";
+        "This order changed, has an active payment request, has reserved affiliate payouts, or has already been used for project work.";
       if (updated) {
         await runMailTask(context, () =>
           notifyOrderCancelledEvent(db, context, {

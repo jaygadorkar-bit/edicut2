@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   sendPaymentConfirmationEmail: vi.fn(),
   consumeLimit: vi.fn(),
   notify: vi.fn(),
+  getNickyConfig: vi.fn(() => null),
+  cancelNickyPaymentRequest: vi.fn(async () => true),
 }));
 vi.mock("./customer-subscriptions.server", async (original) => ({
   ...(await original<typeof import("./customer-subscriptions.server")>()),
@@ -37,6 +39,11 @@ vi.mock("./usage-protection.server", () => ({
 }));
 vi.mock("./chat-realtime.server", () => ({
   notifyChatAccessChange: mocks.notify,
+}));
+vi.mock("./nicky.server", async (original) => ({
+  ...(await original<typeof import("./nicky.server")>()),
+  getNickyConfig: mocks.getNickyConfig,
+  cancelUnpaidNickyPaymentRequest: mocks.cancelNickyPaymentRequest,
 }));
 import { loadAdminOrders, mutateAdminOrder } from "./admin-orders.server";
 import type { DatabaseClient } from "@edicut/db/client";
@@ -64,6 +71,8 @@ beforeEach(() => {
   mocks.sendInvoiceEmail.mockResolvedValue({ success: true });
   mocks.sendPaymentConfirmationEmail.mockResolvedValue({ success: true });
   mocks.consumeLimit.mockResolvedValue("allowed");
+  mocks.getNickyConfig.mockReturnValue(null);
+  mocks.cancelNickyPaymentRequest.mockResolvedValue(true);
   mocks.getForEmail.mockResolvedValue({
     subscription: {
       id: orderId,
@@ -201,6 +210,34 @@ describe("shared guarded order mutations", () => {
       success: expect.any(String),
       warning: expect.any(String),
     });
+  });
+  it("cancels the saved Nicky payment request before moving an unpaid order to Trash", async () => {
+    const updatedAt = new Date("2026-10-16T00:00:00.000Z");
+    mocks.getForEmail.mockResolvedValueOnce({
+      subscription: {
+        id: orderId,
+        status: "unpaid",
+        paymentProvider: "nicky",
+        nickyPaymentRequestId: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360",
+        nickyPaymentRequestShortId: "A1bc23",
+        nickyAssetId: "usd",
+        amountCents: 2000,
+        updatedAt,
+      },
+    });
+    const config = { apiKey: "test-api-key", appUrl: "https://edicut.test", receiverShortId: "EDICUT1", webhookToken: "a".repeat(48) };
+    mocks.getNickyConfig.mockReturnValue(config);
+    const form = new FormData();
+    form.set("intent", "delete-purchase");
+    form.set("subscriptionId", orderId);
+    form.set("expectedUpdatedAt", updatedAt.toISOString());
+
+    expect(await mutateAdminOrder(db, {}, admin, form)).toHaveProperty("success");
+    expect(mocks.cancelNickyPaymentRequest).toHaveBeenCalledWith({
+      config, orderId, requestId: "9d4d98aa-f971-4d85-9f21-2b4b2fb99360",
+      requestShortId: "A1bc23", assetId: "usd", amountCents: 2000,
+    });
+    expect(mocks.remove).toHaveBeenCalledWith(db, orderId, updatedAt.toISOString(), "A1bc23");
   });
   it("validates and saves a pasted HTTPS payment link", async () => {
     const badForm = new FormData();

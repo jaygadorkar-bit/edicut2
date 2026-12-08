@@ -54,7 +54,7 @@ const allFaqs = [
   {
     category: "Pricing",
     question: "Can I pay with cryptocurrency, a card, Apple Pay, or Google Pay?",
-    answer: "EdiCut checkout uses Cryptomus for cryptocurrency payments. Choose a supported coin and network on the hosted payment page, check the amount and network carefully, and pay before the invoice expires. Credit cards, debit cards, Apple Pay, and Google Pay are not currently offered at EdiCut checkout.",
+    answer: "EdiCut checkout accepts cryptocurrency through its available hosted payment providers. Choose one of the offered coins and networks on the payment page, check the amount and network carefully, and pay before the request expires. Credit cards, debit cards, Apple Pay, and Google Pay are not currently offered at EdiCut checkout.",
   },
   {
     category: "Pricing",

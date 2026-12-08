@@ -5,6 +5,7 @@ import { adminPath } from "../../lib/admin-paths";
 import { clientMoney } from "../../lib/admin-clients";
 import { countryName } from "../../lib/checkout-contact";
 import { savedPackageAddOns } from "../../lib/package-addons";
+import { isNickyPaymentUrl } from "../../lib/nicky";
 import type { loadAdminOrders } from "../../lib/admin-orders.server";
 
 export type AdminOrdersData = Omit<Awaited<ReturnType<typeof loadAdminOrders>>, "summary"> & {
@@ -98,8 +99,10 @@ function Order({
   const unpaid = record.status === "unpaid",
     amount = clientMoney(record.amountCents, record.currency);
   const cryptomusOrder = record.paymentProvider === "cryptomus";
+  const nickyOrder = record.paymentProvider === "nicky";
+  const canDeleteOrder = !cryptomusOrder && (!nickyOrder || unpaid);
   const canTogglePayment =
-    !trashed && (unpaid || !cryptomusOrder || Boolean(record.paidBy));
+    !trashed && (unpaid || (!cryptomusOrder && !nickyOrder) || Boolean(record.paidBy));
   const cryptomusInvoiceExpired = !record.cryptomusInvoiceExpiresAt
     ? new Date(record.updatedAt).valueOf() <= Date.now() - 12 * 60 * 60 * 1000
     : new Date(record.cryptomusInvoiceExpiresAt).valueOf() <= Date.now();
@@ -157,7 +160,9 @@ function Order({
               ? "Restore this order from trash? It will return to active orders and reappear in the client's portal as unpaid."
               : confirm === "permanently-delete-purchase"
                 ? "Permanently delete this order from the database? This cannot be undone."
-                : "Delete this order from the client's portal and move it to Trash? Paid access and coupon use will be removed. You can restore or permanently delete it from Trash later. Blocked after project work starts."}
+                : nickyOrder && unpaid
+                  ? "Delete this order from the client's portal and move it to Trash? This also cancels the outstanding Nicky payment request. You can restore or permanently delete it from Trash later. Blocked after project work starts."
+                  : "Delete this order from the client's portal and move it to Trash? Paid access and coupon use will be removed. You can restore or permanently delete it from Trash later. Blocked after project work starts."}
       </p>
       <div>
         <button
@@ -342,7 +347,7 @@ function Order({
                 </dd>
               ) : null}
               {!trashed && record.paidAt ? (
-                <dd className="client-order-secondary">{cryptomusOrder && !record.paidBy ? "Cryptomus" : "Manual confirmation"}</dd>
+                <dd className="client-order-secondary">{(cryptomusOrder || nickyOrder) && !record.paidBy ? (nickyOrder ? "Nicky" : "Cryptomus") : "Manual confirmation"}</dd>
               ) : null}
               {!trashed && unpaid && cryptomusOrder ? (
                 <dd className="client-order-secondary">
@@ -351,7 +356,10 @@ function Order({
                     : "Cryptomus payment setup pending"}
                 </dd>
               ) : null}
-              {!trashed && unpaid && !cryptomusOrder ? (
+              {!trashed && unpaid && nickyOrder ? (
+                <dd className="client-order-secondary">{record.nickyPaymentRequestId ? "Nicky payment request · awaiting confirmation" : "Nicky payment request setup pending"}</dd>
+              ) : null}
+              {!trashed && unpaid && !cryptomusOrder && !nickyOrder ? (
                 <dd className="client-order-secondary">
                   {record.manualPaymentUrl
                     ? record.manualPaymentEmailSentAt
@@ -387,7 +395,16 @@ function Order({
                 : "Monthly package amount. Renewals are confirmed separately."}
             </p>
           ) : null}
-          {!trashed && unpaid && !cryptomusOrder ? (
+          {!trashed && unpaid && nickyOrder ? (
+            <div className="client-order-payment-link" aria-label={`Nicky payment request for ${person}`}>
+              <div className="client-order-payment-link__head">
+                <span><Link2 size={14} aria-hidden="true" /> Nicky payment request</span>
+                {isNickyPaymentUrl(record.nickyPaymentUrl) ? <a href={record.nickyPaymentUrl} target="_blank" rel="noopener noreferrer" className="client-order-payment-link__open">Open saved link <ExternalLink size={12} aria-hidden="true" /></a> : null}
+              </div>
+              <p className="clients-help">{record.nickyPaymentRequestId ? "Nicky checks payment status automatically. The order can be canceled from the client portal." : "Nicky is preparing the payment request."}</p>
+            </div>
+          ) : null}
+          {!trashed && unpaid && !cryptomusOrder && !nickyOrder ? (
             <Form
               method="post"
               className="client-order-payment-link"
@@ -549,7 +566,7 @@ function Order({
               </Link>
               <div>
                 {trashed ? <>
-                <button
+                {nickyOrder ? <span className="client-order-secondary">The canceled Nicky request stays closed. The client can start a new order.</span> : <button
                   type="button"
                   className="clients-button"
                   disabled={busy}
@@ -560,7 +577,7 @@ function Order({
                 >
                   <RotateCcw size={14} aria-hidden="true" />
                   Restore
-                </button>
+                </button>}
                 <button
                   type="button"
                   className="clients-button clients-button--quiet-danger"
@@ -590,7 +607,7 @@ function Order({
                     {unpaid ? "Record payment" : "Set unpaid"}
                   </button>
                 ) : null}
-                {!cryptomusOrder ? (
+                {canDeleteOrder ? (
                   <button
                     type="button"
                     className="clients-button clients-button--quiet-danger"
@@ -620,7 +637,7 @@ function Order({
                   </span>
                 ) : !record.paidBy ? (
                   <span className="client-order-secondary">
-                    Cryptomus payment recorded
+                    {nickyOrder ? "Nicky payment recorded" : "Cryptomus payment recorded"}
                   </span>
                 ) : null}
                 </>}

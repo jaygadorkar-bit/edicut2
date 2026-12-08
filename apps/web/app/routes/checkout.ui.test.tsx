@@ -43,17 +43,36 @@ const baseLoader = {
     cryptomusInvoiceExpiresAt: null,
   },
   demoMode: false,
+  cryptomusEnabled: true,
   gatewayError: false,
   affiliateCode: "",
 };
 
 describe("checkout payment & card billing UI", () => {
+  it("lets a returning Nicky customer check their existing payment without another payment prompt", () => {
+    const html = renderCheckout({
+      ...baseLoader,
+      nickyEnabled: true,
+      savedSubscription: {
+        ...baseLoader.savedSubscription,
+        paymentProvider: "nicky",
+        nickyPaymentRequestId: "request-id",
+        nickyPaymentUrl: "https://pay.nicky.me/payment-order/EdiCut1?paymentId=Request1",
+      },
+    }, "/checkout/single-creator?step=payment&subscription=sub-1&payment=reported");
+    expect(html).toContain("Check payment status");
+    expect(html).toContain("check-nicky-payment");
+    expect(html).not.toContain("Open Nicky payment");
+    expect(html).not.toContain("Continue to card details");
+  });
   it("renders order summary on the left and both payment options on the right without artwork", async () => {
     const html = await renderCheckout(baseLoader);
     expect(html).toContain("Order summary");
     expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).not.toContain("checkout-artwork");
     expect(html).toContain("Pay with Crypto");
+    expect(html).toContain("Cryptomus / Nicky");
+    expect(html).toContain("Crypto payment provider");
     expect(html).toContain("Pay with Credit / Debit Card");
     expect(html).toContain("Pay $80.00 on Cryptomus");
     expect(html.indexOf("Order summary")).toBeLessThan(html.indexOf("Payment method"));
@@ -69,6 +88,17 @@ describe("checkout payment & card billing UI", () => {
     expect(review).not.toContain("Contact details");
     expect(review).not.toContain('name="country"');
     expect(review).not.toContain('name="phone"');
+  });
+
+  it("offers both crypto providers in demo mode when live credentials are absent", () => {
+    const html = renderCheckout({
+      ...baseLoader, editingPackage: { ...singleCreator, basePrice: 80 },
+      demoMode: true, nickyEnabled: false, cryptomusEnabled: false, savedSubscription: null,
+    }, "/checkout/single-creator?step=payment&demo=1");
+    expect(html).toMatch(/<input[^>]*name="cryptoProvider"[^>]*value="cryptomus"/u);
+    expect(html).toMatch(/<input[^>]*name="cryptoProvider"[^>]*value="nicky"/u);
+    expect(html).not.toContain("Setup pending");
+    expect(html).toContain("simulate-demo-payment");
   });
 
   it("renders all six card billing fields (including country and phone) prefilled from the customer profile without artwork", async () => {

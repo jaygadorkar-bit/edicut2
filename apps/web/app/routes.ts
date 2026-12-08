@@ -79,6 +79,7 @@ export default [
   route("api/project-source-uploads", "routes/api-project-source-uploads.ts"),
   route("api/notifications", "routes/api-notifications.ts"),
   route("api/cryptomus/webhook", "routes/api-cryptomus-webhook.ts"),
+  route("api/nicky/webhook/:token", "routes/api-nicky-webhook.ts"),
   route("api/whatsapp/webhook", "routes/api-whatsapp-webhook.ts"),
   route("api/cryptomus/test-webhook", "routes/api-cryptomus-test-webhook.ts"),
   route("api/realtime-token", "routes/api-realtime-token.ts"),
