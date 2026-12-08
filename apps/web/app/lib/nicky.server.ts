@@ -11,6 +11,7 @@ const NICKY_API = "https://api-public.pay.nicky.me";
 const NICKY_WEB = "https://pay.nicky.me";
 const MAX_RESPONSE_BYTES = 32 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const NICKY_GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SHORT_ID_PATTERN = /^[a-z0-9]{3,32}$/iu;
 const WEBHOOK_TOKEN_PATTERN = /^[a-z0-9_-]{32,128}$/iu;
 
@@ -124,13 +125,14 @@ async function apiRequest(config: NickyConfig, path: string, init: RequestInit =
     redirect: "error",
     headers: {
       Accept: "application/json",
+      "User-Agent": "EdiCut/1.0 (+https://edicut.com)",
       "X-Api-Key": config.apiKey,
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...init.headers,
     },
     signal: AbortSignal.timeout(12_000),
   });
-  if (!response.ok) throw new Error("Nicky API request failed.");
+  if (!response.ok) throw new Error(`Nicky API request failed (${response.status}) for ${path.split("?")[0]}.`);
   return readJsonResponse(response);
 }
 
@@ -191,7 +193,7 @@ export async function createNickyPaymentRequest(input: {
   if (!Array.isArray(acceptedAssets)) throw new Error("Nicky USD pricing is not configured.");
   const usdAssets = acceptedAssets.filter(item => isRecord(item)
     && item.isFiat === true && String(item.assetTicker || "").toUpperCase() === "USD"
-    && typeof item.id === "string" && /^[a-z0-9_-]{1,64}$/iu.test(item.id));
+    && typeof item.id === "string" && /^[a-z0-9._-]{1,64}$/iu.test(item.id));
   if (usdAssets.length !== 1) throw new Error("Nicky must have exactly one accepted USD pricing asset.");
   const assetId = String((usdAssets[0] as Record<string, unknown>).id);
 
@@ -210,7 +212,7 @@ export async function createNickyPaymentRequest(input: {
       cancelUrl,
     }),
   }, fetcher);
-  if (!isRecord(result) || typeof result.id !== "string" || !UUID_PATTERN.test(result.id)
+  if (!isRecord(result) || typeof result.id !== "string" || !NICKY_GUID_PATTERN.test(result.id)
     || result.blockchainAssetId !== assetId || centsFromApiAmount(result.amountNative) !== amountCents
     || !isRecord(result.bill) || result.bill.invoiceReference !== orderId
     || typeof result.bill.shortId !== "string" || !SHORT_ID_PATTERN.test(result.bill.shortId)) {
@@ -234,7 +236,7 @@ type SavedNickyRequest = {
 
 async function readSavedNickyRequest(input: SavedNickyRequest) {
   const { config, orderId, requestId, requestShortId, assetId, amountCents } = input;
-  if (!UUID_PATTERN.test(orderId) || !UUID_PATTERN.test(requestId) || !SHORT_ID_PATTERN.test(requestShortId) || !assetId
+  if (!UUID_PATTERN.test(orderId) || !NICKY_GUID_PATTERN.test(requestId) || !SHORT_ID_PATTERN.test(requestShortId) || !assetId
     || !Number.isSafeInteger(amountCents) || amountCents < 1) return null;
   const query = new URLSearchParams({ id: requestId });
   const result = await apiRequest(config, `/api/public/PaymentRequestPublicApi/get-by-id?${query}`, { method: "GET" }, input.fetcher ?? fetch);
@@ -283,5 +285,5 @@ export function getNickyWebhookRequestId(body: string) {
   if (!isRecord(event)) return null;
   const type = event.webHookType ?? event.WebHookType ?? event.webhookType;
   const id = event.itemId ?? event.ItemId;
-  return type === "PaymentRequest_StatusChanged" && typeof id === "string" && UUID_PATTERN.test(id) ? id.toLowerCase() : null;
+  return type === "PaymentRequest_StatusChanged" && typeof id === "string" && NICKY_GUID_PATTERN.test(id) ? id.toLowerCase() : null;
 }

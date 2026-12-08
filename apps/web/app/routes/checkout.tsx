@@ -457,8 +457,9 @@ export async function action({ request, url, params, context }: ActionFunctionAr
         paymentUrl: createdPayment.url,
       }));
       return redirect(createdPayment.url);
-    } catch {
-      console.error("Nicky payment request creation failed");
+    } catch (error) {
+      console.error("Nicky payment request creation failed:", error instanceof Error ? error.message : String(error));
+      scheduleApplicationErrorCapture(context, request, error);
       return { error: "EdiCut could not confirm the Nicky payment link. Refresh this page to check for a saved link before retrying." };
     }
   }

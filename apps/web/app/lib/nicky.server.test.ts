@@ -146,4 +146,22 @@ describe("Nicky payment integration", () => {
     await expect(cancelUnpaidNickyPaymentRequest({ ...saved, fetcher: canceled })).resolves.toBe(true);
     expect(canceled).toHaveBeenCalledTimes(1);
   });
+
+  it("accepts Nicky sequential GUIDs whose variant nibble is outside RFC 4122 [89ab]", async () => {
+    const sequentialGuid = "61a15a3f-543f-4686-da4e-08df5501336d";
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json([{ id: "USD.USD", assetTicker: "USD", isFiat: true }]))
+      .mockResolvedValueOnce(Response.json([{ webHookType: "PaymentRequest_StatusChanged", url: `https://edicut.test/api/nicky/webhook/${config.webhookToken}` }]))
+      .mockResolvedValueOnce(Response.json({
+        ...paymentRequest,
+        id: sequentialGuid,
+        blockchainAssetId: "USD.USD",
+      }));
+    const created = await createNickyPaymentRequest({
+      config, orderId, amountCents: 314900, packageName: "Creator Pro",
+      customerName: "Test", customerEmail: "customer@example.test", packageSlug: "creator-pro", fetcher,
+    });
+    expect(created.id).toBe(sequentialGuid);
+    expect(getNickyWebhookRequestId(JSON.stringify({ webHookType: "PaymentRequest_StatusChanged", itemId: sequentialGuid }))).toBe(sequentialGuid);
+  });
 });
