@@ -100,14 +100,6 @@ export default function CreatorProfileRoute() {
                 <div className="sm:col-span-2">
                   <IntakeField name="brandUrl" label="Brand assets folder" type="url" hint="Link to a shared folder with your logos, fonts, templates, and other files. Give your editing team access to the folder." {...optional} />
                 </div>
-                <div className="sm:col-span-2">
-                  <IntakeField name="brandNotes" {...CREATOR_PROFILE_TEXT_FIELDS.brandNotes} multiline hint="Add brand colors, fonts, or rules your editor should follow." {...optional} />
-                </div>
-              </section>
-              <section className={sectionClass} aria-labelledby="creator-editing-title">
-                <h3 id="creator-editing-title" className="neo-workspace__module-title text-lg font-bold sm:col-span-2">Editing style</h3>
-                <div className="sm:col-span-2"><IntakeField name="referenceUrl" label="Editing reference link" type="url" hint="An example that reflects how you want your videos to look or feel." {...optional} /></div>
-                <div className="sm:col-span-2"><IntakeField name="editingStyle" {...CREATOR_PROFILE_TEXT_FIELDS.editingStyle} multiline hint="For example, your preferred pacing, captions, or music." {...optional} /></div>
               </section>
             </fieldset>
             <div className="neo-workspace__panel sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mt-4 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-2xl p-3 lg:bottom-4">
