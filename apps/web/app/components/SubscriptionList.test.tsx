@@ -34,6 +34,7 @@ describe("subscription views", () => {
     expect(html).toContain("$1,049.00"); expect(html).toContain("Monthly package"); expect(html).toContain("Bangladesh"); expect(html).toContain(subscription.phone);
     expect(html).toContain("Unpaid"); expect(html).toContain("Delete unpaid"); expect(html).toContain("Review purchase");
     expect(html).toContain("A payment link will be manually generated and sent to you by an admin (you will be emailed).");
+    expect(html).toContain("It may take up to 12 hours to send the payment link—you can start a project while the payment link is being generated.");
     expect(html).toContain("Your project manager will be assigned after the payment is complete.");
     expect(html).not.toContain("Mark as paid");
   });

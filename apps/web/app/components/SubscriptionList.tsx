@@ -72,7 +72,7 @@ function SubscriptionCard({ row: { subscription: record, name, email }, admin }:
           <dd className="mt-1 text-xs leading-5">
             {manualPaymentUrl
               ? `Use the payment link below to pay for your order.${record.manualPaymentEmailSentAt ? ` Emailed ${new Date(record.manualPaymentEmailSentAt).toLocaleDateString("en-US", { timeZone: "UTC" })}.` : ""} Your project manager will be assigned after the payment is complete.`
-              : "A payment link will be manually generated and sent to you by an admin (you will be emailed). Your project manager will be assigned after the payment is complete."}
+              : "A payment link will be manually generated and sent to you by an admin (you will be emailed). It may take up to 12 hours to send the payment link—you can start a project while the payment link is being generated. Your project manager will be assigned after the payment is complete."}
           </dd>
         </div>
       ) : null}
