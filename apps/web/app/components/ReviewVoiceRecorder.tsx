@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Mic, Square, Trash2, X } from "lucide-react";
+import { ReviewVoiceAudio } from "./ReviewVoiceAudio";
 import {
   formatReviewTime,
   REVIEW_VOICE_MAX_BYTES,
@@ -26,7 +27,7 @@ export function ReviewVoiceRecorder({
   onPause: () => void;
   onSend?: (draft: ReviewVoiceDraft) => void | Promise<void>;
 }) {
-  const [state, setState] = useState<"idle" | "requesting" | "recording">(
+  const [state, setState] = useState<"idle" | "requesting" | "recording" | "preparing">(
     "idle",
   );
   const [error, setError] = useState(""),
@@ -37,6 +38,7 @@ export function ReviewVoiceRecorder({
     mounted = useRef(true);
   const discardOnStop = useRef(false);
   const sendOnStop = useRef(false);
+  const stoppedAt = useRef<number | null>(null);
   const onSendRef = useRef(onSend);
   onSendRef.current = onSend;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -65,7 +67,11 @@ export function ReviewVoiceRecorder({
     return () => URL.revokeObjectURL(next);
   }, [value]);
   function stop() {
-    if (recorder.current?.state === "recording") recorder.current.stop();
+    if (recorder.current?.state !== "recording") return;
+    stoppedAt.current = performance.now();
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+    recorder.current.stop();
   }
   function cancelRecording() {
     discardOnStop.current = true;
@@ -94,6 +100,7 @@ export function ReviewVoiceRecorder({
     setError("");
     discardOnStop.current = false;
     sendOnStop.current = false;
+    stoppedAt.current = null;
     setState("requesting");
     onRecordingChange(true);
     onPause();
@@ -124,8 +131,8 @@ export function ReviewVoiceRecorder({
         audioBitsPerSecond: 64000,
       });
       recorder.current = capture;
-      const chunks: Blob[] = [],
-        started = Date.now();
+      const chunks: Blob[] = [];
+      const started = performance.now();
       let bytes = 0,
         failed = false;
       capture.ondataavailable = (event) => {
@@ -142,48 +149,57 @@ export function ReviewVoiceRecorder({
         failed = true;
         stop();
       };
-      capture.onstop = () => {
+      capture.onstop = async () => {
+        const capturedMs = Math.round((stoppedAt.current ?? performance.now()) - started);
         if (timer.current) clearInterval(timer.current);
         timer.current = null;
         stopTracks();
         recorder.current = null;
         if (!mounted.current) return;
-        setState("idle");
-        onRecordingChange(false);
         const shouldDiscard = discardOnStop.current;
         const shouldSend = sendOnStop.current;
         discardOnStop.current = false;
         sendOnStop.current = false;
         if (shouldDiscard) {
+          setState("idle");
+          onRecordingChange(false);
           setElapsed(0);
           return;
         }
-        const durationMs = Math.max(
-          1,
-          Math.min(REVIEW_VOICE_MAX_DURATION_MS, Date.now() - started),
-        );
-        if (failed || !bytes) {
+        if (failed || bytes < 16) {
+          setState("idle");
+          onRecordingChange(false);
           setError(
             "The recording could not be saved. Try a shorter voice note.",
           );
           return;
         }
-        const type = capture.mimeType.split(";")[0],
+        const type = (capture.mimeType || mime).split(";")[0],
           extension =
             type === "audio/mp4"
               ? "m4a"
               : type === "audio/ogg"
                 ? "ogg"
                 : "webm";
+        setState("preparing");
+        let blob = new Blob(chunks, { type });
+        let durationMs = capturedMs;
+        try {
+          const { prepareReviewVoice } = await import("../lib/review-voice-media.client");
+          const prepared = await prepareReviewVoice(blob);
+          if (prepared.blob.size <= REVIEW_VOICE_MAX_BYTES) blob = prepared.blob;
+          durationMs = prepared.durationMs;
+        } catch {
+          // Keep the original recording if the browser's container cannot be rewritten.
+        }
+        if (!mounted.current) return;
+        setState("idle");
+        onRecordingChange(false);
         const draft: ReviewVoiceDraft = {
-          file: new File(
-            chunks,
-            `instruction-${crypto.randomUUID()}.${extension}`,
-            { type },
-          ),
-          durationMs,
+          file: new File([blob], `instruction-${crypto.randomUUID()}.${extension}`, { type }),
+          durationMs: Math.max(1, Math.min(REVIEW_VOICE_MAX_DURATION_MS, durationMs)),
         };
-        if (shouldSend && onSendRef.current) {
+        if (shouldSend && activeRef.current && onSendRef.current) {
           void onSendRef.current(draft);
         } else {
           onChange(draft);
@@ -198,8 +214,8 @@ export function ReviewVoiceRecorder({
       setElapsed(0);
       setState("recording");
       timer.current = setInterval(() => {
-        const ms = Date.now() - started;
-        if (mounted.current) setElapsed(ms);
+        const ms = performance.now() - started;
+        if (mounted.current) setElapsed(Math.min(ms, REVIEW_VOICE_MAX_DURATION_MS));
         if (ms >= REVIEW_VOICE_MAX_DURATION_MS) stop();
       }, 250);
     } catch (reason) {
@@ -219,13 +235,15 @@ export function ReviewVoiceRecorder({
       {value ? (
         <div className="review-voice__preview">
           <Mic size={15} />
-          <audio
-            controls
-            preload="metadata"
-            src={url}
-            aria-label="Preview voice instruction"
-            onPlay={onPause}
-          />
+          {url ? (
+            <ReviewVoiceAudio
+              src={url}
+              voice={{ mime: value.file.type, bytes: value.file.size, durationMs: value.durationMs }}
+              label="Preview voice instruction"
+              active={active}
+              onPlay={onPause}
+            />
+          ) : null}
           <button
             type="button"
             aria-label="Remove voice instruction"
@@ -240,7 +258,9 @@ export function ReviewVoiceRecorder({
         <div className="review-voice__recording">
           <span className="inline-flex items-center gap-1.5" role="status">
             <span className="review-voice__dot" />
-            <span>{formatReviewTime(elapsed)} / 2:00</span>
+            <span aria-live="off">
+              {formatReviewTime(elapsed)} / {formatReviewTime(REVIEW_VOICE_MAX_DURATION_MS)}
+            </span>
           </span>
           <div className="inline-flex items-center gap-1.5">
             <button
@@ -270,6 +290,8 @@ export function ReviewVoiceRecorder({
             )}
           </div>
         </div>
+      ) : state === "preparing" ? (
+        <span className="text-xs text-slate-500" role="status">Preparing recording…</span>
       ) : (
         <button
           type="button"

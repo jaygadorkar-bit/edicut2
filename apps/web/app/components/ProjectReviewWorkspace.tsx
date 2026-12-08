@@ -3,35 +3,25 @@ import { Link, useNavigate } from "react-router";
 import {
   ArrowUp,
   ChevronRight,
-  Circle,
   ClipboardList,
-  Clock3,
   Download,
-  Expand,
   ExternalLink,
   FileVideo,
-  Grid3X3,
   HardDrive,
   History,
   Lock,
-  MapPin,
   MessageSquare,
-  Pencil,
-  Play,
-  Ruler,
-  Square,
-  StepBack,
-  StepForward,
+  Plus,
   Trash2,
   Upload,
   UserPlus,
-  Volume2,
   X,
 } from "lucide-react";
 import { FormSelect } from "./FormSelect";
 import { ReviewPlayer, type ReviewPlayerHandle } from "./ReviewPlayer";
 import { ReviewFeedback, type ReviewSubmit } from "./ReviewFeedback";
 import { ReviewVoiceRecorder, type ReviewVoiceDraft } from "./ReviewVoiceRecorder";
+import { ReviewVoiceAudio } from "./ReviewVoiceAudio";
 import { ReviewUpload } from "./ReviewUpload";
 import { ProjectAssignment } from "./ProjectAssignment";
 import { AdminProjectPackageAssignment } from "./AdminProjectPackageAssignment";
@@ -169,7 +159,8 @@ export function ProjectReviewWorkspace({
   const version =
     versions.find((item) => item.id === data.selectedVersionId) ?? versions[0];
   const [tab, setTab] = useState("review"),
-    [awaitingPane, setAwaitingPane] = useState<"messages" | "files">("messages"),
+    [reviewPane, setReviewPane] = useState<"messages" | "files">("messages"),
+    [messageScope, setMessageScope] = useState<"version" | "project">("version"),
     [uploadOpen, setUploadOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ReviewResult | null>(null),
@@ -228,6 +219,9 @@ export function ProjectReviewWorkspace({
     [shareUrl, setShareUrl] = useState("");
   const [sourceUploading, setSourceUploading] = useState<{ name: string; percent: number } | null>(null);
   const [sourceUploadError, setSourceUploadError] = useState<string | null>(null);
+  const sourceFileInput = useRef<HTMLInputElement>(null);
+  const uploadPaymentDialog = useRef<HTMLDialogElement>(null);
+  const sourceUploadInFlight = useRef(false);
   const sourceUploadsById = useMemo(
     () => new Map((data.sourceUploads ?? []).map((item) => [item.id, item])),
     [data.sourceUploads],
@@ -235,6 +229,24 @@ export function ProjectReviewWorkspace({
   const paymentLocked = !data.projectPaymentConfirmed;
   const isClientOwner =
     !actor.admin && actor.id === project.ownerId && ["user", "customer"].includes(actor.role);
+  const showSourcePaymentLock = isClientOwner && paymentLocked;
+  const canUploadSourceFiles = Boolean(data.sourceUploadAllowed) && !showSourcePaymentLock;
+  const sourceUploadButton = canUploadSourceFiles || showSourcePaymentLock ? (
+    <button
+      type="button"
+      className="review-icon-button review-composer__add-file"
+      aria-label="Upload project files"
+      title="Upload project files"
+      aria-haspopup={showSourcePaymentLock ? "dialog" : undefined}
+      disabled={busy || Boolean(sourceUploading)}
+      onClick={() => {
+        if (showSourcePaymentLock) uploadPaymentDialog.current?.showModal();
+        else chooseSourceFiles();
+      }}
+    >
+      <Plus size={18} aria-hidden="true" />
+    </button>
+  ) : null;
   const orderedProjectFiles = useMemo(() => {
     return data.files
       .map((file) => {
@@ -265,6 +277,21 @@ export function ProjectReviewWorkspace({
   const inFlight = useRef(false),
     player = useRef<ReviewPlayerHandle | null>(null),
     composer = useRef<HTMLTextAreaElement>(null);
+  const showingMessages = tab === "review" && reviewPane === "messages";
+  const showingVersionFeedback = showingMessages && Boolean(version) && messageScope === "version";
+  const showingProjectMessages = showingMessages && !showingVersionFeedback;
+  const messageCount = visibleComments.length + visibleProjectMessages.length;
+
+  function openVersionFeedback() {
+    setReviewPane("messages");
+    setMessageScope("version");
+  }
+
+  function chooseSourceFiles() {
+    if (!canUploadSourceFiles || busy || sourceUploadInFlight.current) return;
+    sourceFileInput.current?.click();
+  }
+
   async function submitProjectMessage(overrideVoice?: ReviewVoiceDraft | null) {
     const trimmed = projectMessageBody.trim();
     const activeVoice = overrideVoice !== undefined ? overrideVoice : projectVoice;
@@ -304,87 +331,78 @@ export function ProjectReviewWorkspace({
     }
   }
   async function handleDirectFileUpload(selectedFiles: File[]) {
-    if (!selectedFiles.length) return;
+    if (!selectedFiles.length || !canUploadSourceFiles || sourceUploadInFlight.current) return;
+    sourceUploadInFlight.current = true;
+    setReviewPane("files");
     setSourceUploadError(null);
-    for (const selected of selectedFiles) {
-      setSourceUploading({ name: selected.name, percent: 0 });
-      try {
-        await uploadProjectSourceFileToDrive({
-          file: selected,
-          projectId: project.id,
-          onProgress: (percent) => setSourceUploading({ name: selected.name, percent }),
-        });
-        await onSourceUploadChange?.();
-      } catch (error) {
-        setSourceUploadError(
-          error instanceof Error ? error.message : "Could not upload file to EdiCut storage.",
-        );
-      } finally {
-        setSourceUploading(null);
+    try {
+      for (const selected of selectedFiles) {
+        setSourceUploading({ name: selected.name, percent: 0 });
+        try {
+          await uploadProjectSourceFileToDrive({
+            apiUrl: actor.admin ? "/api/project-source-uploads?scope=admin" : undefined,
+            file: selected,
+            projectId: project.id,
+            onProgress: (percent) => setSourceUploading({ name: selected.name, percent }),
+          });
+          await onSourceUploadChange?.();
+        } catch (error) {
+          setSourceUploadError(
+            error instanceof Error ? error.message : "Could not upload file to EdiCut storage.",
+          );
+        }
       }
+    } finally {
+      sourceUploadInFlight.current = false;
+      setSourceUploading(null);
     }
   }
   function renderFilesSection(compact: boolean) {
-    const inputId = compact ? "project-direct-source-upload-sidebar" : "project-direct-source-upload";
+    const uploadsLocked = paymentLocked && !canUploadSourceFiles;
     return (
-      <div className={compact ? "space-y-3 p-3.5" : "space-y-4"}>
-        <div className={`rounded-xl border p-3.5 ${paymentLocked ? "border-amber-200/90 bg-amber-50/50" : "border-slate-200 bg-white/80"}`}>
+      <div className={compact ? "space-y-3" : "space-y-4"}>
+        <div className={`rounded-xl border p-3.5 ${uploadsLocked ? "border-amber-200/90 bg-amber-50/50" : "border-slate-200 bg-white/80"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              {paymentLocked ? (
+              {uploadsLocked ? (
                 <Lock size={14} className="text-amber-700" aria-hidden="true" />
               ) : (
                 <HardDrive size={14} className="text-[#5141a9]" aria-hidden="true" />
               )}
               Upload files to EdiCut storage
             </span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentLocked ? "bg-amber-100/90 text-amber-900" : "bg-emerald-50 text-emerald-700"}`}>
-              {paymentLocked ? "Locked until payment" : "Unlocked"}
-            </span>
+            {uploadsLocked ? (
+              <span className="rounded-full bg-amber-100/90 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                Locked until payment
+              </span>
+            ) : null}
           </div>
-          {paymentLocked ? (
+          {uploadsLocked ? (
             <div className="mt-2 space-y-2">
               <p className="text-xs leading-5 text-slate-600">
-                Direct uploads and editing team file downloads stay locked until payment is confirmed.
+                Client uploads and file downloads unlock after payment is confirmed.
               </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled
-                  className="review-button cursor-not-allowed opacity-60"
-                >
-                  <Lock size={14} aria-hidden="true" />
-                  Upload files (locked)
-                </button>
-                {isClientOwner ? (
-                  <Link to="/dashboard/subscriptions" className="text-xs font-bold text-[#5141a9] underline">
-                    Complete payment
-                  </Link>
-                ) : null}
-              </div>
+              {isClientOwner ? (
+                <Link to="/dashboard/subscriptions" className="inline-block text-xs font-bold text-[#5141a9] underline">
+                  Complete payment
+                </Link>
+              ) : null}
             </div>
-          ) : data.sourceUploadAllowed ? (
+          ) : canUploadSourceFiles ? (
             <div className="mt-2.5 space-y-2">
               <p className="text-xs leading-5 text-slate-600">
-                Upload raw footage, audio, or assets (up to 10 GB per file). Files are timestamped for the editing team.
+                Upload raw footage, audio, or assets (up to 10 GB per file).
+                {paymentLocked ? " Downloads unlock after payment is confirmed." : ""}
               </p>
-              <label className="review-button review-button--primary inline-flex cursor-pointer items-center gap-2">
-                <Upload size={14} aria-hidden="true" />
-                <span>{sourceUploading ? `Uploading (${sourceUploading.percent}%)…` : "Choose files to upload"}</span>
-                <input
-                  id={inputId}
-                  type="file"
-                  multiple
-                  className="sr-only"
-                  disabled={Boolean(sourceUploading) || busy}
-                  accept={PROJECT_SOURCE_ACCEPT}
-                  onChange={async (event) => {
-                    const files = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = "";
-                    await handleDirectFileUpload(files);
-                  }}
-                />
-              </label>
+              <button
+                type="button"
+                className="review-button review-button--primary"
+                disabled={Boolean(sourceUploading) || busy}
+                onClick={chooseSourceFiles}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Choose files to upload
+              </button>
               {sourceUploading ? (
                 <p className="text-xs font-semibold text-[#5141a9]" role="status">
                   Uploading {sourceUploading.name} ({sourceUploading.percent}%)…
@@ -393,7 +411,7 @@ export function ProjectReviewWorkspace({
             </div>
           ) : (
             <p className="mt-1.5 text-xs leading-5 text-slate-600">
-              Payment confirmed. The editing team can download uploaded files below with full timestamps.
+              The project owner, assigned project manager, and admins can upload files.
             </p>
           )}
           {sourceUploadError ? (
@@ -558,12 +576,13 @@ export function ProjectReviewWorkspace({
               </div>
               <p className="review-comment__body">{msg.body}</p>
               {msg.voice ? (
-                <audio
+                <ReviewVoiceAudio
                   className="review-comment__voice"
-                  controls
-                  preload="none"
                   src={projectVoiceUrl(msg.id)}
-                  aria-label={`Voice message from ${msg.authorName}`}
+                  voice={msg.voice}
+                  label={`Voice message from ${msg.authorName}`}
+                  active={showingProjectMessages}
+                  onPlay={() => player.current?.pause()}
                 />
               ) : null}
             </article>
@@ -579,7 +598,7 @@ export function ProjectReviewWorkspace({
   }
   const navigate = useNavigate();
   const dirty = useRef(false),
-    draftSources = useRef({ feedback: false, upload: false, metadata: false }),
+    draftSources = useRef({ feedback: false, projectMessage: false, upload: false, metadata: false }),
     discardDialog = useRef<HTMLDialogElement>(null);
   const [pendingSwitch, setPendingSwitch] = useState<string | null>(null);
   const markDirty = useCallback((value: boolean) => {
@@ -594,8 +613,12 @@ export function ProjectReviewWorkspace({
     draftSources.current.metadata = Boolean(fileName.trim() || shareUrl.trim());
     dirty.current = Object.values(draftSources.current).some(Boolean);
   }, [fileName, shareUrl]);
+  useEffect(() => {
+    draftSources.current.projectMessage = Boolean(projectMessageBody.trim() || projectVoice || projectRecording);
+    dirty.current = Object.values(draftSources.current).some(Boolean);
+  }, [projectMessageBody, projectVoice, projectRecording]);
   function switchVersion(id: string) {
-    if (busy || id === data.selectedVersionId) return;
+    if (busy || sourceUploadInFlight.current || id === data.selectedVersionId) return;
     if (dirty.current) setPendingSwitch(id);
     else onVersion(id);
   }
@@ -604,7 +627,7 @@ export function ProjectReviewWorkspace({
   }, [pendingSwitch]);
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => {
-      if (dirty.current || inFlight.current) {
+      if (dirty.current || inFlight.current || sourceUploadInFlight.current) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -710,6 +733,7 @@ export function ProjectReviewWorkspace({
             label: `v${versions.length - index} · ${item.title}${item.id === versions[0].id ? " (latest)" : ""}`,
           }))}
           className="review-field"
+          disabled={busy || Boolean(sourceUploading)}
         />
       </div>
       {version.decision !== "pending" ? (
@@ -733,7 +757,7 @@ export function ProjectReviewWorkspace({
             to={backTo}
             className="review-back"
             onClick={(event) => {
-              if (busy) {
+              if (busy || sourceUploadInFlight.current) {
                 event.preventDefault();
                 return;
               }
@@ -833,6 +857,22 @@ export function ProjectReviewWorkspace({
           setup is complete.
         </div>
       ) : null}
+      {canUploadSourceFiles ? (
+        <input
+          ref={sourceFileInput}
+          type="file"
+          hidden
+          multiple
+          disabled={busy || Boolean(sourceUploading)}
+          aria-label="Choose project files"
+          accept={PROJECT_SOURCE_ACCEPT}
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            void handleDirectFileUpload(files);
+          }}
+        />
+      ) : null}
       {uploadOpen && ready && canUpload ? (
         <ReviewUpload
           storage={data.storage}
@@ -847,47 +887,125 @@ export function ProjectReviewWorkspace({
         />
       ) : null}
       <div hidden={tab !== "review"}>
-        {version ? (
-          <>
-            <div className="review-workbench">
-              <div className="review-workbench__video">
-                <ReviewPlayer
-                  key={version.id}
-                  playerRef={player}
-                  src={mediaUrl(version.id)}
-                  youtubeId={
-                    version.provider === "youtube"
-                      ? version.youtubeId
-                      : undefined
-                  }
-                  title={version.title}
-                  durationMs={version.durationMs}
-                  mediaBytes={version.bytes}
-                  draftAnnotation={annotation}
-                  readOnly={version.decision === "approved"}
-                  comments={visibleComments}
-                  draftBody={draftBody}
-                  draftTime={anchor}
-                  setDraftBody={setDraftBody}
-                  onPost={() => composer.current?.form?.requestSubmit()}
-                  busy={busy}
-                  onTime={updateTime}
-                  onMark={(milliseconds) => {
-                    setAnchor(milliseconds);
-                    setRangeEnd(null);
-                    setAnnotation(null);
-                  }}
-                  onSelectComment={(id) => {
-                    setSelectedComment(id);
-                    setSelectedCommentKey((key) => key + 1);
-                  }}
-                  onAnnotation={setAnnotation}
-                  onAddComment={() => {
-                    composer.current?.focus({ preventScroll: true });
-                    composer.current?.scrollIntoView({ block: "nearest" });
-                  }}
-                />
+        <div className="review-workbench">
+          <div className="review-workbench__video">
+            <ReviewPlayer
+              key={version?.id ?? "awaiting"}
+              playerRef={player}
+              src={version ? mediaUrl(version.id) : null}
+              youtubeId={version?.provider === "youtube" ? version.youtubeId : undefined}
+              title={version?.title ?? project.title}
+              durationMs={version?.durationMs ?? 0}
+              mediaBytes={version?.bytes ?? 0}
+              draftAnnotation={annotation}
+              readOnly={version?.decision === "approved"}
+              comments={visibleComments}
+              draftBody={draftBody}
+              draftTime={anchor}
+              setDraftBody={setDraftBody}
+              onPost={() => {
+                openVersionFeedback();
+                composer.current?.form?.requestSubmit();
+              }}
+              busy={busy}
+              onTime={updateTime}
+              onMark={(milliseconds) => {
+                setAnchor(milliseconds);
+                setRangeEnd(null);
+                setAnnotation(null);
+              }}
+              onSelectComment={(id) => {
+                openVersionFeedback();
+                setSelectedComment(id);
+                setSelectedCommentKey((key) => key + 1);
+              }}
+              onAnnotation={setAnnotation}
+              onAddComment={() => {
+                openVersionFeedback();
+                requestAnimationFrame(() => {
+                  composer.current?.focus({ preventScroll: true });
+                  composer.current?.scrollIntoView({ block: "nearest" });
+                });
+              }}
+              emptyState={!version ? (
+                <div className="flex max-w-md flex-col items-center px-5 py-4 text-center sm:px-6 sm:py-8">
+                  <span className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-500">
+                    <FileVideo size={22} strokeWidth={1.6} aria-hidden="true" />
+                  </span>
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                    {canUpload
+                      ? "Upload the first review cut"
+                      : "Video will appear after your editor completes the task"}
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-6 text-slate-500">
+                    {canUpload
+                      ? "Share a review export here so your client can play it and leave frame-accurate feedback."
+                      : "Once your editor submits the cut, you can play it here and leave timestamped comments."}
+                  </p>
+                  {canUpload ? (
+                    <button
+                      type="button"
+                      className="review-button review-button--primary mt-3 sm:mt-5"
+                      disabled={!ready || busy}
+                      onClick={() => setUploadOpen(true)}
+                    >
+                      <Upload size={17} aria-hidden="true" />
+                      Upload first version
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="review-button mt-3 sm:mt-5"
+                      onClick={() => setTab("brief")}
+                    >
+                      <ClipboardList size={17} aria-hidden="true" />
+                      View your brief
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            />
+          </div>
+          <section className="review-feedback" aria-label="Project messages and files">
+            <div className="review-feedback__version review-feedback__version--tabs">
+              <div className="review-feedback__tabs" role="group" aria-label="Review sidebar">
+                <button
+                  type="button"
+                  aria-pressed={reviewPane === "messages"}
+                  onClick={() => setReviewPane("messages")}
+                >
+                  <MessageSquare size={14} aria-hidden="true" />
+                  Messages{messageCount ? ` (${messageCount})` : ""}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={reviewPane === "files"}
+                  onClick={() => setReviewPane("files")}
+                >
+                  {paymentLocked ? <Lock size={13} aria-hidden="true" /> : <HardDrive size={14} aria-hidden="true" />}
+                  Files{orderedProjectFiles.length ? ` (${orderedProjectFiles.length})` : ""}
+                </button>
               </div>
+            </div>
+            {version && reviewPane === "messages" ? (
+              <div className="review-feedback__scope" role="group" aria-label="Message scope">
+                <button
+                  type="button"
+                  aria-pressed={messageScope === "version"}
+                  onClick={() => setMessageScope("version")}
+                >
+                  Version feedback
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={messageScope === "project"}
+                  onClick={() => setMessageScope("project")}
+                >
+                  Project chat{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
+                </button>
+              </div>
+            ) : null}
+            {version ? (
               <ReviewFeedback
                 key={version.id}
                 version={version}
@@ -896,9 +1014,7 @@ export function ProjectReviewWorkspace({
                 actorKey={actor.key}
                 busy={busy}
                 onSubmit={submit}
-                onSeek={(milliseconds, mark) =>
-                  player.current?.seek(milliseconds, mark)
-                }
+                onSeek={(milliseconds, mark) => player.current?.seek(milliseconds, mark)}
                 getTime={getTime}
                 anchor={anchor}
                 setAnchor={setAnchor}
@@ -916,200 +1032,80 @@ export function ProjectReviewWorkspace({
                 voiceUrl={(commentId) =>
                   `${mediaUrl(version.id).replace(/([?&])media=[^&]*/, "$1voice=" + encodeURIComponent(commentId))}`
                 }
-                voiceAvailable={Boolean(
-                  data.storage?.connected &&
-                    data.storage.provider === "google_drive",
-                )}
-                active={tab === "review"}
+                voiceAvailable={voiceAvailable}
+                active={showingVersionFeedback}
+                uploadAction={sourceUploadButton}
               />
-            </div>
-          </>
-        ) : (
-          <div className="review-workbench">
-            <div className="review-workbench__video">
-              <section className="review-player" aria-label="Awaiting video cut">
-                <div className="review-player__canvas-toolbar" aria-hidden="true">
-                  <div className="review-canvas__toolbar" style={{ width: "100%", paddingInline: "14px", opacity: 0.45 }}>
-                    <div className="review-canvas__tools">
-                      <button type="button" disabled aria-label="Place a comment"><MessageSquare size={17} /></button>
-                      <button type="button" disabled aria-label="Draw ellipse"><Circle size={17} /></button>
-                      <button type="button" disabled aria-label="Draw rectangle"><Square size={17} /></button>
-                      <button type="button" disabled aria-label="Draw freehand"><Pencil size={17} /></button>
-                      <button type="button" disabled aria-label="Pin a comment"><MapPin size={17} /></button>
-                      <button type="button" disabled aria-label="Toggle 5 by 4 composition grid"><Grid3X3 size={17} /></button>
-                      <button type="button" disabled aria-label="Toggle ruler guides"><Ruler size={17} /></button>
-                    </div>
-                  </div>
-                </div>
-                <div className="review-player__stage">
-                  <div className="flex max-w-md flex-col items-center px-6 py-8 text-center">
-                    <span className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-500">
-                      <FileVideo size={22} strokeWidth={1.6} aria-hidden="true" />
-                    </span>
-                    <h2 className="text-lg font-bold tracking-tight text-slate-900">
-                      {canUpload
-                        ? "Upload the first review cut"
-                        : "Video will appear after your editor completes the task"}
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-6 text-slate-500">
-                      {canUpload
-                        ? "Share a review export here so your client can play it and leave frame-accurate feedback."
-                        : "Once your editor submits the cut, you can play it here and leave timestamped comments."}
-                    </p>
-                    <div className="mt-5">
-                      {canUpload ? (
-                        <button
-                          type="button"
-                          className="review-button review-button--primary"
-                          disabled={!ready}
-                          onClick={() => setUploadOpen(true)}
-                        >
-                          <Upload size={17} />
-                          Upload first version
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="review-button"
-                          onClick={() => setTab("brief")}
-                        >
-                          <ClipboardList size={17} />
-                          View your brief
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="review-player__controls" aria-hidden="true">
-                  <div className="review-player__scrubber">
-                    <input type="range" min={0} max={1} value={0} disabled tabIndex={-1} readOnly />
-                  </div>
-                  <div className="review-player__transport" style={{ opacity: 0.55 }}>
-                    <div className="review-player__transport-main">
-                      <button type="button" className="review-icon-button review-player__mute" disabled tabIndex={-1}>
-                        <Volume2 size={17} />
-                      </button>
-                      <button type="button" className="review-icon-button review-player__transport-play" disabled tabIndex={-1}>
-                        <Play size={19} />
-                      </button>
-                      <button type="button" className="review-icon-button review-player__frame-step--previous" disabled tabIndex={-1}>
-                        <StepBack size={17} />
-                      </button>
-                      <button type="button" className="review-icon-button review-player__frame-step--next" disabled tabIndex={-1}>
-                        <StepForward size={17} />
-                      </button>
-                      <span className="review-player__time">
-                        <span className="review-player__timecode">00:00:00:00</span>{" "}
-                        <span className="review-player__duration">/ 00:00</span>
-                      </span>
-                    </div>
-                    <div className="review-player__transport-extra">
-                      <button type="button" className="review-icon-button review-player__fullscreen" disabled tabIndex={-1}>
-                        <Expand size={17} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            </div>
-            <section className="review-feedback" aria-label="Project messages and files">
-              <div className="review-feedback__version review-feedback__version--tabs">
-                <div className="flex w-full items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={awaitingPane === "messages"}
-                    onClick={() => setAwaitingPane("messages")}
-                    className={`inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-[#6b52e8] ${awaitingPane === "messages" ? "bg-[#7660da]/12 text-[#5141a9]" : "text-slate-600 hover:bg-[#eef0f7] hover:text-slate-900"}`}
-                  >
-                    <MessageSquare size={14} aria-hidden="true" />
-                    Messages{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
-                  </button>
-                  <span className="h-[18px] w-px shrink-0 bg-[#e2e5ec]" aria-hidden="true" />
-                  <button
-                    type="button"
-                    aria-pressed={awaitingPane === "files"}
-                    onClick={() => setAwaitingPane("files")}
-                    className={`inline-flex h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-[#6b52e8] ${awaitingPane === "files" ? "bg-[#7660da]/12 text-[#5141a9]" : "text-slate-600 hover:bg-[#eef0f7] hover:text-slate-900"}`}
-                  >
-                    {paymentLocked ? <Lock size={13} aria-hidden="true" /> : <HardDrive size={14} aria-hidden="true" />}
-                    Files{orderedProjectFiles.length ? ` (${orderedProjectFiles.length})` : ""}
-                  </button>
+            ) : null}
+            <div className="review-feedback__panel" hidden={!showingProjectMessages}>
+              <div className="review-feedback__threads">
+                <div className="review-feedback__list" aria-label="Project messages">
+                  {renderProjectMessagesThread()}
                 </div>
               </div>
-              {awaitingPane === "messages" ? <>
-                <div className="review-feedback__threads">
-                  <div className="review-feedback__list" aria-label="Project messages">
-                    {renderProjectMessagesThread()}
-                  </div>
-                </div>
-                <div className="review-feedback__compose">
-                  <form
-                    className="review-composer"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void submitProjectMessage();
+              <div className="review-feedback__compose">
+                <form
+                  className="review-composer"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void submitProjectMessage();
+                  }}
+                >
+                  <label className="review-composer__label" htmlFor="project-message-body">
+                    Leave a message
+                  </label>
+                  <textarea
+                    id="project-message-body"
+                    rows={1}
+                    required={!projectVoice}
+                    maxLength={4000}
+                    readOnly={busy}
+                    value={projectMessageBody}
+                    onChange={(event) => setProjectMessageBody(event.target.value)}
+                    onKeyDown={(event) => {
+                      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !busy) {
+                        event.preventDefault();
+                        void submitProjectMessage();
+                      }
                     }}
-                  >
-                    <label className="review-composer__label" htmlFor="project-message-body">
-                      Leave a message
-                    </label>
-                    <textarea
-                      id="project-message-body"
-                      rows={1}
-                      required={!projectVoice}
-                      maxLength={4000}
-                      readOnly={busy}
-                      value={projectMessageBody}
-                      onChange={(event) => setProjectMessageBody(event.target.value)}
-                      onKeyDown={(event) => {
-                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !busy) {
-                          event.preventDefault();
-                          void submitProjectMessage();
-                        }
-                      }}
-                      placeholder="Leave a message for your editing team…"
-                    />
-                    <div className="review-composer__footer">
-                      {!projectRecording && !projectVoice ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                          <Clock3 size={12} aria-hidden="true" />
-                          Timestamped automatically
-                        </span>
+                    placeholder="Leave a message for your editing team…"
+                  />
+                  <div className="review-composer__footer">
+                    {!projectRecording && !projectVoice ? sourceUploadButton : null}
+                    <div className={`review-composer__actions ${projectRecording || projectVoice ? "w-full flex-1" : ""}`}>
+                      <ReviewVoiceRecorder
+                        value={projectVoice}
+                        onChange={setProjectVoice}
+                        onRecordingChange={setProjectRecording}
+                        disabled={busy}
+                        available={voiceAvailable}
+                        active={showingProjectMessages}
+                        onPause={() => player.current?.pause()}
+                        onSend={(draft) => submitProjectMessage(draft)}
+                      />
+                      {!projectRecording ? (
+                        <button
+                          type="submit"
+                          className="review-button review-button--primary review-composer__submit"
+                          disabled={busy || (!projectMessageBody.trim() && !projectVoice)}
+                          aria-label={busy ? "Sending message" : "Send message"}
+                          title={busy ? "Sending message" : "Send message"}
+                        >
+                          <ArrowUp size={18} aria-hidden="true" />
+                        </button>
                       ) : null}
-                      <div className={`review-composer__actions ${projectRecording || projectVoice ? "w-full flex-1" : ""}`}>
-                        <ReviewVoiceRecorder
-                          value={projectVoice}
-                          onChange={setProjectVoice}
-                          onRecordingChange={setProjectRecording}
-                          disabled={busy}
-                          available={voiceAvailable}
-                          active={tab === "review" && awaitingPane === "messages"}
-                          onPause={() => {}}
-                          onSend={(draft) => submitProjectMessage(draft)}
-                        />
-                        {!projectRecording ? (
-                          <button
-                            type="submit"
-                            className="review-button review-button--primary review-composer__submit"
-                            disabled={busy || (!projectMessageBody.trim() && !projectVoice)}
-                            aria-label={busy ? "Sending message" : "Send message"}
-                            title={busy ? "Sending message" : "Send message"}
-                          >
-                            <ArrowUp size={18} aria-hidden="true" />
-                          </button>
-                        ) : null}
-                      </div>
                     </div>
-                  </form>
-                </div>
-              </> : (
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {renderFilesSection(true)}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
+                  </div>
+                </form>
+              </div>
+            </div>
+            {reviewPane === "files" ? (
+              <div className="review-feedback__threads" aria-label="Project files">
+                {renderFilesSection(true)}
+              </div>
+            ) : null}
+          </section>
+        </div>
       </div>
       {tab === "brief" ? (() => {
         const overview = organizeBriefOverview(project.notes, date);
@@ -1426,9 +1422,30 @@ export function ProjectReviewWorkspace({
           </section>
         </div>
       ) : null}
+      {showSourcePaymentLock ? (
+        <dialog
+          ref={uploadPaymentDialog}
+          className="review-dialog"
+          aria-labelledby="review-upload-payment-title"
+          aria-describedby="review-upload-payment-description"
+        >
+          <h2 id="review-upload-payment-title">File upload blocked</h2>
+          <p id="review-upload-payment-description">
+            You can upload files once payment for this project is confirmed.
+          </p>
+          <div>
+            <button type="button" className="review-button" autoFocus onClick={() => uploadPaymentDialog.current?.close()}>
+              Close
+            </button>
+            <Link to="/dashboard/subscriptions" className="review-button review-button--primary">
+              Complete payment
+            </Link>
+          </div>
+        </dialog>
+      ) : null}
       <dialog
         ref={discardDialog}
-        className="review-discard-dialog"
+        className="review-dialog"
         onCancel={() => setPendingSwitch(null)}
         aria-labelledby="discard-review-title"
       >
@@ -1459,9 +1476,7 @@ export function ProjectReviewWorkspace({
               if (next === "close-upload") {
                 setUploadOpen(false);
                 draftSources.current.upload = false;
-                dirty.current =
-                  draftSources.current.feedback ||
-                  draftSources.current.metadata;
+                dirty.current = Object.values(draftSources.current).some(Boolean);
               } else if (next === "back") void navigate(backTo);
               else if (next) onVersion(next);
             }}

@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import postgres from "postgres";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { DatabaseClient } from "@edicut/db/client";
 import { validateProjectBrief } from "./client-intake";
 
 const mocks = vi.hoisted(() => ({
@@ -28,6 +32,8 @@ vi.mock("./google-drive-storage.server", async (original) => ({
 import {
   downloadProjectSourceUpload,
   finalizeProjectSourceUpload,
+  receiveProjectSourceUploadChunk,
+  reconcileProjectSourceUploadStatus,
   startProjectSourceUpload,
   verifyPaymentConfirmedForUpload,
 } from "./project-source-uploads.server";
@@ -258,7 +264,7 @@ describe("project source uploads metadata, payment gate, Google Drive upload, an
 
   it("blocks downloading source uploads when payment is not confirmed", async () => {
     const db = {
-      execute: vi.fn(async () => [{
+      execute: vi.fn(async (statement: unknown) => !JSON.stringify(statement).includes("FROM project_source_uploads") ? [] : [{
         id: uploadId,
         ownerId,
         projectId,
@@ -291,5 +297,87 @@ describe("project source uploads metadata, payment gate, Google Drive upload, an
         download: true,
       }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+const sourceUploadDatabase = process.env.SOURCE_UPLOAD_TEST_DATABASE_URL;
+
+describe.skipIf(!sourceUploadDatabase)("source upload authorization in PostgreSQL", () => {
+  let sql: ReturnType<typeof postgres>;
+  let db: DatabaseClient;
+
+  beforeAll(async () => {
+    const target = new URL(sourceUploadDatabase!);
+    if (target.hostname !== "127.0.0.1" || target.pathname !== "/edicut_source_upload_test") {
+      throw new Error("Source upload tests require the dedicated local disposable database.");
+    }
+    sql = postgres(sourceUploadDatabase!);
+    db = drizzle(sql) as DatabaseClient;
+    await sql.unsafe(`
+      CREATE TABLE users (id uuid PRIMARY KEY, role text, active boolean DEFAULT true, deleted_at timestamptz);
+      CREATE TABLE admin_users (id uuid PRIMARY KEY, role text, active boolean DEFAULT true);
+      CREATE TABLE workspace_projects (id uuid PRIMARY KEY, owner_id uuid REFERENCES users(id), billing_status text);
+      CREATE TABLE workspace_project_files (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid REFERENCES users(id), project_id uuid REFERENCES workspace_projects(id), kind text, file_name text, share_url text);
+      CREATE TABLE customer_subscriptions (id uuid PRIMARY KEY, owner_id uuid, status text, deleted_at timestamptz, paid_at timestamptz, purchase_type text);
+      CREATE TABLE project_intakes (project_id uuid, subscription_id uuid);
+      CREATE TABLE purchase_entitlements (subscription_id uuid, used_units integer);
+      CREATE TABLE client_project_managers (client_id uuid PRIMARY KEY, manager_id uuid);
+      CREATE TABLE project_review_members (project_id uuid, user_id uuid);
+    `);
+    const migration = readFileSync(new URL("../../../../packages/db/drizzle/0039_project_source_uploads.sql", import.meta.url), "utf8");
+    for (const statement of migration.split("--> statement-breakpoint")) await sql.unsafe(statement);
+  });
+
+  afterAll(async () => { await sql?.end(); });
+
+  it("limits unpaid uploads to authorized staff and attaches each file once", async () => {
+    const managerId = crypto.randomUUID(), adminId = crypto.randomUUID();
+    const manager = { id: managerId, key: `user:${managerId}`, name: "Manager", role: "project_manager", admin: false };
+    const admin = { id: adminId, key: `admin:${adminId}`, name: "Admin", role: "admin", admin: true };
+    await sql`INSERT INTO users (id, role) VALUES (${ownerId}, 'customer'), (${managerId}, 'project_manager')`;
+    await sql`INSERT INTO admin_users (id, role) VALUES (${adminId}, 'admin')`;
+    await sql`INSERT INTO workspace_projects VALUES (${projectId}, ${ownerId}, 'quote_requested')`;
+    const bytes = Uint8Array.of(0, 0, 0, 16, 102, 116, 121, 112, 0, 0, 0, 0, 0, 0, 0, 0);
+    const upload = { db, context: {} as never, projectId, rawName: "footage.mp4", rawMime: "video/mp4", bytes: bytes.length };
+
+    await expect(startProjectSourceUpload({ ...upload, actor, uploadId })).rejects.toMatchObject({ status: 403 });
+    await expect(startProjectSourceUpload({ ...upload, actor: manager, uploadId })).rejects.toMatchObject({ status: 404 });
+    await sql`INSERT INTO client_project_managers VALUES (${ownerId}, ${managerId})`;
+
+    for (const uploader of [admin, manager]) {
+      const id = crypto.randomUUID();
+      await expect(startProjectSourceUpload({ ...upload, actor: uploader, uploadId: id })).resolves.toMatchObject({ status: "uploading" });
+      await expect(reconcileProjectSourceUploadStatus(db, upload.context, actor, id)).rejects.toMatchObject({ status: 404 });
+      if (!uploader.admin) {
+        await sql`DELETE FROM client_project_managers WHERE client_id = ${ownerId}`;
+        await expect(reconcileProjectSourceUploadStatus(db, upload.context, uploader, id)).rejects.toMatchObject({ status: 404 });
+        await sql`INSERT INTO client_project_managers VALUES (${ownerId}, ${managerId})`;
+      }
+
+      mocks.sendUpload.mockResolvedValueOnce(Response.json({ id: `file_${id}`, size: String(bytes.length) }));
+      const request = new Request("https://example.test/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Project-Upload-Offset": "0" },
+        body: bytes,
+      });
+      await expect(receiveProjectSourceUploadChunk({ db, context: upload.context, actor: uploader, uploadId: id, request })).resolves.toMatchObject({ status: "uploaded" });
+      const completed = await Promise.all([
+        finalizeProjectSourceUpload(db, upload.context, uploader, id),
+        finalizeProjectSourceUpload(db, upload.context, uploader, id),
+      ]);
+      expect(completed[0]).toMatchObject({ status: "saved", paymentConfirmed: false });
+      expect(completed[0].projectFileId).toBeTruthy();
+      expect(completed[1].projectFileId).toBe(completed[0].projectFileId);
+      expect(await sql`SELECT owner_id, actor_key, payment_confirmed FROM project_source_uploads WHERE id = ${id}`).toMatchObject([
+        { owner_id: ownerId, actor_key: uploader.key, payment_confirmed: false },
+      ]);
+      await expect(downloadProjectSourceUpload({ db, context: upload.context, actor, uploadId: id })).rejects.toMatchObject({ status: 403 });
+    }
+
+    expect(await sql`SELECT id FROM workspace_project_files WHERE project_id = ${projectId}`).toHaveLength(2);
+    await sql`UPDATE workspace_projects SET billing_status = 'paid' WHERE id = ${projectId}`;
+    const [saved] = await sql`SELECT id FROM project_source_uploads WHERE project_id = ${projectId} LIMIT 1`;
+    mocks.downloadFile.mockResolvedValueOnce(new Response(bytes));
+    await expect(downloadProjectSourceUpload({ db, context: upload.context, actor, uploadId: saved.id })).resolves.toMatchObject({ status: 200 });
   });
 });

@@ -182,7 +182,7 @@ export function ProjectUploadAuditPanel({
                 Size: {formatProjectUploadBytes(upload.bytes)} · Type: {upload.mime} · Storage: Google Drive
               </p>
               <p className="mt-0.5 break-all text-[#687583]">
-                Payment gate: {upload.paymentConfirmed ? `Confirmed (${upload.paymentVerificationSource || "verified"})` : "Blocked"} ·
+                Payment at upload: {upload.paymentConfirmed ? `Confirmed (${upload.paymentVerificationSource || "verified"})` : "Not confirmed"} ·
                 Uploaded by: {upload.actorKey}
                 {upload.uploadedAt
                   ? ` · Uploaded: ${new Date(upload.uploadedAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}`

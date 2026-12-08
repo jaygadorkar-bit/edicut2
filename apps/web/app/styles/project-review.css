@@ -1507,7 +1507,7 @@
 .review-source-form > button {
   margin-top: 12px;
 }
-.review-discard-dialog {
+.review-dialog {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -1519,21 +1519,21 @@
   color: #243146;
   box-shadow: 0 20px 80px #101f3a33;
 }
-.review-discard-dialog::backdrop {
+.review-dialog::backdrop {
   background: #15233866;
 }
-.review-discard-dialog h2 {
+.review-dialog h2 {
   font-size: 20px;
   font-weight: 700;
   margin-bottom: 10px;
   letter-spacing: -0.4px;
 }
-.review-discard-dialog p {
+.review-dialog p {
   font-size: 14px;
   line-height: 1.7;
   color: #586779;
 }
-.review-discard-dialog > div {
+.review-dialog > div {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -2130,7 +2130,7 @@
 }
 @media (max-width: 650px) {
   .project-library__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
   .project-card {
@@ -2150,11 +2150,19 @@
     display: none;
   }
   .project-library__toolbar nav {
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    overflow: visible;
   }
   .project-library__toolbar nav a {
     font-size: 12px;
-    min-height: 50px;
+    min-height: 44px;
+  }
+  .project-card__brief-head {
+    flex-wrap: wrap;
+  }
+  .project-card__brief dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
   }
 }
 

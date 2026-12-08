@@ -126,6 +126,7 @@ export function ReviewCanvas({
   draftTime,
   readOnly,
   disabled,
+  hasVideo = true,
   draftBody,
   setDraftBody,
   onPost,
@@ -146,6 +147,7 @@ export function ReviewCanvas({
   draftTime: number | null;
   readOnly: boolean;
   disabled: boolean;
+  hasVideo?: boolean;
   draftBody: string;
   setDraftBody: (value: string) => void;
   onPost: () => void;
@@ -316,6 +318,7 @@ export function ReviewCanvas({
           type="button"
           aria-label="Toggle 5 by 4 composition grid"
           title="5 by 4 composition grid with center guides"
+          disabled={!hasVideo}
           aria-pressed={grid}
           onClick={() => setGrid(!grid)}
         >
@@ -416,7 +419,7 @@ export function ReviewCanvas({
           </div>
         ) : null}
       </div>
-      <label className="review-canvas__zoom">
+      {hasVideo ? <label className="review-canvas__zoom">
         <span className="sr-only">Video zoom</span>
         <Select
           aria-label="Video zoom"
@@ -429,7 +432,7 @@ export function ReviewCanvas({
             </option>
           ))}
         </Select>
-      </label>
+      </label> : null}
     </div>
   );
   return (

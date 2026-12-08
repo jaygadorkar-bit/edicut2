@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { MouseEvent } from "react";
+import { ReviewVoiceAudio } from "./ReviewVoiceAudio";
 import {
   ReviewVoiceRecorder,
   type ReviewVoiceDraft,
@@ -52,6 +53,7 @@ export function ReviewFeedback({
   voiceUrl,
   voiceAvailable,
   active,
+  uploadAction,
 }: {
   version: ReviewVersion;
   versionSelector: ReactNode;
@@ -77,6 +79,7 @@ export function ReviewFeedback({
   voiceUrl: (commentId: string) => string;
   voiceAvailable: boolean;
   active: boolean;
+  uploadAction?: ReactNode;
 }) {
   const body = draftBody,
     setBody = setDraftBody;
@@ -280,7 +283,7 @@ export function ReviewFeedback({
     if (result.error) setLocalError(result.error);
   }
   return (
-    <section className="review-feedback" aria-label="Version feedback">
+    <div className="review-feedback__panel" role="group" aria-label="Version feedback" hidden={!active}>
       <div className="review-feedback__version">{versionSelector}</div>
       <div className="review-feedback__threads">
         <div className="review-feedback__heading">
@@ -515,12 +518,12 @@ export function ReviewFeedback({
                   <p className="review-comment__body">{comment.body}</p>
                 )}
                 {comment.voice ? (
-                  <audio
+                  <ReviewVoiceAudio
                     className="review-comment__voice"
-                    controls
-                    preload="none"
                     src={voiceUrl(comment.id)}
-                    aria-label={`Voice instruction from ${comment.authorName}`}
+                    voice={comment.voice}
+                    label={`Voice instruction from ${comment.authorName}`}
+                    active={active}
                     onPlay={onPause}
                   />
                 ) : null}
@@ -701,25 +704,28 @@ export function ReviewFeedback({
               </p>
             ) : null}
             <div className="review-composer__footer">
-              <button
-                type="button"
-                className={`review-time-chip ${anchor === null ? "is-general" : ""}`}
-                aria-label={
-                  anchor === null
-                    ? "Attach current playback time"
-                    : "Remove timestamp"
-                }
-                onClick={() => {
-                  setAnchor(anchor === null ? getTime() : null);
-                  setRangeEnd(null);
-                  setAnnotation(null);
-                }}
-              >
-                <Clock3 size={13} />
-                {anchor === null ? "Add timestamp" : formatReviewTime(anchor)}
-                {rangeEnd !== null ? `–${formatReviewTime(rangeEnd)}` : ""}
-                {anchor !== null ? <X size={12} aria-hidden="true" /> : null}
-              </button>
+              <div className="review-composer__tools">
+                {!recording && !voice ? uploadAction : null}
+                <button
+                  type="button"
+                  className={`review-time-chip ${anchor === null ? "is-general" : ""}`}
+                  aria-label={
+                    anchor === null
+                      ? "Attach current playback time"
+                      : "Remove timestamp"
+                  }
+                  onClick={() => {
+                    setAnchor(anchor === null ? getTime() : null);
+                    setRangeEnd(null);
+                    setAnnotation(null);
+                  }}
+                >
+                  <Clock3 size={13} />
+                  {anchor === null ? "Add timestamp" : formatReviewTime(anchor)}
+                  {rangeEnd !== null ? `–${formatReviewTime(rangeEnd)}` : ""}
+                  {anchor !== null ? <X size={12} aria-hidden="true" /> : null}
+                </button>
+              </div>
               <div className="review-composer__actions">
                 <ReviewVoiceRecorder
                   value={voice}
@@ -744,6 +750,6 @@ export function ReviewFeedback({
           </form>
         )}
       </div>
-    </section>
+    </div>
   );
 }

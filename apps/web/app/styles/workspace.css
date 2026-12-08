@@ -876,6 +876,57 @@
   }
 }
 
+@media (max-width: 1023px) {
+  .neo-workspace[data-client-dashboard] > .neo-workspace__main > .neo-workspace__header {
+    padding: 0.75rem 0 !important;
+  }
+
+  .neo-workspace[data-client-dashboard] .neo-workspace__header > .neo-workspace__header-inner {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 0.5rem;
+    row-gap: 0;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)) !important;
+  }
+
+  [data-client-dashboard] .neo-workspace__menu-toggle {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  .neo-workspace[data-client-dashboard] .neo-workspace__header-inner > .neo-workspace__header-actions {
+    grid-area: 1 / 2;
+    min-width: 0;
+    max-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  [data-client-dashboard] .neo-workspace__header-heading {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  [data-client-dashboard] .neo-workspace__header-heading--hidden {
+    position: absolute;
+  }
+
+  [data-client-dashboard] .neo-workspace__header-heading:not(.neo-workspace__header-heading--hidden) {
+    margin-top: 0.5rem;
+  }
+
+  [data-client-dashboard] .neo-workspace__header-heading .neo-workspace__eyebrow {
+    display: none;
+  }
+
+  [data-client-dashboard] .neo-workspace__header-heading .neo-workspace__title {
+    margin: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 639px) {
   .neo-workspace__start-project {
     width: 2.75rem;
@@ -1101,6 +1152,19 @@
     display: none;
   }
 
+  [data-client-dashboard].neo-workspace--hide-mobile-heading .neo-workspace__header-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-client-dashboard].neo-workspace--hide-mobile-heading .neo-workspace__header-heading .neo-workspace__title {
+    display: block;
+  }
+
   .neo-workspace--bottom-nav-enabled .neo-workspace__content {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
@@ -1186,6 +1250,13 @@
     line-height: 1.05;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  [data-client-dashboard] .neo-workspace__bottom-nav-label {
+    overflow: visible;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .neo-workspace__bottom-more {

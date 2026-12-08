@@ -42,6 +42,11 @@ const allFaqs = [
     answer: "Single-video packages have a 24-hour first-cut target after the brief, footage access, and payment are confirmed. We agree timing for larger or custom projects before editing starts. Send revision feedback as timestamped notes; revision timing depends on the agreed scope.",
   },
   {
+    category: "Workflow",
+    question: "What software do you use?",
+    answer: "We use the Adobe suite—mostly Premiere Pro and After Effects for editing and motion graphics, alongside Photoshop and Illustrator for custom thumbnails and graphics.",
+  },
+  {
     category: "Pricing",
     question: "How do I change or cancel a monthly editing plan?",
     answer: "The workspace records project requests and invoices but does not manage recurring charges. Contact EdiCut support to discuss changes or cancellation under your confirmed service agreement before the next billing cycle.",

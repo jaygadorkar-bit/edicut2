@@ -226,8 +226,10 @@ describe("proofing workspace", () => {
         },
       ],
     });
-    expect(html).not.toContain("Record instructions");
-    expect(html).not.toContain('id="review-comment-body"');
+    const feedback = html.split('aria-label="Version feedback"')[1]
+      .split('class="review-feedback__panel" hidden')[0];
+    expect(feedback).not.toContain("Record instructions");
+    expect(feedback).not.toContain('id="review-comment-body"');
     expect(html).toContain("?voice=revision");
     expect(html).toContain("Voice instruction from Client");
   });

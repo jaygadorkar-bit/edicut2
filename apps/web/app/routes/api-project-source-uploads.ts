@@ -6,6 +6,7 @@ import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/
 import { requireAdminUser } from "../lib/session.server";
 import { consumeUsageLimit } from "../lib/usage-protection.server";
 import {
+  canUploadSourcesBeforePayment,
   deleteProjectSourceUpload,
   downloadProjectSourceUpload,
   finalizeProjectSourceUpload,
@@ -43,13 +44,13 @@ async function safely(request: Request, run: () => Promise<unknown>) {
   }
 }
 
-async function resolveActor(request: Request, context: LoaderFunctionArgs["context"], allowAdmin: boolean): Promise<{
+async function resolveActor(request: Request, context: LoaderFunctionArgs["context"]): Promise<{
   db: ReturnType<typeof getDbFromContext>;
   actor: UploadActor;
 }> {
   const url = new URL(request.url);
-  if (allowAdmin && url.searchParams.get("scope") === "admin") {
-  const db = getDbFromContext(context as LoaderContext);
+  if (url.searchParams.get("scope") === "admin") {
+    const db = getDbFromContext(context as LoaderContext);
     const admin = await requireAdminUser(request, db, context as LoaderContext, url.pathname);
     return {
       db,
@@ -82,7 +83,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     if (operation !== "download") {
       throw new Response("Unknown upload request.", { status: 400 });
     }
-    const { db, actor } = await resolveActor(request, context, true);
+    const { db, actor } = await resolveActor(request, context);
     const fileId = url.searchParams.get("fileId") ?? "";
     return downloadProjectSourceUpload({
       db,
@@ -103,8 +104,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
     }
     const url = new URL(request.url);
     const operation = url.searchParams.get("operation") ?? "";
-    const allowAdmin = operation === "delete";
-    const { db, actor } = await resolveActor(request, context, allowAdmin);
+    const { db, actor } = await resolveActor(request, context);
+    const canUpload = canUploadSourcesBeforePayment(actor) || ["user", "customer"].includes(actor.role);
 
     const limit = await consumeUsageLimit({
       request,
@@ -121,8 +122,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
     }
 
     if (operation === "upload-chunk") {
-      if (!["user", "customer"].includes(actor.role)) {
-        throw new Response("Only client accounts can upload source files.", { status: 403 });
+      if (!canUpload) {
+        throw new Response("Your account can’t upload project files.", { status: 403 });
       }
       const uploadId = String(url.searchParams.get("uploadId") ?? "");
       return receiveProjectSourceUploadChunk({
@@ -143,8 +144,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
       return deleteProjectSourceUpload(db, context as LoaderContext, actor, uploadId);
     }
 
-    if (!["user", "customer"].includes(actor.role)) {
-      throw new Response("Only client accounts can upload source files.", { status: 403 });
+    if (!canUpload) {
+      throw new Response("Your account can’t upload project files.", { status: 403 });
     }
 
     if (intent === "upload-start") {

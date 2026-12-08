@@ -112,6 +112,7 @@ export function WorkspaceShell({
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const isClientDashboard = Boolean(matchPath("/dashboard/*", location.pathname));
   const navigation = useNavigation();
   const isNavigationPending = navigationFeedback && Boolean(navigation.location);
   const showMobileBottomNav = mobileBottomNav ?? mobileMenu;
@@ -121,7 +122,7 @@ export function WorkspaceShell({
     : [];
   const pinnedAccountNavTo = new Set(bottomAccountItems.map((item) => item.to));
   const accountNavigationPinned = Boolean(profileNavAtBottom && profileTo);
-  const defaultPrimaryMobileItems = accountNavigationPinned ? navItems.slice(0, 3) : navItems.slice(0, 4);
+  const defaultPrimaryMobileItems = navItems.slice(0, accountNavigationPinned || (isClientDashboard && profileTo) ? 3 : 4);
   const primaryMobileItems = (mobileBottomNavItems ?? defaultPrimaryMobileItems)
     .filter((item) => !pinnedAccountNavTo.has(item.to)).map(withChatCounts);
   const primaryMobileTo = new Set(primaryMobileItems.map((item) => item.to));
@@ -236,7 +237,7 @@ export function WorkspaceShell({
 
   return (
     <WorkspaceNotificationsProvider scope={chatScope}>
-    <div className={`neo-workspace min-h-screen ${showMobileBottomNav ? "neo-workspace--bottom-nav-enabled" : ""} ${hideMobileHeading ? "neo-workspace--hide-mobile-heading" : ""}`} data-workspace-scope={chatScope} data-sidebar-collapsed={isCollapsed}>
+    <div className={`neo-workspace min-h-screen ${showMobileBottomNav ? "neo-workspace--bottom-nav-enabled" : ""} ${hideMobileHeading ? "neo-workspace--hide-mobile-heading" : ""}`} data-workspace-scope={chatScope} data-client-dashboard={isClientDashboard ? "" : undefined} data-sidebar-collapsed={isCollapsed}>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{chatCounts.projects} unread chat messages and {chatCounts.tickets} unread ticket messages.</span>
       <aside className={`neo-workspace__sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:flex lg:flex-col ${isCollapsed ? "w-[78px]" : "w-[238px]"}`}>
         <div className={`flex h-full min-h-0 flex-col py-5 ${isCollapsed ? "px-3" : "px-4"}`}>
@@ -311,14 +312,15 @@ export function WorkspaceShell({
       >
         <header ref={headerRef} className="neo-workspace__header sticky top-0 z-30 py-4 backdrop-blur-xl">
           <div className="neo-workspace__header-inner neo-workspace__frame flex items-center justify-between gap-4">
+            {isClientDashboard ? mobileMenuButton : null}
             {hideHeaderTitle ? (
-              <div className="flex min-w-0 flex-1 items-center">
-                {mobileMenuButton}
+              <div className="neo-workspace__header-heading neo-workspace__header-heading--hidden flex min-w-0 flex-1 items-center">
+                {isClientDashboard ? null : mobileMenuButton}
                 <h1 className="sr-only">{title}</h1>
               </div>
             ) : hideMobileSubtitle ? (
               <>
-                <div className="neo-workspace__mobile-heading lg:hidden">
+                <div className="neo-workspace__header-heading neo-workspace__mobile-heading lg:hidden">
                   <h1 className="neo-workspace__title m-0 min-w-0 truncate text-base leading-tight">{title}</h1>
                 </div>
                 <div className="hidden min-w-0 lg:block">
@@ -327,7 +329,7 @@ export function WorkspaceShell({
                 </div>
               </>
             ) : (
-              <div className="min-w-0">
+              <div className="neo-workspace__header-heading min-w-0">
                 <p className="neo-workspace__eyebrow mt-1">{subtitle || "Your creative workspace"}</p>
                 <h1 className="neo-workspace__title mt-1 truncate">{title}</h1>
               </div>
@@ -339,7 +341,7 @@ export function WorkspaceShell({
                 </Link>
               ) : null}
               <NotificationBell />
-              {hideHeaderTitle ? null : mobileMenuButton}
+              {hideHeaderTitle || isClientDashboard ? null : mobileMenuButton}
               {startProjectTo ? (
                 <Link to={startProjectTo} className="neo-workspace__start-project text-white" aria-label="Start project" title="Start project">
                   <span className="material-symbols-outlined text-[19px]" aria-hidden="true">add</span>
@@ -465,7 +467,7 @@ export function WorkspaceShell({
             {primaryMobileItems.map((item) => (
               <WorkspaceNavLink
                 key={`bottom-${item.label}-${item.to}`}
-                item={item}
+                item={isClientDashboard && item.to === "/dashboard" ? { ...item, bottomLabel: "Home" } : item}
                 bottom
                 onNavigate={event => navigateItem(item, event, true)}
               />

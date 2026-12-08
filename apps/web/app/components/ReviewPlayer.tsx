@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ReviewPlaybackMenu } from "./ReviewPlaybackMenu";
 import { ReviewCanvas } from "./ReviewCanvas";
 import {
@@ -58,8 +58,9 @@ export function ReviewPlayer({
   onPost,
   busy,
   draftTime,
+  emptyState,
 }: {
-  src: string;
+  src: string | null;
   title: string;
   durationMs: number;
   mediaBytes: number;
@@ -78,7 +79,9 @@ export function ReviewPlayer({
   onPost: () => void;
   busy: boolean;
   draftTime: number | null;
+  emptyState?: ReactNode;
 }) {
+  const hasVideo = Boolean(src || youtubeId);
   const video = useRef<ReviewMediaHandle | null>(null),
     container = useRef<HTMLElement>(null),
     frame = useRef<HTMLDivElement>(null),
@@ -108,9 +111,11 @@ export function ReviewPlayer({
     useState<ReviewSourceFrameRate | null>(null);
   const [frameRatePending, setFrameRatePending] = useState(!youtubeId);
   const frameRateOptions = reviewFrameRateOptions(sourceFrameRate?.fps ?? null);
-  const timecode = sourceFrameRate
-    ? reviewFrameTimecode(time, fps)
-    : formatReviewTime(time);
+  const timecode = !hasVideo
+    ? "00:00:00:00"
+    : sourceFrameRate
+      ? reviewFrameTimecode(time, fps)
+      : formatReviewTime(time);
   const [videoAspect, setVideoAspect] = useState(16 / 9);
   const [toolbarTarget, setToolbarTarget] = useState<HTMLElement | null>(null);
   const [scrubPreview, setScrubPreview] = useState<{
@@ -143,7 +148,7 @@ export function ReviewPlayer({
   }, [src, youtubeId, durationMs, reload]);
   useEffect(() => {
     setDriveReconnectRequired(false);
-    if (!error || youtubeId) return;
+    if (!src || !error || youtubeId) return;
     const controller = new AbortController();
     // Native video errors do not expose the HTTP response from the media route.
     void fetch(src, { headers: { Range: "bytes=0-0" }, signal: controller.signal })
@@ -165,8 +170,8 @@ export function ReviewPlayer({
   }, []);
   useEffect(() => {
     setSourceFrameRate(null);
-    if (youtubeId || !loaded || error) {
-      setFrameRatePending(!youtubeId && !error);
+    if (!src || youtubeId || !loaded || error) {
+      setFrameRatePending(Boolean(src && !youtubeId && !error));
       return;
     }
     const controller = new AbortController();
@@ -322,8 +327,9 @@ export function ReviewPlayer({
     <section
       ref={container}
       className="review-player"
-      aria-label="Video player"
+      aria-label={hasVideo ? "Video player" : "Awaiting video cut"}
       onKeyDown={(event) => {
+        if (!hasVideo) return;
         const key = event.key.toLowerCase();
         const target = event.target as HTMLElement;
         if (
@@ -376,8 +382,8 @@ export function ReviewPlayer({
         ref={frame}
         className={`review-player__stage ${youtubeId ? "review-player__stage--youtube" : ""}`}
         style={{ "--review-zoom": zoom } as CSSProperties}
-        tabIndex={0}
-        aria-label="Video preview. Focus this area for Space to play or pause, J and L to seek, and M to comment."
+        tabIndex={hasVideo ? 0 : undefined}
+        aria-label={hasVideo ? "Video preview. Focus this area for Space to play or pause, J and L to seek, and M to comment." : undefined}
       >
         {youtubeId ? (
           <YouTubeReviewVideo
@@ -398,7 +404,7 @@ export function ReviewPlayer({
               if (video.current) setSpeed(String(video.current.playbackRate));
             }}
           />
-        ) : (
+        ) : src ? (
           <video
             ref={(node) => {
               video.current = node;
@@ -433,7 +439,7 @@ export function ReviewPlayer({
             onError={() => setError(true)}
             onClick={toggle}
           />
-        )}
+        ) : emptyState}
         {error && !youtubeId ? (
           <div className="review-player__error" role="alert">
             <strong>This preview couldn’t load</strong>
@@ -455,7 +461,7 @@ export function ReviewPlayer({
             </button>
           </div>
         ) : null}
-        {!youtubeId && !error && (!loaded || buffering) ? (
+        {src && !youtubeId && !error && (!loaded || buffering) ? (
           <span className="review-player__loading" role="status">
             {loaded ? "Buffering…" : "Loading video…"}
           </span>
@@ -494,6 +500,7 @@ export function ReviewPlayer({
           time={time}
           readOnly={readOnly}
           disabled={!loaded || error}
+          hasVideo={hasVideo}
           draftBody={draftBody}
           setDraftBody={setDraftBody}
           onPost={onPost}
@@ -540,7 +547,7 @@ export function ReviewPlayer({
               hideScrubPreview();
           }}
         >
-          {!youtubeId ? (
+          {src && !youtubeId ? (
             <div
               className={`review-player__scrub-preview ${scrubPreview ? "is-visible" : ""}`}
               style={{ left: `${scrubPreview?.position ?? 50}%` }}
@@ -724,65 +731,70 @@ export function ReviewPlayer({
             </span>
           </div>
           <div className="review-player__transport-extra">
-            <ReviewPlaybackMenu
-              label="Source frame rate"
-              value={sourceFrameRate ? String(fps) : ""}
-              disabled={!loaded || error || !sourceFrameRate}
-              placeholder={frameRatePending ? "FPS…" : "— fps"}
-              title={
-                sourceFrameRate
-                  ? `${sourceFrameRate.variable ? "Estimated variable-rate source" : "Source"}: ${formatReviewFrameRate(sourceFrameRate.fps)} fps`
-                  : "Source frame rate is unavailable. Frame stepping is disabled."
-              }
-              options={frameRateOptions.map((rate) => ({
-                value: String(rate),
-                label: `${formatReviewFrameRate(rate)} fps`,
-              }))}
-              onChange={(value) => {
-                const next = Number(value);
-                if (frameRateOptions.includes(next)) setFps(next);
-              }}
-            />
-            <ReviewPlaybackMenu
-              label="Playback speed"
-              value={speed}
-              disabled={!loaded || error}
-              options={[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
-                value: String(value),
-                label: `${value}×`,
-              }))}
-              onChange={(value) => {
-                setSpeed(value);
-                if (video.current) video.current.playbackRate = Number(value);
-              }}
-            />
-            <details className="review-shortcuts">
-              <summary
-                aria-label="Keyboard shortcuts"
-                title="Keyboard shortcuts"
-              >
-                <Keyboard size={18} />
-              </summary>
-              <div>
-                <strong>Focus the video area or playback toolbar</strong>
-                <p>
-                  <kbd>Space</kbd> / <kbd>K</kbd> play or pause
-                  <br />
-                  <kbd>J</kbd> / <kbd>L</kbd> seek 5 seconds
-                  <br />
-                  <kbd>←</kbd> / <kbd>→</kbd> step a frame at the selected fps
-                  <br />
-                  <kbd>M</kbd> add a comment
-                </p>
-                <p>
-                  In the comment field: <kbd>Ctrl</kbd> / <kbd>⌘</kbd> +{" "}
-                  <kbd>Enter</kbd> to post.
-                </p>
-              </div>
-            </details>
+            {hasVideo ? (
+              <>
+                <ReviewPlaybackMenu
+                  label="Source frame rate"
+                  value={sourceFrameRate ? String(fps) : ""}
+                  disabled={!loaded || error || !sourceFrameRate}
+                  placeholder={frameRatePending ? "FPS…" : "— fps"}
+                  title={
+                    sourceFrameRate
+                      ? `${sourceFrameRate.variable ? "Estimated variable-rate source" : "Source"}: ${formatReviewFrameRate(sourceFrameRate.fps)} fps`
+                      : "Source frame rate is unavailable. Frame stepping is disabled."
+                  }
+                  options={frameRateOptions.map((rate) => ({
+                    value: String(rate),
+                    label: `${formatReviewFrameRate(rate)} fps`,
+                  }))}
+                  onChange={(value) => {
+                    const next = Number(value);
+                    if (frameRateOptions.includes(next)) setFps(next);
+                  }}
+                />
+                <ReviewPlaybackMenu
+                  label="Playback speed"
+                  value={speed}
+                  disabled={!loaded || error}
+                  options={[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
+                    value: String(value),
+                    label: `${value}×`,
+                  }))}
+                  onChange={(value) => {
+                    setSpeed(value);
+                    if (video.current) video.current.playbackRate = Number(value);
+                  }}
+                />
+                <details className="review-shortcuts">
+                  <summary
+                    aria-label="Keyboard shortcuts"
+                    title="Keyboard shortcuts"
+                  >
+                    <Keyboard size={18} />
+                  </summary>
+                  <div>
+                    <strong>Focus the video area or playback toolbar</strong>
+                    <p>
+                      <kbd>Space</kbd> / <kbd>K</kbd> play or pause
+                      <br />
+                      <kbd>J</kbd> / <kbd>L</kbd> seek 5 seconds
+                      <br />
+                      <kbd>←</kbd> / <kbd>→</kbd> step a frame at the selected fps
+                      <br />
+                      <kbd>M</kbd> add a comment
+                    </p>
+                    <p>
+                      In the comment field: <kbd>Ctrl</kbd> / <kbd>⌘</kbd> +{" "}
+                      <kbd>Enter</kbd> to post.
+                    </p>
+                  </div>
+                </details>
+              </>
+            ) : null}
             <button
               type="button"
               className="review-icon-button review-player__fullscreen"
+              disabled={!hasVideo}
               aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen video"}
               title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
               onClick={() => {

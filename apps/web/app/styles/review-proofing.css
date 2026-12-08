@@ -153,7 +153,7 @@
 }
 .project-review--proofing .review-player__canvas-toolbar {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
   overflow: hidden;
   border-bottom: 1px solid #e8ebf1;
@@ -182,7 +182,9 @@
   background: #ffffff;
   color: var(--proof-text);
 }
-.project-review--proofing .review-player__timecode-mobile,
+.project-review--proofing .review-player__timecode-mobile {
+  display: none;
+}
 .project-review--proofing .review-player__scrubber {
   width: 100%;
   margin: 0;
@@ -433,7 +435,6 @@
   min-height: 0;
 }
 .project-review--proofing .review-feedback__version {
-  order: -1;
   padding: 12px 14px;
   background: #fbfcfe;
   border-bottom: 1px solid var(--review-line);
@@ -441,11 +442,56 @@
 .project-review--proofing .review-feedback__version--tabs {
   display: flex;
   align-items: center;
-  height: 42px;
-  min-height: 42px;
-  padding: 0 10px;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
   background: #f8f9fc;
-  border-bottom: 0;
+}
+.review-feedback__panel:not([hidden]) {
+  display: contents;
+}
+.review-feedback__tabs,
+.review-feedback__scope {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.review-feedback__tabs > button,
+.review-feedback__scope > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--proof-muted);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.review-feedback__tabs > button:hover,
+.review-feedback__scope > button:hover {
+  background: var(--proof-control);
+  color: var(--proof-text);
+}
+.review-feedback__tabs > button[aria-pressed="true"],
+.review-feedback__scope > button[aria-pressed="true"] {
+  background: #7660da1f;
+  color: #5141a9;
+}
+.review-feedback__tabs > button:focus-visible,
+.review-feedback__scope > button:focus-visible {
+  outline: 2px solid var(--review-purple);
+  outline-offset: 1px;
+}
+.review-feedback__scope {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--review-line);
 }
 .project-review--proofing .review-feedback__version .review-version-toolbar {
   display: flex;
@@ -664,29 +710,50 @@
   margin-top: 2px;
   gap: 8px;
 }
-.project-review--proofing .review-composer__footer > .review-time-chip {
+.project-review--proofing .review-composer__tools > .review-time-chip {
   min-height: 30px;
   padding: 4px 7px;
   border-radius: 5px;
   font-size: 10px;
   flex: 0 1 auto;
 }
+.project-review--proofing .review-composer__tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.project-review--proofing
+  .review-composer__footer
+  :is(.review-composer__add-file, .review-voice__trigger, .review-composer__submit) {
+  flex: 0 0 auto;
+  width: 48px;
+  min-width: 48px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+}
+.project-review--proofing .review-composer__add-file {
+  color: #5141a9;
+  background: var(--proof-control);
+  border: 1px solid var(--review-line);
+  box-shadow: none;
+}
+.project-review--proofing .review-composer__add-file:hover:not(:disabled) {
+  background: #7660da1f;
+}
 .project-review--proofing .review-composer__actions {
+  margin-inline-start: auto;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 5px;
 }
 .project-review--proofing .review-composer__footer .review-composer__submit {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
   font-size: 0;
   box-shadow: none;
   border: 0;
-  border-radius: 50%;
   background: #3478d4;
   color: #fff;
 }
@@ -1145,13 +1212,17 @@
     font-size: 16px;
   }
   .project-review--proofing .review-tabs {
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 4px;
+    overflow: visible;
   }
   .project-review--proofing .review-tabs button {
     min-height: 44px;
+    padding-inline: 6px;
     font-size: 11px;
   }
   .project-review--proofing .review-player__stage {
+    width: 100%;
     min-height: 0;
     aspect-ratio: 16/9;
   }
@@ -1167,11 +1238,6 @@
   .review-canvas__tool-list {
     gap: 0;
     padding: 0;
-    overflow: hidden;
-    scrollbar-width: none;
-  }
-  .review-canvas__tool-list::-webkit-scrollbar {
-    display: none;
   }
   .review-canvas__toolbar button {
     width: 24px;
@@ -1208,14 +1274,6 @@
     min-width: 23px;
     flex-basis: 23px;
   }
-  .review-canvas__toolbar:has(.review-canvas__colors)
-    .review-canvas__zoom
-    :is(select, .site-select__trigger),
-  .review-canvas__toolbar:has(.review-canvas__draft-tools)
-    .review-canvas__zoom
-    :is(select, .site-select__trigger) {
-    width: 40px;
-  }
   .review-canvas__draft-tools {
     gap: 0;
   }
@@ -1239,11 +1297,6 @@
     min-width: 21px;
     flex-basis: 21px;
   }
-  .review-canvas__toolbar:has(.review-canvas__ruler-status)
-    .review-canvas__zoom
-    :is(select, .site-select__trigger) {
-    width: 40px;
-  }
   .review-canvas__ruler-status button {
     width: 20px;
     min-width: 20px;
@@ -1251,10 +1304,11 @@
     flex-basis: 20px;
   }
   .review-canvas__zoom :is(select, .site-select__trigger) {
-    width: 44px;
-    min-height: 32px;
-    padding: 3px 2px;
-    font-size: 9px;
+    width: 64px;
+    min-width: 64px;
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 11px;
   }
   .review-canvas__hint {
     position: absolute;
@@ -1364,7 +1418,7 @@
   .project-review--proofing .review-player__time > span {
     font-size: 9px;
   }
-  .project-review--proofing .review-feedback__version {
+  .project-review--proofing .review-feedback__version:not(.review-feedback__version--tabs) {
     padding: 8px 10px;
   }
   .project-review--proofing .review-feedback__version .review-version-toolbar {
@@ -1472,27 +1526,12 @@
   .project-review--proofing .review-composer .review-voice {
     align-self: center;
   }
-  .project-review--proofing .review-voice__trigger {
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
-  }
   .project-review--proofing .review-composer__footer {
     grid-column: 1 / -1;
     margin: 0;
   }
-  .project-review--proofing .review-composer__footer > .review-time-chip {
+  .project-review--proofing .review-composer__tools > .review-time-chip {
     min-height: 40px;
-  }
-  .project-review--proofing .review-composer__footer .review-composer__submit {
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    font-size: 0;
   }
   .project-review--proofing
     .review-composer__footer

@@ -1,11 +1,13 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDbFromContext } from "./db.server";
 import { requireAdminUser } from "./session.server";
+import { projectReviewAccessSql } from "./project-review-access.server";
 import { requireClientWorkspace } from "./client-workspace-access.server";
 import { isWorkspaceRecordId, parseWorkspaceShareUrl } from "./workspace";
 import {
+  canUploadSourcesBeforePayment,
   loadProjectSourceUploadDetails,
   verifyPaymentConfirmedForUpload,
 } from "./project-source-uploads.server";
@@ -38,6 +40,8 @@ import {
   type ReviewEditorOption,
   type ReviewTeamMember,
 } from "./project-review";
+
+export { projectReviewAccessSql } from "./project-review-access.server";
 
 export const reviewRows = <T>(result: unknown): T[] =>
   (Array.isArray(result)
@@ -108,28 +112,6 @@ export async function requireReviewActor(
     } satisfies ReviewActor,
     features,
   };
-}
-/** Current DB permissions are checked again in every read/write, beyond the session. Alias p is always workspace_projects. */
-export function projectReviewAccessSql(
-  actor: ReviewActor,
-  mode: "read" | "upload" | "decide" | "assign" = "read",
-): SQL {
-  if (actor.admin)
-    return mode === "decide"
-      ? sql`false`
-      : sql`EXISTS (SELECT 1 FROM admin_users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.role='admin')`;
-  const staff = ["editor", "project_manager"].includes(actor.role);
-  const eligible =
-    (mode === "upload" && !staff) ||
-    (mode === "decide" && staff) ||
-    (mode === "assign" && actor.role !== "project_manager")
-      ? sql`false`
-      : actor.role === "project_manager" && mode !== "upload"
-        ? sql`EXISTS (SELECT 1 FROM client_project_managers assignment JOIN users assigned_manager ON assigned_manager.id=assignment.manager_id JOIN users assigned_client ON assigned_client.id=assignment.client_id WHERE assignment.client_id=p.owner_id AND assignment.manager_id=${actor.id}::uuid AND assigned_manager.active AND assigned_manager.deleted_at IS NULL AND assigned_manager.role='project_manager' AND assigned_client.active AND assigned_client.deleted_at IS NULL AND assigned_client.role IN ('user','customer'))`
-        : staff
-          ? sql`EXISTS (SELECT 1 FROM project_review_members membership WHERE membership.project_id=p.id AND membership.user_id=${actor.id}::uuid)`
-          : sql`p.owner_id=${actor.id}::uuid`;
-  return sql`${eligible} AND EXISTS (SELECT 1 FROM users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.deleted_at IS NULL AND viewer.role=${actor.role})`;
 }
 const projectColumns = sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, p.notes, p.updated_at AS "updatedAt"`;
 const versionColumns = sql`v.id, v.project_id AS "projectId", v.title, v.note, v.author_name AS "authorName", v.actor_key AS "actorKey", v.duration_ms AS "durationMs", v.bytes::double precision AS bytes, v.mime, v.provider, v.youtube_id AS "youtubeId", v.decision, v.created_at AS "createdAt", v.updated_at AS "updatedAt"`;
@@ -340,10 +322,8 @@ export async function loadProjectReview(
   const assignedSubscriptionId = (assignedSubs as Record<string, string>)[id];
   const projectPaymentConfirmed = paymentCheck.confirmed;
   const sourceUploadAllowed =
-    projectPaymentConfirmed &&
-    !actor.admin &&
-    actor.id === project.ownerId &&
-    ["user", "customer"].includes(actor.role);
+    canUploadSourcesBeforePayment(actor) ||
+    (projectPaymentConfirmed && actor.id === project.ownerId && ["user", "customer"].includes(actor.role));
   try {
     const [versions, reviewMembers, clientManagers, editorOptions, managerOptions, revision] = await Promise.all([
       db

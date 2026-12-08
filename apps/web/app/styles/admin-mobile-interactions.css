@@ -81,10 +81,6 @@
     border-radius: 12px;
   }
 
-  .neo-workspace[data-workspace-scope="admin"] .review-player__stage {
-    min-height: 0;
-  }
-
   .neo-workspace[data-workspace-scope="admin"] :is(.chat-conversation, .chat-empty-conversation, .chat-timeline, .review-feedback__threads) {
     min-height: 0;
   }

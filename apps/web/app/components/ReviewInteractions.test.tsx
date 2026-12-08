@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectReviewWorkspace } from "./ProjectReviewWorkspace";
 import { ReviewPlaybackMenu } from "./ReviewPlaybackMenu";
 import type { ReviewData, ReviewResult } from "../lib/project-review";
+import * as sourceUploads from "../lib/project-source-upload-client";
 
 // Keep these tests on the comment lifecycle; media decoding is covered separately.
 vi.mock("./ReviewPlayer", () => ({ ReviewPlayer: () => <div>Player</div> }));
@@ -69,16 +70,19 @@ afterEach(async () => {
 });
 async function renderWorkspace(
   onAction: (form: FormData) => Promise<ReviewResult>,
+  override: Partial<ReviewData & { selectedVersionId: string | null }> = {},
+  onSourceUploadChange?: () => void,
 ) {
   const router = createMemoryRouter([
     {
       path: "/",
       element: (
         <ProjectReviewWorkspace
-          data={data}
+          data={{ ...data, ...override }}
           mediaUrl={() => "/media"}
           onAction={onAction}
           onVersion={() => {}}
+          onSourceUploadChange={onSourceUploadChange}
         />
       ),
     },
@@ -218,15 +222,15 @@ describe("playback menu", () => {
   });
 });
 
-describe("pre-cut messages and timestamped files", () => {
-  it("allows leaving project messages and switches to timestamped files locked until payment", async () => {
+describe("project messages and timestamped files", () => {
+  it.each(["before", "after"])("retains project chat and payment-locked files %s the first cut", async (phase) => {
     const uploadNew = "11111111-1111-4111-8111-111111111111";
     const uploadOld = "22222222-2222-4222-8222-222222222222";
     const send = vi.fn(async () => ({ success: "Message sent." }));
     const awaitingData: ReviewData & { selectedVersionId: string | null } = {
       ...data,
-      versions: [],
-      selectedVersionId: null,
+      versions: phase === "before" ? [] : data.versions,
+      selectedVersionId: phase === "before" ? null : data.selectedVersionId,
       projectPaymentConfirmed: false,
       sourceUploadAllowed: false,
       files: [
@@ -319,6 +323,20 @@ describe("pre-cut messages and timestamped files", () => {
         },
       ],
     });
+    if (phase === "after") {
+      const projectChat = [...host.querySelectorAll("button")].find((btn) => btn.textContent?.includes("Project chat"))!;
+      await act(async () => projectChat.click());
+    }
+    const lockedUpload = host.querySelector<HTMLButtonElement>('#project-message-body')?.closest('form')?.querySelector<HTMLButtonElement>('[aria-label="Upload project files"]');
+    expect(lockedUpload?.disabled).toBe(false);
+    expect(lockedUpload?.getAttribute("aria-haspopup")).toBe("dialog");
+    const paymentDialog = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby="review-upload-payment-title"]')!;
+    await act(async () => lockedUpload?.click());
+    expect(paymentDialog.open).toBe(true);
+    expect(paymentDialog.textContent).toContain("You can upload files once payment for this project is confirmed.");
+    await act(async () => paymentDialog.querySelector("button")?.click());
+    expect(paymentDialog.open).toBe(false);
+    expect(host.querySelector('input[type="file"]')).toBeNull();
     expect(host.querySelector('button[aria-label="Record instructions"]')).toBeTruthy();
     const audioEl = host.querySelector<HTMLAudioElement>('audio[aria-label="Voice message from Client"]');
     expect(audioEl?.getAttribute("src")).toContain("projectVoice=33333333-3333-4333-8333-333333333333");
@@ -358,6 +376,56 @@ describe("pre-cut messages and timestamped files", () => {
     const downloadLink = host.querySelector<HTMLAnchorElement>('a[download="new-clip.mp4"]');
     expect(downloadLink).toBeTruthy();
     expect(downloadLink?.textContent).toContain("Download");
+  });
+
+  it.each(["customer", "admin", "project_manager"])("opens the composer file picker and uploads as %s", async (role) => {
+    const refreshed = vi.fn();
+    const upload = vi.spyOn(sourceUploads, "uploadProjectSourceFileToDrive").mockImplementation(async () => {
+      throw new Error("Storage unavailable");
+    });
+    const admin = role === "admin";
+    const paid = role === "customer";
+    await renderWorkspace(async () => ({}), {
+      actor: paid ? data.actor : { id: role, key: `${admin ? "admin" : "user"}:${role}`, name: role, role, admin },
+      projectPaymentConfirmed: paid,
+      sourceUploadAllowed: true,
+    }, refreshed);
+
+    const button = host.querySelector<HTMLButtonElement>('#review-comment-body')!.closest('form')!.querySelector<HTMLButtonElement>('[aria-label="Upload project files"]')!;
+    const picker = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const openPicker = vi.spyOn(picker, "click").mockImplementation(() => {});
+    const file = new File(["footage"], "source.mp4", { type: "video/mp4" });
+    Object.defineProperty(picker, "files", { value: [file] });
+    await act(async () => button.click());
+    expect(openPicker).toHaveBeenCalledOnce();
+    expect(host.querySelector('[aria-label="Project files"]')).toBeNull();
+    await act(async () => picker.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(host.querySelector('[aria-label="Project files"]')).toBeTruthy();
+    expect(upload).toHaveBeenCalledWith(expect.objectContaining({
+      file,
+      projectId: data.project.id,
+      apiUrl: admin ? "/api/project-source-uploads?scope=admin" : undefined,
+    }));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Storage unavailable");
+
+    upload.mockResolvedValueOnce({
+      uploadId: "upload",
+      projectId: data.project.id,
+      projectFileId: "file",
+      fileName: file.name,
+      mime: file.type,
+      bytes: file.size,
+      driveFileId: "drive-file",
+      driveVerified: true,
+      paymentConfirmed: paid,
+      paymentVerificationSource: paid ? "project" : null,
+      downloadUrl: "/download",
+      status: "saved",
+    });
+    await act(async () => [...host.querySelectorAll('button')].find(node => node.textContent?.includes("Choose files to upload"))?.click());
+    await act(async () => picker.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(refreshed).toHaveBeenCalledOnce();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("renders the Brief tab with scannable cards and hides raw metadata noise", async () => {
@@ -413,9 +481,11 @@ describe("pre-cut messages and timestamped files", () => {
     expect(host.textContent).not.toContain("Uses one purchased video credit");
   });
 
-  it("hides Timestamped automatically while recording and supports Cancel or Send voice message", async () => {
+  it("supports Cancel or Send for a voice message without an automatic timestamp label", async () => {
     const send = vi.fn(async () => ({ success: "Message sent." }));
     const stopTrack = vi.fn();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    let finishRecording = () => {};
     let activeRecorder: {
       state: string;
       mimeType: string;
@@ -437,8 +507,10 @@ describe("pre-cut messages and timestamped files", () => {
       }
       stop() {
         this.state = "inactive";
-        this.ondataavailable?.({ data: new Blob([new Uint8Array(32)], { type: "audio/webm" }) });
-        this.onstop?.();
+        finishRecording = () => {
+          this.ondataavailable?.({ data: new Blob([new Uint8Array(32)], { type: "audio/webm" }) });
+          this.onstop?.();
+        };
       }
     }
 
@@ -473,7 +545,7 @@ describe("pre-cut messages and timestamped files", () => {
     ]);
     await act(async () => root.render(createElement(RouterProvider, { router })));
 
-    expect(host.textContent).toContain("Timestamped automatically");
+    expect(host.textContent).not.toContain("Timestamped automatically");
     const micBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Record instructions"]')!;
     await act(async () => micBtn.click());
 
@@ -485,16 +557,21 @@ describe("pre-cut messages and timestamped files", () => {
     expect(sendVoiceBtn).toBeTruthy();
 
     await act(async () => cancelBtn!.click());
+    await act(async () => finishRecording());
     expect(send).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("Timestamped automatically");
 
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Record instructions"]')!.click());
+    clock.mockReturnValue(3500);
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Send voice message"]')!.click());
-    expect(send).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(7000);
+    await act(async () => {
+      finishRecording();
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    });
     const submitted = send.mock.calls[0][0] as FormData;
     expect(submitted.get("intent")).toBe("add-project-message");
     expect(submitted.get("voice")).toBeInstanceOf(File);
-    expect(Number(submitted.get("voiceDurationMs"))).toBeGreaterThan(0);
+    expect(submitted.get("voiceDurationMs")).toBe("2500");
 
     vi.unstubAllGlobals();
   });

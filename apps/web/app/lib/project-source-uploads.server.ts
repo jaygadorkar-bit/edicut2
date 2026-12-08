@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { LoaderContext } from "../types";
+import { projectReviewAccessSql } from "./project-review-access.server";
 import {
   beginGoogleDriveUpload,
   decryptGoogleDriveSecret,
@@ -35,6 +36,24 @@ export type UploadActor = {
   role: string;
   admin: boolean;
 };
+
+export function canUploadSourcesBeforePayment(actor: UploadActor) {
+  return actor.admin || actor.role === "project_manager";
+}
+
+async function resolveSourceUploadOwner(db: DatabaseClient, actor: UploadActor, projectId?: string | null) {
+  if (!canUploadSourcesBeforePayment(actor)) return actor.id;
+  if (!projectId || !isWorkspaceRecordId(projectId)) {
+    throw new Response("Choose a project before uploading a file.", { status: 400 });
+  }
+  const project = rows<{ ownerId: string }>(await db.execute(sql`
+    SELECT p.owner_id AS "ownerId"
+    FROM workspace_projects p
+    WHERE p.id = ${projectId}::uuid AND ${projectReviewAccessSql(actor)}
+  `))[0];
+  if (!project) throw new Response("Project not found in your workspace.", { status: 404 });
+  return project.ownerId;
+}
 
 type StoredUploadRow = ProjectSourceUploadRecord & {
   sessionUri: string | null;
@@ -269,13 +288,21 @@ export async function recordProjectUploadAudit(
   }
 }
 
-async function findUpload(db: DatabaseClient, ownerId: string, uploadId: string) {
+async function findUpload(db: DatabaseClient, actor: UploadActor, uploadId: string) {
   if (!isWorkspaceRecordId(uploadId)) throw new Response("Upload not found.", { status: 404 });
+  const uploadAccess = canUploadSourcesBeforePayment(actor)
+    ? sql`EXISTS (
+        SELECT 1 FROM workspace_projects p
+        WHERE p.id = project_source_uploads.project_id
+          AND p.owner_id = project_source_uploads.owner_id
+          AND ${projectReviewAccessSql(actor)}
+      )`
+    : sql`owner_id = ${actor.id}::uuid AND payment_confirmed = true`;
   const found = rows<StoredUploadRow>(
     await db.execute(sql`
       SELECT ${uploadColumns}
       FROM project_source_uploads
-      WHERE id = ${uploadId}::uuid AND owner_id = ${ownerId}::uuid
+      WHERE id = ${uploadId}::uuid AND actor_key = ${actor.key} AND ${uploadAccess}
       LIMIT 1
     `),
   )[0];
@@ -377,10 +404,11 @@ export async function startProjectSourceUpload(args: {
   const { db, context, actor, uploadId } = args;
   if (!isWorkspaceRecordId(uploadId)) throw new Response("Refresh the form and choose the file again.", { status: 400 });
 
+  const ownerId = await resolveSourceUploadOwner(db, actor, args.projectId);
   const validated = validateProjectSourceMetadata(args.rawName, args.rawMime, args.bytes);
   if ("error" in validated) {
     await recordProjectUploadAudit(db, {
-      ownerId: actor.id,
+      ownerId,
       projectId: args.projectId && isWorkspaceRecordId(args.projectId) ? args.projectId : null,
       actorId: actor.id,
       actorKey: actor.key,
@@ -396,13 +424,13 @@ export async function startProjectSourceUpload(args: {
     throw new Response(validated.error, { status: 400 });
   }
 
-  const payment = await verifyPaymentConfirmedForUpload(db, actor.id, {
+  const payment = await verifyPaymentConfirmedForUpload(db, ownerId, {
     projectId: args.projectId,
     subscriptionId: args.subscriptionId,
   });
-  if (!payment.confirmed) {
+  if (!payment.confirmed && !canUploadSourcesBeforePayment(actor)) {
     await recordProjectUploadAudit(db, {
-      ownerId: actor.id,
+      ownerId,
       projectId: payment.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -418,68 +446,17 @@ export async function startProjectSourceUpload(args: {
     throw new Response(payment.reason, { status: 403 });
   }
 
-  const quotaRows = rows<{ totalBytes: string | number; projectCount: string | number }>(
-    await db.execute(sql`
-      SELECT
-        COALESCE(SUM(bytes) FILTER (
-          WHERE status IN ('saved', 'uploaded') OR (status IN ('starting', 'uploading') AND expires_at > now())
-        ), 0)::text AS "totalBytes",
-        COALESCE(COUNT(*) FILTER (
-          WHERE ${payment.projectId}::uuid IS NOT NULL
-            AND project_id = ${payment.projectId}::uuid
-            AND (status IN ('saved', 'uploaded') OR (status IN ('starting', 'uploading') AND expires_at > now()))
-        ), 0)::text AS "projectCount"
-      FROM project_source_uploads
-      WHERE owner_id = ${actor.id}::uuid
-    `),
-  );
-  const usedBytes = Number(quotaRows[0]?.totalBytes ?? 0);
-  const projectCount = Number(quotaRows[0]?.projectCount ?? 0);
-  if (payment.projectId && projectCount >= PROJECT_SOURCE_MAX_FILES_PER_PROJECT) {
-    const reason = `This project reached the ${PROJECT_SOURCE_MAX_FILES_PER_PROJECT}-file upload limit.`;
-    await recordProjectUploadAudit(db, {
-      ownerId: actor.id,
-      projectId: payment.projectId,
-      actorId: actor.id,
-      actorKey: actor.key,
-      actorRole: actor.role,
-      eventType: "upload_rejected",
-      status: "denied",
-      fileName: validated.fileName,
-      mime: validated.mime,
-      bytes: validated.bytes,
-      paymentConfirmed: true,
-      paymentSource: payment.source,
-      reason,
-    });
-    throw new Response(reason, { status: 409 });
-  }
-  if (!Number.isSafeInteger(usedBytes) || usedBytes + validated.bytes > PROJECT_SOURCE_CLIENT_QUOTA_BYTES) {
-    const reason = "This upload would exceed your 50 GB project storage limit.";
-    await recordProjectUploadAudit(db, {
-      ownerId: actor.id,
-      projectId: payment.projectId,
-      actorId: actor.id,
-      actorKey: actor.key,
-      actorRole: actor.role,
-      eventType: "upload_rejected",
-      status: "denied",
-      fileName: validated.fileName,
-      mime: validated.mime,
-      bytes: validated.bytes,
-      paymentConfirmed: true,
-      paymentSource: payment.source,
-      reason,
-    });
-    throw new Response(reason, { status: 413 });
-  }
+  const paymentSource = payment.confirmed ? payment.source : null;
 
   const existing = rows<StoredUploadRow>(
     await db.execute(sql`SELECT ${uploadColumns} FROM project_source_uploads WHERE id = ${uploadId}::uuid LIMIT 1`),
   )[0];
   if (existing) {
     if (
-      existing.ownerId !== actor.id ||
+      existing.ownerId !== ownerId ||
+      existing.actorKey !== actor.key ||
+      existing.projectId !== payment.projectId ||
+      (!payment.projectId && existing.subscriptionId !== payment.subscriptionId) ||
       existing.bytes !== validated.bytes ||
       existing.mime !== validated.mime
     ) {
@@ -494,13 +471,69 @@ export async function startProjectSourceUpload(args: {
     throw new Response("This upload expired or failed. Choose the file again.", { status: 410 });
   }
 
+  const quotaRows = rows<{ totalBytes: string | number; projectCount: string | number }>(
+    await db.execute(sql`
+      SELECT
+        COALESCE(SUM(bytes) FILTER (
+          WHERE status IN ('saved', 'uploaded') OR (status IN ('starting', 'uploading') AND expires_at > now())
+        ), 0)::text AS "totalBytes",
+        COALESCE(COUNT(*) FILTER (
+          WHERE ${payment.projectId}::uuid IS NOT NULL
+            AND project_id = ${payment.projectId}::uuid
+            AND (status IN ('saved', 'uploaded') OR (status IN ('starting', 'uploading') AND expires_at > now()))
+        ), 0)::text AS "projectCount"
+      FROM project_source_uploads
+      WHERE owner_id = ${ownerId}::uuid
+    `),
+  );
+  const usedBytes = Number(quotaRows[0]?.totalBytes ?? 0);
+  const projectCount = Number(quotaRows[0]?.projectCount ?? 0);
+  if (payment.projectId && projectCount >= PROJECT_SOURCE_MAX_FILES_PER_PROJECT) {
+    const reason = `This project reached the ${PROJECT_SOURCE_MAX_FILES_PER_PROJECT}-file upload limit.`;
+    await recordProjectUploadAudit(db, {
+      ownerId,
+      projectId: payment.projectId,
+      actorId: actor.id,
+      actorKey: actor.key,
+      actorRole: actor.role,
+      eventType: "upload_rejected",
+      status: "denied",
+      fileName: validated.fileName,
+      mime: validated.mime,
+      bytes: validated.bytes,
+      paymentConfirmed: payment.confirmed,
+      paymentSource,
+      reason,
+    });
+    throw new Response(reason, { status: 409 });
+  }
+  if (!Number.isSafeInteger(usedBytes) || usedBytes + validated.bytes > PROJECT_SOURCE_CLIENT_QUOTA_BYTES) {
+    const reason = "This upload would exceed your 50 GB project storage limit.";
+    await recordProjectUploadAudit(db, {
+      ownerId,
+      projectId: payment.projectId,
+      actorId: actor.id,
+      actorKey: actor.key,
+      actorRole: actor.role,
+      eventType: "upload_rejected",
+      status: "denied",
+      fileName: validated.fileName,
+      mime: validated.mime,
+      bytes: validated.bytes,
+      paymentConfirmed: payment.confirmed,
+      paymentSource,
+      reason,
+    });
+    throw new Response(reason, { status: 413 });
+  }
+
   await db.execute(sql`
     INSERT INTO project_source_uploads (
       id, owner_id, project_id, subscription_id, actor_key, file_name, mime, bytes,
       status, payment_confirmed, payment_verification_source
     ) VALUES (
       ${uploadId}::uuid,
-      ${actor.id}::uuid,
+      ${ownerId}::uuid,
       ${payment.projectId}::uuid,
       ${payment.subscriptionId}::uuid,
       ${actor.key},
@@ -508,8 +541,8 @@ export async function startProjectSourceUpload(args: {
       ${validated.mime},
       ${validated.bytes},
       'starting',
-      true,
-      ${payment.source}
+      ${payment.confirmed},
+      ${paymentSource}
     )
   `);
 
@@ -521,17 +554,17 @@ export async function startProjectSourceUpload(args: {
       validated.bytes,
       validated.mime,
       driveDisplayName,
-      `Private EdiCut client upload (${actor.id})${payment.projectId ? ` for project ${payment.projectId}` : ""}.`,
+      `Private EdiCut source upload for client ${ownerId}${payment.projectId ? ` for project ${payment.projectId}` : ""}.`,
     );
     const encrypted = await encryptGoogleDriveSecret(sessionUri, context);
     await db.execute(sql`
       UPDATE project_source_uploads
       SET session_uri = ${encrypted}, status = 'uploading', updated_at = clock_timestamp()
-      WHERE id = ${uploadId}::uuid AND owner_id = ${actor.id}::uuid AND status = 'starting'
+      WHERE id = ${uploadId}::uuid AND owner_id = ${ownerId}::uuid AND status = 'starting'
     `);
     await recordProjectUploadAudit(db, {
       uploadId,
-      ownerId: actor.id,
+      ownerId,
       projectId: payment.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -541,19 +574,19 @@ export async function startProjectSourceUpload(args: {
       fileName: validated.fileName,
       mime: validated.mime,
       bytes: validated.bytes,
-      paymentConfirmed: true,
-      paymentSource: payment.source,
+      paymentConfirmed: payment.confirmed,
+      paymentSource,
     });
     return { uploadId, offset: 0, status: "uploading" as const };
   } catch (error) {
     await db.execute(sql`
       UPDATE project_source_uploads
       SET status = 'failed', session_uri = NULL, updated_at = clock_timestamp()
-      WHERE id = ${uploadId}::uuid AND owner_id = ${actor.id}::uuid
+      WHERE id = ${uploadId}::uuid AND owner_id = ${ownerId}::uuid
     `);
     await recordProjectUploadAudit(db, {
       uploadId,
-      ownerId: actor.id,
+      ownerId,
       projectId: payment.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -563,8 +596,8 @@ export async function startProjectSourceUpload(args: {
       fileName: validated.fileName,
       mime: validated.mime,
       bytes: validated.bytes,
-      paymentConfirmed: true,
-      paymentSource: payment.source,
+      paymentConfirmed: payment.confirmed,
+      paymentSource,
       reason: error instanceof Response ? await error.clone().text().catch(() => "Drive start failed") : "Google Drive upload could not start.",
     });
     throw error;
@@ -577,14 +610,14 @@ export async function reconcileProjectSourceUploadStatus(
   actor: UploadActor,
   uploadId: string,
 ) {
-  const session = await findUpload(db, actor.id, uploadId);
+  const session = await findUpload(db, actor, uploadId);
   if (["uploaded", "saved"].includes(session.status)) {
     return { uploadId: session.id, offset: session.bytes, status: session.status };
   }
   if (session.status !== "uploading" || !session.sessionUri || Date.parse(session.expiresAt) <= Date.now()) {
     throw new Response("The upload session expired or is not ready. Choose the file again.", { status: 410 });
   }
-  await claimUpload(db, actor.id, uploadId);
+  await claimUpload(db, session.ownerId, uploadId);
   try {
     const token = await googleDriveAccessToken(db, context);
     const response = await sendGoogleDriveUpload(
@@ -596,7 +629,7 @@ export async function reconcileProjectSourceUploadStatus(
     );
     return await saveDriveProgress(db, session, response);
   } finally {
-    await releaseUpload(db, actor.id, uploadId);
+    await releaseUpload(db, session.ownerId, uploadId);
   }
 }
 
@@ -646,10 +679,7 @@ export async function receiveProjectSourceUploadChunk(args: {
     throw new Response("Invalid upload position.", { status: 400 });
   }
   const offset = Number(offsetHeader);
-  const session = await findUpload(db, actor.id, uploadId);
-  if (!session.paymentConfirmed) {
-    throw new Response("File upload requires confirmed payment.", { status: 403 });
-  }
+  const session = await findUpload(db, actor, uploadId);
   if (!session.sessionUri || session.status !== "uploading" || Date.parse(session.expiresAt) <= Date.now()) {
     throw new Response("This upload session is no longer active. Choose the file again.", { status: 409 });
   }
@@ -663,11 +693,11 @@ export async function receiveProjectSourceUploadChunk(args: {
     const reason = "Uploaded file content does not match its declared file format.";
     await db.execute(sql`
       UPDATE project_source_uploads SET status = 'failed', session_uri = NULL, updated_at = clock_timestamp()
-      WHERE id = ${uploadId}::uuid AND owner_id = ${actor.id}::uuid
+      WHERE id = ${uploadId}::uuid AND owner_id = ${session.ownerId}::uuid
     `);
     await recordProjectUploadAudit(db, {
       uploadId,
-      ownerId: actor.id,
+      ownerId: session.ownerId,
       projectId: session.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -684,7 +714,7 @@ export async function receiveProjectSourceUploadChunk(args: {
     throw new Response(reason, { status: 400 });
   }
 
-  await claimUpload(db, actor.id, uploadId);
+  await claimUpload(db, session.ownerId, uploadId);
   try {
     const token = await googleDriveAccessToken(db, context);
     const response = await sendGoogleDriveUpload(
@@ -696,7 +726,7 @@ export async function receiveProjectSourceUploadChunk(args: {
     );
     return await saveDriveProgress(db, session, response);
   } finally {
-    await releaseUpload(db, actor.id, uploadId);
+    await releaseUpload(db, session.ownerId, uploadId);
   }
 }
 
@@ -713,6 +743,10 @@ export async function attachUploadedFilesToProject(
   const attached: { uploadId: string; projectFileId: string; fileName: string }[] = [];
 
   for (const uploadId of uniqueIds) {
+    const paymentAccess = canUploadSourcesBeforePayment(args.actor)
+      ? sql`project_id = ${args.projectId}::uuid AND actor_key = ${args.actor.key}
+            AND EXISTS (SELECT 1 FROM workspace_projects p WHERE p.id = ${args.projectId}::uuid AND ${projectReviewAccessSql(args.actor)})`
+      : sql`payment_confirmed = true`;
     const upload = rows<StoredUploadRow>(
       await db.execute(sql`
         SELECT ${uploadColumns}
@@ -722,7 +756,7 @@ export async function attachUploadedFilesToProject(
           AND status IN ('uploaded', 'saved')
           AND drive_verified = true
           AND drive_file_id IS NOT NULL
-          AND payment_confirmed = true
+          AND ${paymentAccess}
           AND received_bytes = bytes
           AND (project_id IS NULL OR project_id = ${args.projectId}::uuid)
         LIMIT 1
@@ -756,24 +790,42 @@ export async function attachUploadedFilesToProject(
     const shortName = upload.fileName.slice(0, 160);
     const fileRows = rows<{ id: string }>(
       await db.execute(sql`
-        INSERT INTO workspace_project_files (owner_id, project_id, kind, file_name, share_url)
-        SELECT ${args.ownerId}::uuid, ${args.projectId}::uuid, 'source', ${shortName}, ${shareUrl}
-        WHERE (SELECT count(*) FROM workspace_project_files f WHERE f.project_id = ${args.projectId}::uuid) < 100
-        RETURNING id
+        WITH pending_upload AS (
+          SELECT id FROM project_source_uploads
+          WHERE id = ${upload.id}::uuid AND owner_id = ${args.ownerId}::uuid
+            AND project_file_id IS NULL AND status IN ('uploaded', 'saved') AND ${paymentAccess}
+          FOR UPDATE
+        ), added_file AS (
+          INSERT INTO workspace_project_files (owner_id, project_id, kind, file_name, share_url)
+          SELECT ${args.ownerId}::uuid, ${args.projectId}::uuid, 'source', ${shortName}, ${shareUrl}
+          FROM pending_upload
+          WHERE (SELECT count(*) FROM workspace_project_files f WHERE f.project_id = ${args.projectId}::uuid) < 100
+          RETURNING id
+        )
+        UPDATE project_source_uploads AS upload
+        SET project_id = ${args.projectId}::uuid,
+            project_file_id = added_file.id,
+            status = 'saved',
+            updated_at = clock_timestamp()
+        FROM added_file
+        WHERE upload.id = ${upload.id}::uuid
+        RETURNING added_file.id
       `),
     );
     const projectFileId = fileRows[0]?.id;
     if (!projectFileId) {
+      const saved = rows<{ projectFileId: string }>(await db.execute(sql`
+        SELECT project_file_id AS "projectFileId"
+        FROM project_source_uploads
+        WHERE id = ${upload.id}::uuid AND owner_id = ${args.ownerId}::uuid
+          AND project_id = ${args.projectId}::uuid AND status = 'saved' AND ${paymentAccess}
+      `))[0];
+      if (saved?.projectFileId) {
+        attached.push({ uploadId: upload.id, projectFileId: saved.projectFileId, fileName: upload.fileName });
+        continue;
+      }
       return { error: "This project has reached the 100-file limit." } as const;
     }
-    await db.execute(sql`
-      UPDATE project_source_uploads
-      SET project_id = ${args.projectId}::uuid,
-          project_file_id = ${projectFileId}::uuid,
-          status = 'saved',
-          updated_at = clock_timestamp()
-      WHERE id = ${upload.id}::uuid AND owner_id = ${args.ownerId}::uuid
-    `);
     await recordProjectUploadAudit(db, {
       uploadId: upload.id,
       ownerId: args.ownerId,
@@ -801,10 +853,10 @@ export async function finalizeProjectSourceUpload(
   actor: UploadActor,
   uploadId: string,
 ) {
-  let session = await findUpload(db, actor.id, uploadId);
+  let session = await findUpload(db, actor, uploadId);
   if (session.status === "uploading") {
     await reconcileProjectSourceUploadStatus(db, context, actor, uploadId);
-    session = await findUpload(db, actor.id, uploadId);
+    session = await findUpload(db, actor, uploadId);
   }
   if (
     !["uploaded", "saved"].includes(session.status) ||
@@ -814,14 +866,14 @@ export async function finalizeProjectSourceUpload(
     throw new Response("The file is still uploading to Google Drive. Retry in a moment.", { status: 409 });
   }
 
-  const payment = await verifyPaymentConfirmedForUpload(db, actor.id, {
+  const payment = await verifyPaymentConfirmedForUpload(db, session.ownerId, {
     projectId: session.projectId,
     subscriptionId: session.subscriptionId,
   });
-  if (!payment.confirmed) {
+  if (!payment.confirmed && !canUploadSourcesBeforePayment(actor)) {
     await recordProjectUploadAudit(db, {
       uploadId: session.id,
-      ownerId: actor.id,
+      ownerId: session.ownerId,
       projectId: session.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -838,6 +890,7 @@ export async function finalizeProjectSourceUpload(
     throw new Response(payment.reason, { status: 403 });
   }
 
+  const paymentSource = payment.confirmed ? payment.source : null;
   const token = await googleDriveAccessToken(db, context);
   await verifyGoogleDriveFile(session.driveFileId, session.bytes, session.mime, token);
 
@@ -845,13 +898,15 @@ export async function finalizeProjectSourceUpload(
     await db.execute(sql`
       UPDATE project_source_uploads
       SET drive_verified = true,
+          payment_confirmed = ${payment.confirmed},
+          payment_verification_source = ${paymentSource},
           uploaded_at = COALESCE(uploaded_at, clock_timestamp()),
           updated_at = clock_timestamp()
-      WHERE id = ${session.id}::uuid AND owner_id = ${actor.id}::uuid
+      WHERE id = ${session.id}::uuid AND owner_id = ${session.ownerId}::uuid
     `);
     await recordProjectUploadAudit(db, {
       uploadId: session.id,
-      ownerId: actor.id,
+      ownerId: session.ownerId,
       projectId: session.projectId,
       actorId: actor.id,
       actorKey: actor.key,
@@ -862,8 +917,8 @@ export async function finalizeProjectSourceUpload(
       mime: session.mime,
       bytes: session.bytes,
       driveFileId: session.driveFileId,
-      paymentConfirmed: true,
-      paymentSource: payment.source,
+      paymentConfirmed: payment.confirmed,
+      paymentSource,
     });
   }
 
@@ -871,7 +926,7 @@ export async function finalizeProjectSourceUpload(
   if (session.projectId && !projectFileId) {
     const attached = await attachUploadedFilesToProject(db, {
       projectId: session.projectId,
-      ownerId: actor.id,
+      ownerId: session.ownerId,
       uploadIds: [session.id],
       actor,
     });
@@ -888,9 +943,9 @@ export async function finalizeProjectSourceUpload(
     bytes: session.bytes,
     driveFileId: session.driveFileId,
     driveVerified: true,
-    paymentConfirmed: true,
-    paymentVerificationSource: payment.source,
-    downloadUrl: projectSourceDownloadPath(session.id),
+    paymentConfirmed: payment.confirmed,
+    paymentVerificationSource: paymentSource,
+    downloadUrl: projectSourceDownloadPath(session.id, actor.admin),
     status: session.projectId ? "saved" : "uploaded",
   };
 }
@@ -989,7 +1044,10 @@ export async function downloadProjectSourceUpload(args: {
   if (!upload || !safeGoogleDriveFileId(upload.driveFileId)) {
     throw new Response("Uploaded file not found.", { status: 404 });
   }
-  if (!upload.paymentConfirmed) {
+  const paidAfterUpload = !upload.paymentConfirmed && upload.projectId && (
+    await verifyPaymentConfirmedForUpload(db, upload.ownerId, { projectId: upload.projectId })
+  ).confirmed;
+  if (!upload.paymentConfirmed && !paidAfterUpload) {
     throw new Response("Files are locked until payment is confirmed.", { status: 403 });
   }
   const token = await googleDriveAccessToken(db, context);

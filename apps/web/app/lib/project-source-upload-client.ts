@@ -15,7 +15,7 @@ export type CompletedSourceUpload = {
   driveFileId: string;
   driveVerified: boolean;
   paymentConfirmed: boolean;
-  paymentVerificationSource: string;
+  paymentVerificationSource: string | null;
   downloadUrl: string;
   status: string;
 };
