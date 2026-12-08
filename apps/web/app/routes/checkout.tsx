@@ -947,23 +947,25 @@ function CheckoutContent() {
 
                       <div className="mt-auto pt-4">
                         {readyManualPaymentUrl ? (
-                          <a href={readyManualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
-                            <CreditCard size={16} aria-hidden="true" /> Open card payment link <ArrowRight size={16} aria-hidden="true" />
-                          </a>
+                          <>
+                            <a href={readyManualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
+                              <CreditCard size={16} aria-hidden="true" /> Open card payment link <ArrowRight size={16} aria-hidden="true" />
+                            </a>
+                            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
+                              <Link to={cardHref} className="checkout-cta-secondary neo-pill">Edit details</Link>
+                              <Link to="/dashboard/subscriptions" className="checkout-cta-secondary neo-pill">
+                                View purchase in dashboard <ArrowRight size={14} aria-hidden="true" />
+                              </Link>
+                            </div>
+                          </>
                         ) : (
-                          <Link to="/dashboard/subscriptions" className="checkout-cta-primary">
-                            View purchase in dashboard <ArrowRight size={16} aria-hidden="true" />
-                          </Link>
+                          <div className="flex flex-wrap items-center justify-center gap-2.5">
+                            <Link to={cardHref} className="checkout-cta-secondary neo-pill">Edit details</Link>
+                            <Link to="/dashboard/subscriptions" className="checkout-cta-primary !w-auto px-5">
+                              View purchase in dashboard <ArrowRight size={16} aria-hidden="true" />
+                            </Link>
+                          </div>
                         )}
-                        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                          {readyManualPaymentUrl ? (
-                            <Link to="/dashboard/subscriptions" className="checkout-cta-secondary neo-pill">View purchase</Link>
-                          ) : null}
-                          <Link to={cardHref} className="checkout-cta-secondary neo-pill">Edit details</Link>
-                          <Link to={`${paymentHref}&method=crypto`} className="checkout-cta-secondary neo-pill">
-                            <Wallet size={14} aria-hidden="true" /> Pay with Crypto
-                          </Link>
-                        </div>
                       </div>
                     </>
                   ) : (
