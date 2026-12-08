@@ -5,20 +5,13 @@ import {
   reviewFrameTimecode,
   stepReviewFrame,
 } from "../lib/review-annotations";
-import {
-  formatReviewFrameRate,
-  reviewFrameRateOptions,
-  type ReviewSourceFrameRate,
-} from "../lib/review-frame-rate";
+import { type ReviewSourceFrameRate } from "../lib/review-frame-rate";
 import {
   Expand,
   Minimize,
-  Keyboard,
   Pause,
   Play,
   RotateCcw,
-  StepBack,
-  StepForward,
   Volume2,
   VolumeX,
   X,
@@ -109,8 +102,6 @@ export function ReviewPlayer({
     [zoom, setZoom] = useState(1);
   const [sourceFrameRate, setSourceFrameRate] =
     useState<ReviewSourceFrameRate | null>(null);
-  const [frameRatePending, setFrameRatePending] = useState(!youtubeId);
-  const frameRateOptions = reviewFrameRateOptions(sourceFrameRate?.fps ?? null);
   const timecode = !hasVideo
     ? "00:00:00:00"
     : sourceFrameRate
@@ -170,12 +161,8 @@ export function ReviewPlayer({
   }, []);
   useEffect(() => {
     setSourceFrameRate(null);
-    if (!src || youtubeId || !loaded || error) {
-      setFrameRatePending(Boolean(src && !youtubeId && !error));
-      return;
-    }
+    if (!src || youtubeId || !loaded || error) return;
     const controller = new AbortController();
-    setFrameRatePending(true);
     void import("../lib/review-frame-rate.client")
       .then(({ detectReviewFrameRate }) =>
         detectReviewFrameRate(src, mediaBytes, controller.signal),
@@ -187,9 +174,6 @@ export function ReviewPlayer({
       })
       .catch(() => {
         // A failed bounded probe must not interrupt playback or invent a source FPS.
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setFrameRatePending(false);
       });
     return () => controller.abort();
   }, [src, mediaBytes, youtubeId, loaded, error]);
@@ -687,7 +671,7 @@ export function ReviewPlayer({
             </button>
             <button
               type="button"
-              className="review-icon-button review-player__frame-step--previous"
+              className="review-icon-button review-player__frame-step review-player__frame-step--previous"
               disabled={!loaded || error || !sourceFrameRate}
               onClick={() =>
                 seek(stepReviewFrame(current(), fps, -1, duration))
@@ -695,17 +679,17 @@ export function ReviewPlayer({
               aria-label="Previous frame"
               title="Previous frame (←)"
             >
-              <StepBack size={17} />
+              -1 frame
             </button>
             <button
               type="button"
-              className="review-icon-button review-player__frame-step--next"
+              className="review-icon-button review-player__frame-step review-player__frame-step--next"
               disabled={!loaded || error || !sourceFrameRate}
               onClick={() => seek(stepReviewFrame(current(), fps, 1, duration))}
               aria-label="Next frame"
               title="Next frame (→)"
             >
-              <StepForward size={17} />
+              +1 frame
             </button>
             <span
               className="review-player__time"
@@ -734,25 +718,6 @@ export function ReviewPlayer({
             {hasVideo ? (
               <>
                 <ReviewPlaybackMenu
-                  label="Source frame rate"
-                  value={sourceFrameRate ? String(fps) : ""}
-                  disabled={!loaded || error || !sourceFrameRate}
-                  placeholder={frameRatePending ? "FPS…" : "— fps"}
-                  title={
-                    sourceFrameRate
-                      ? `${sourceFrameRate.variable ? "Estimated variable-rate source" : "Source"}: ${formatReviewFrameRate(sourceFrameRate.fps)} fps`
-                      : "Source frame rate is unavailable. Frame stepping is disabled."
-                  }
-                  options={frameRateOptions.map((rate) => ({
-                    value: String(rate),
-                    label: `${formatReviewFrameRate(rate)} fps`,
-                  }))}
-                  onChange={(value) => {
-                    const next = Number(value);
-                    if (frameRateOptions.includes(next)) setFps(next);
-                  }}
-                />
-                <ReviewPlaybackMenu
                   label="Playback speed"
                   value={speed}
                   disabled={!loaded || error}
@@ -765,30 +730,16 @@ export function ReviewPlayer({
                     if (video.current) video.current.playbackRate = Number(value);
                   }}
                 />
-                <details className="review-shortcuts">
-                  <summary
-                    aria-label="Keyboard shortcuts"
-                    title="Keyboard shortcuts"
-                  >
-                    <Keyboard size={18} />
-                  </summary>
-                  <div>
-                    <strong>Focus the video area or playback toolbar</strong>
-                    <p>
-                      <kbd>Space</kbd> / <kbd>K</kbd> play or pause
-                      <br />
-                      <kbd>J</kbd> / <kbd>L</kbd> seek 5 seconds
-                      <br />
-                      <kbd>←</kbd> / <kbd>→</kbd> step a frame at the selected fps
-                      <br />
-                      <kbd>M</kbd> add a comment
-                    </p>
-                    <p>
-                      In the comment field: <kbd>Ctrl</kbd> / <kbd>⌘</kbd> +{" "}
-                      <kbd>Enter</kbd> to post.
-                    </p>
-                  </div>
-                </details>
+                <ReviewPlaybackMenu
+                  label="Video zoom"
+                  value={String(zoom)}
+                  disabled={!hasVideo}
+                  options={[0.5, 0.75, 1, 1.5, 2].map((value) => ({
+                    value: String(value),
+                    label: value === 1 ? "Fit" : `${value * 100}%`,
+                  }))}
+                  onChange={(value) => setZoom(Number(value))}
+                />
               </>
             ) : null}
             <button

@@ -123,17 +123,18 @@ describe("proofing workspace", () => {
     expect(html).not.toContain('aria-label="Mark comment range"');
     expect(html).not.toMatch(/>Comment<\/span>/);
   });
-  it("labels the frame-rate and playback-speed controls accessibly", () => {
+  it("labels playback speed, video zoom, and frame-step controls accessibly without FPS or keyboard shortcuts", () => {
     const html = render();
-    expect(html).toContain('aria-label="Source frame rate"');
+    expect(html).not.toContain('aria-label="Source frame rate"');
+    expect(html).not.toContain('aria-label="Keyboard shortcuts"');
     expect(html).toContain('aria-label="Playback speed"');
+    expect(html).toContain('aria-label="Video zoom"');
+    expect(html).toContain("-1 frame");
+    expect(html).toContain("+1 frame");
     expect(html).toContain('role="combobox"');
-    const fpsControl = html
-      .split('aria-label="Source frame rate"')[1]
-      .split("</button>")[0];
-    expect(fpsControl).toContain('disabled=""');
-    expect(fpsControl).toContain("FPS…");
-    expect(fpsControl).not.toContain("60 fps");
+    expect(html.indexOf('aria-label="Video zoom"')).toBeLessThan(
+      html.indexOf('aria-label="Fullscreen video"'),
+    );
   });
   it("shows revision notes and discussion together without feedback tabs", () => {
     const html = render();
@@ -157,8 +158,16 @@ describe("proofing workspace", () => {
     expect(html).toContain('aria-label="Record instructions"');
     expect(html).not.toContain(">Record instructions</button>");
   });
-  it("keeps the revision composer compact with timestamp and voice actions at the bottom", () => {
+  it("keeps the revision composer compact without Add timestamp and puts 3 sidebar options in one line", () => {
     const html = render();
+    const sidebarTabs = html
+      .split('aria-label="Review sidebar"')[1]
+      .split("</div>")[0];
+    expect(sidebarTabs).toContain("Messages");
+    expect(sidebarTabs).toContain("Version feedback");
+    expect(sidebarTabs).toContain("Files");
+    expect(html).not.toContain('aria-label="Message scope"');
+
     const composer = html
       .split('class="review-composer"')[1]
       .split("</form>")[0];
@@ -166,9 +175,7 @@ describe("proofing workspace", () => {
       'for="review-comment-body">Add a revision note</label>',
     );
     expect(composer).toContain('placeholder="Add a revision note"');
-    expect(composer.indexOf('id="review-comment-body"')).toBeLessThan(
-      composer.indexOf('aria-label="Attach current playback time"'),
-    );
+    expect(composer).not.toContain('aria-label="Attach current playback time"');
     expect(composer.indexOf('aria-label="Record instructions"')).toBeLessThan(
       composer.indexOf('aria-label="Post comment"'),
     );

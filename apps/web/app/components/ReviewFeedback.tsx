@@ -706,25 +706,23 @@ export function ReviewFeedback({
             <div className="review-composer__footer">
               <div className="review-composer__tools">
                 {!recording && !voice ? uploadAction : null}
-                <button
-                  type="button"
-                  className={`review-time-chip ${anchor === null ? "is-general" : ""}`}
-                  aria-label={
-                    anchor === null
-                      ? "Attach current playback time"
-                      : "Remove timestamp"
-                  }
-                  onClick={() => {
-                    setAnchor(anchor === null ? getTime() : null);
-                    setRangeEnd(null);
-                    setAnnotation(null);
-                  }}
-                >
-                  <Clock3 size={13} />
-                  {anchor === null ? "Add timestamp" : formatReviewTime(anchor)}
-                  {rangeEnd !== null ? `–${formatReviewTime(rangeEnd)}` : ""}
-                  {anchor !== null ? <X size={12} aria-hidden="true" /> : null}
-                </button>
+                {anchor !== null ? (
+                  <button
+                    type="button"
+                    className="review-time-chip"
+                    aria-label="Remove timestamp"
+                    onClick={() => {
+                      setAnchor(null);
+                      setRangeEnd(null);
+                      setAnnotation(null);
+                    }}
+                  >
+                    <Clock3 size={13} />
+                    {formatReviewTime(anchor)}
+                    {rangeEnd !== null ? `–${formatReviewTime(rangeEnd)}` : ""}
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                ) : null}
               </div>
               <div className="review-composer__actions">
                 <ReviewVoiceRecorder

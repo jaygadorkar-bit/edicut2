@@ -1083,40 +1083,36 @@ export function ProjectReviewWorkspace({
               <div className="review-feedback__tabs" role="group" aria-label="Review sidebar">
                 <button
                   type="button"
-                  aria-pressed={reviewPane === "messages"}
-                  onClick={() => setReviewPane("messages")}
+                  aria-pressed={reviewPane === "messages" && (!version || messageScope === "project")}
+                  onClick={() => {
+                    setReviewPane("messages");
+                    setMessageScope("project");
+                  }}
                 >
-                  <MessageSquare size={14} aria-hidden="true" />
-                  Messages{messageCount ? ` (${messageCount})` : ""}
+                  Messages{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
                 </button>
+                {version ? (
+                  <button
+                    type="button"
+                    aria-pressed={reviewPane === "messages" && messageScope === "version"}
+                    onClick={() => {
+                      setReviewPane("messages");
+                      setMessageScope("version");
+                    }}
+                  >
+                    Version feedback
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   aria-pressed={reviewPane === "files"}
                   onClick={() => setReviewPane("files")}
                 >
-                  {paymentLocked ? <Lock size={13} aria-hidden="true" /> : <HardDrive size={14} aria-hidden="true" />}
+                  {paymentLocked ? <Lock size={12} aria-hidden="true" /> : null}
                   Files{orderedProjectFiles.length ? ` (${orderedProjectFiles.length})` : ""}
                 </button>
               </div>
             </div>
-            {version && reviewPane === "messages" ? (
-              <div className="review-feedback__scope" role="group" aria-label="Message scope">
-                <button
-                  type="button"
-                  aria-pressed={messageScope === "version"}
-                  onClick={() => setMessageScope("version")}
-                >
-                  Version feedback
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={messageScope === "project"}
-                  onClick={() => setMessageScope("project")}
-                >
-                  Project chat{visibleProjectMessages.length ? ` (${visibleProjectMessages.length})` : ""}
-                </button>
-              </div>
-            ) : null}
             {version ? (
               <ReviewFeedback
                 key={version.id}

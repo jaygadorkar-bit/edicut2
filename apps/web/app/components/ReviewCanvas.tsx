@@ -1,4 +1,3 @@
-import { Select } from "./Select";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -419,20 +418,6 @@ export function ReviewCanvas({
           </div>
         ) : null}
       </div>
-      {hasVideo ? <label className="review-canvas__zoom">
-        <span className="sr-only">Video zoom</span>
-        <Select
-          aria-label="Video zoom"
-          value={zoom}
-          onChange={(e) => onZoom(Number(e.target.value))}
-        >
-          {[0.5, 0.75, 1, 1.5, 2].map((z) => (
-            <option key={z} value={z}>
-              {z === 1 ? "Fit" : `${z * 100}%`}
-            </option>
-          ))}
-        </Select>
-      </label> : null}
     </div>
   );
   return (
