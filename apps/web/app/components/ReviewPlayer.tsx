@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Volume1,
   Volume2,
   VolumeX,
   X,
@@ -633,24 +634,36 @@ export function ReviewPlayer({
               aria-label={volume === 0 ? "Unmute video" : "Mute video"}
               title={volume === 0 ? "Unmute" : "Mute"}
               onClick={() => {
-                const next = volume === 0 ? lastVolume.current : 0;
+                const next = volume === 0 ? (lastVolume.current || 1) : 0;
                 if (volume > 0) lastVolume.current = volume;
                 if (video.current) video.current.volume = next;
                 setVolume(next);
               }}
             >
-              {volume === 0 ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              {volume === 0 ? (
+                <VolumeX size={17} />
+              ) : volume < 0.5 ? (
+                <Volume1 size={17} />
+              ) : (
+                <Volume2 size={17} />
+              )}
             </button>
-            <label className="review-player__volume">
+            <label
+              className="review-player__volume"
+              style={
+                { "--volume-pct": `${Math.round(volume * 100)}%` } as CSSProperties
+              }
+            >
               <span className="sr-only">Volume</span>
               <input
                 type="range"
                 min="0"
                 max="1"
-                step="0.05"
+                step="0.01"
                 value={volume}
                 disabled={!loaded || error}
                 aria-label="Volume"
+                title={`Volume ${Math.round(volume * 100)}%`}
                 onChange={(event) => {
                   const next = Number(event.target.value);
                   if (video.current) video.current.volume = next;

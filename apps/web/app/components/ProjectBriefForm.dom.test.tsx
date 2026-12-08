@@ -109,6 +109,7 @@ describe("ProjectBriefForm interaction and submission", () => {
     expect(host.querySelector<HTMLInputElement>('input[type="hidden"][name="packageSlug"]')?.value).toBe("");
     expect(host.querySelector("#brief-subscriptionId")).toBeNull();
 
+    await clickButton("Continue");
     await clickButton("Send project brief");
 
     expect(submit).toHaveBeenCalledTimes(1);

@@ -13,6 +13,7 @@ import { VIDEO_EDITOR_PARTNER_APPLICATION_TYPE } from "../lib/contact-message-fi
 import { toPublicAdminUser } from "../lib/admin-public";
 import { requireAdminUser } from "../lib/session.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
+import { consumeUsageLimit } from "../lib/usage-protection.server";
 import "../styles/admin-recruiting-forms.css";
 
 const PAGE_SIZE = 15;
@@ -30,11 +31,20 @@ export function headers() {
 export async function action({ request, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
 
+  const db = getDbFromContext(context);
+  const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
+  const limit = await consumeUsageLimit({
+    request,
+    context,
+    bindingName: "USER_ACTION_LIMITER",
+    key: `admin-recruiting:${admin.id}`,
+    localLimit: 60,
+    localPeriodSeconds: 60,
+  });
+  if (limit !== "allowed") return redirect(recruitingFormsHref({ error: "invalid" }));
+
   const form = await readMutationForm(request, 8 * 1024);
   if (!form) return redirect(recruitingFormsHref({ error: "invalid" }));
-
-  const db = getDbFromContext(context);
-  await requireAdminUser(request, db, context, new URL(request.url).pathname);
 
   const applicationId = String(form.get("applicationId") ?? "").trim();
   const query = String(form.get("q") ?? "").trim().slice(0, 120);

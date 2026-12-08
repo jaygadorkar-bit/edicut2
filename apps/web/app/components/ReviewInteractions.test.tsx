@@ -324,8 +324,10 @@ describe("project messages and timestamped files", () => {
       ],
     });
     if (phase === "after") {
-      const projectChat = [...host.querySelectorAll("button")].find((btn) => btn.textContent?.includes("Project chat"))!;
-      await act(async () => projectChat.click());
+      const messagesTab = [...host.querySelectorAll("button")].find((btn) =>
+        btn.textContent?.includes("Messages"),
+      )!;
+      await act(async () => messagesTab.click());
     }
     const lockedUpload = host.querySelector<HTMLButtonElement>('#project-message-body')?.closest('form')?.querySelector<HTMLButtonElement>('[aria-label="Upload project files"]');
     expect(lockedUpload?.disabled).toBe(false);

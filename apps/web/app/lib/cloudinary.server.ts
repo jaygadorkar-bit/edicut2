@@ -247,8 +247,9 @@ export async function uploadOgImageToCloudinary(file: File, pagePath: string, co
 export async function uploadPackageImageToCloudinary(file: File, context?: CloudinaryEnv) {
   const env = await requireCloudinaryEnv(context, "image");
 
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Only image files can be uploaded.");
+  const allowedPackageImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+  if (!allowedPackageImageTypes.has(file.type)) {
+    throw new Error("Only JPEG, PNG, WebP, or AVIF image files can be uploaded.");
   }
   if (file.size > MAX_CLOUDINARY_IMAGE_BYTES) {
     throw new Error("Each image upload is limited to 10 MB.");
@@ -514,8 +515,9 @@ export async function getCloudinaryUsage(context?: CloudinaryEnv) {
 export async function uploadPortfolioVideoToCloudinary(file: File, context?: CloudinaryEnv) {
   const env = await requireCloudinaryEnv(context, "video");
 
-  if (!file.type.startsWith("video/")) {
-    throw new Error("Only video files can be uploaded.");
+  const allowedPortfolioVideoTypes = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+  if (!allowedPortfolioVideoTypes.has(file.type)) {
+    throw new Error("Only MP4, WebM, or MOV video files can be uploaded.");
   }
   if (file.size > MAX_CLOUDINARY_VIDEO_BYTES) {
     throw new Error("Portfolio video uploads are limited to 50 MB.");

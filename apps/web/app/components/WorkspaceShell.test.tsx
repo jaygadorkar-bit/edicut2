@@ -222,7 +222,8 @@ describe("chat and ticket navigation notifications", () => {
 
     for (const navigation of navigations) {
       expect(navigation).not.toContain(">Reviews</span>");
-      expect(navigation).not.toContain(">Files</span>");
+      expect(navigation).toContain('href="/dashboard/files"');
+      expect(navigation).toContain(">Files</span>");
       expect(navigation).toContain('href="/dashboard/creator-profile"');
       expect(navigation).toContain(">Creator profile</span>");
       expect(navigation.indexOf(">Affiliates</span>")).toBeGreaterThanOrEqual(0);

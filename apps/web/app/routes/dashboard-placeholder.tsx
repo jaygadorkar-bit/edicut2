@@ -3,7 +3,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { canUseCreatorProfile, creatorProfileNavItem } from "../lib/client-workspace-navigation";
 import { useMemo, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   contactMessages,
   workspaceProjectFiles,
@@ -16,7 +16,14 @@ import { ConfirmSignOutButton } from "../components/ConfirmSignOutButton";
 import { AffiliateWorkspace } from "../components/AffiliateWorkspace";
 import { loadPartnerProgram, requestPayout, cancelPayout, saveApplication, isMissingAffiliateSchema } from "../lib/affiliate-program.server";
 import type { PartnerAffiliateProgramView } from "../lib/affiliate-program";
-import { destroySession, getSession, requireUserId } from "../lib/session.server";
+import {
+  destroyAdminSession,
+  destroySession,
+  getAdminSession,
+  getSession,
+  requireUserId,
+  revokeAuthenticatedSessions,
+} from "../lib/session.server";
 import { getDbFromContext, hasReturnedRows } from "../lib/db.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
 import { getWorkspaceDataRequirements } from "../lib/workspace-data-requirements";
@@ -28,7 +35,7 @@ import {
 } from "../lib/role-feature-access";
 import { getCheckoutTotal, SUBSCRIPTION_PACKAGES, type SubscriptionPackage } from "../lib/subscriptions";
 import { configuredPublicEditingPackages, getPricingPackages } from "../lib/pricing.server";
-import { isMissingWorkspaceSchema, isValidWorkspaceDate, isWorkspaceRecordId, parseWorkspaceShareUrl, WORKSPACE_MIGRATION_NOTICE } from "../lib/workspace";
+import { isMissingWorkspaceSchema, isValidWorkspaceDate, isWorkspaceRecordId, parseWorkspaceShareUrl, safeWorkspaceHref, WORKSPACE_MIGRATION_NOTICE } from "../lib/workspace";
 import { workspaceProjectColumns, type WorkspaceProjectView } from "../lib/workspace-projects.server";
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { getAffiliatePortalData, isMissingMarketingSchema, type AffiliatePortalData } from "../lib/marketing.server";
@@ -159,7 +166,7 @@ export async function loader({ params, request, url, context }: LoaderFunctionAr
       const chat = createChatStore(db, context);
       await importMissingClientProjectManagers(db, actor, await chat.listLegacyClientManagerAssignments(actor));
     }
-    const ownerFilter = eq(workspaceProjects.ownerId, userId);
+    const ownerFilter = and(eq(workspaceProjects.ownerId, userId), isNull(workspaceProjects.deletedAt));
     const [projectRows, projectNameRows, fileRows, reviewHistoryRows] = await Promise.all([
       requirements.projects
         ? db.select(workspaceProjectColumns).from(workspaceProjects).where(ownerFilter).orderBy(desc(workspaceProjects.updatedAt))
@@ -226,10 +233,16 @@ export async function action({ params, request, url, context }: ActionFunctionAr
   const intent = readText(formData, "intent");
 
   if (intent === "logout") {
-    const session = await getSession(request.headers.get("Cookie"), context);
-    return redirect("/", {
-      headers: { "Set-Cookie": await destroySession(session, context) },
-    });
+    const cookieHeader = request.headers.get("Cookie");
+    const [session, adminSession] = await Promise.all([
+      getSession(cookieHeader, context),
+      getAdminSession(cookieHeader, context),
+    ]);
+    await revokeAuthenticatedSessions(session, adminSession, context);
+    const headers = new Headers();
+    headers.append("Set-Cookie", await destroySession(session, context));
+    headers.append("Set-Cookie", await destroyAdminSession(adminSession, context));
+    return redirect("/", { headers });
   }
 
   const config = section ? sectionConfigs[section] : undefined;
@@ -305,7 +318,7 @@ export async function action({ params, request, url, context }: ActionFunctionAr
     } else {
       const [project] = await db.select({ id: workspaceProjects.id })
         .from(workspaceProjects)
-        .where(and(eq(workspaceProjects.id, projectId), eq(workspaceProjects.ownerId, userId)))
+        .where(and(eq(workspaceProjects.id, projectId), eq(workspaceProjects.ownerId, userId), isNull(workspaceProjects.deletedAt)))
         .limit(1);
       if (!project) return { error: "That project could not be found in your workspace." };
       await db.insert(workspaceProjectFiles).values({ ownerId: userId, projectId, kind: "source", fileName, shareUrl });
@@ -555,12 +568,13 @@ export default function DashboardWorkspaceSection() {
           <section className="grid gap-4" aria-label="Cuts awaiting review">
             {reviewQueue.length ? reviewQueue.map((project) => {
               const reviewCut = files
-                .filter((file) => file.projectId === project.id && file.kind === "review" && file.shareUrl.trim().length > 0)
+                .filter((file) => file.projectId === project.id && file.kind === "review" && Boolean(safeWorkspaceHref(file.shareUrl)))
                 .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+              const reviewCutHref = reviewCut ? safeWorkspaceHref(reviewCut.shareUrl) : null;
               return (
                 <article key={project.id} className="neo-workspace__panel rounded-[24px] p-5 sm:p-7">
-                  {reviewCut ? (
-                    <a href={reviewCut.shareUrl} target="_blank" rel="noopener noreferrer" className="mb-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#f0ecfb] px-4 text-xs font-black text-[#6550c7] underline">
+                  {reviewCut && reviewCutHref ? (
+                    <a href={reviewCutHref} target="_blank" rel="noopener noreferrer" className="mb-4 inline-flex h-10 items-center gap-2 rounded-full bg-[#f0ecfb] px-4 text-xs font-black text-[#6550c7] underline">
                       <span className="material-symbols-outlined text-[17px]" aria-hidden="true">play_circle</span>
                       Open {reviewCut.fileName}
                     </a>
@@ -655,7 +669,9 @@ export default function DashboardWorkspaceSection() {
                         <p className="mt-1 text-xs text-[#687583]">{file.kind === "review" ? "Review cut" : "Source file"} · {file.clientName ? `${file.clientName} · ` : ""}{projectNames.get(file.projectId) ?? "Project"} · {new Date(file.createdAt).toLocaleDateString()}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
-                        <a href={file.shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-black text-[#6d55e8] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6d55e8]">{file.shareUrl.startsWith("/api/project-source-uploads") ? "Download uploaded file" : "Open shared link"}</a>
+                        {safeWorkspaceHref(file.shareUrl) ? (
+                          <a href={safeWorkspaceHref(file.shareUrl)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-black text-[#6d55e8] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6d55e8]">{file.shareUrl.startsWith("/api/project-source-uploads") ? "Download uploaded file" : "Open shared link"}</a>
+                        ) : null}
                         {file.kind === "source" ? <Form method="post" onSubmit={(event) => { if (!window.confirm(`Remove “${file.fileName}” from this workspace? The original file will stay in your storage.`)) event.preventDefault(); }}><input type="hidden" name="intent" value="remove-file-link" /><input type="hidden" name="fileId" value={file.id} /><button type="submit" disabled={isSubmitting} className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-black text-red-700 underline disabled:opacity-50" aria-label={`Remove ${file.fileName} source link`}>Remove</button></Form> : null}
                       </div>
                     </li>
@@ -675,7 +691,7 @@ export default function DashboardWorkspaceSection() {
           <section className="neo-workspace__panel rounded-[24px] p-5 sm:p-7" aria-labelledby="billing-title">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="neo-workspace__eyebrow">Project estimates</p><h2 id="billing-title" className="neo-workspace__module-title site-section-title mt-1">Billing history</h2></div><Link to="/dashboard/projects#new-project" className="neo-workspace__secondary-action inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-black">Request a project</Link></div>
             <p className="neo-workspace__module-copy mt-2">Estimates are not invoices. Your final quote and any external invoice or payment link appear after the EdiCut team confirms scope. This site does not collect card details.</p>
-            {projects.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-[#edf0f2] text-xs uppercase tracking-wide text-[#7b8790]"><th className="px-3 py-3">Project</th><th className="px-3 py-3">Package</th><th className="px-3 py-3">Estimate</th><th className="px-3 py-3">Final quote</th><th className="px-3 py-3">Billing</th></tr></thead><tbody>{projects.map((project) => <tr key={project.id} className="border-b border-[#f1f3f5]"><td className="px-3 py-3 font-bold">{project.title}<span className="block text-xs font-medium text-[#84909a]">{new Date(project.createdAt).toLocaleDateString()}</span></td><td className="px-3 py-3">{project.packageSlug === "unassigned" ? "Awaiting active package" : (packageNames.get(project.packageSlug) ?? project.packageSlug)}</td><td className="px-3 py-3 font-bold">{formatMoney(project.estimatedAmountCents, project.currency)}</td><td className="px-3 py-3 font-bold">{project.finalAmountCents == null ? "Awaiting quote" : formatMoney(project.finalAmountCents, project.currency)}</td><td className="px-3 py-3"><div className="grid justify-items-start gap-2"><StatusPill status={project.billingStatus} />{project.invoiceUrl ? <a href={project.invoiceUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-black text-[#6d55e8] underline">Open invoice or payment link</a> : null}</div></td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-xl bg-[#f5f6fa] p-4 text-sm text-[#536779]">Project estimates will appear here after you send a project request.</p>}
+            {projects.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-[#edf0f2] text-xs uppercase tracking-wide text-[#7b8790]"><th className="px-3 py-3">Project</th><th className="px-3 py-3">Package</th><th className="px-3 py-3">Estimate</th><th className="px-3 py-3">Final quote</th><th className="px-3 py-3">Billing</th></tr></thead><tbody>{projects.map((project) => <tr key={project.id} className="border-b border-[#f1f3f5]"><td className="px-3 py-3 font-bold">{project.title}<span className="block text-xs font-medium text-[#84909a]">{new Date(project.createdAt).toLocaleDateString()}</span></td><td className="px-3 py-3">{project.packageSlug === "unassigned" ? "Awaiting active package" : (packageNames.get(project.packageSlug) ?? project.packageSlug)}</td><td className="px-3 py-3 font-bold">{formatMoney(project.estimatedAmountCents, project.currency)}</td><td className="px-3 py-3 font-bold">{project.finalAmountCents == null ? "Awaiting quote" : formatMoney(project.finalAmountCents, project.currency)}</td><td className="px-3 py-3"><div className="grid justify-items-start gap-2"><StatusPill status={project.billingStatus} />{safeWorkspaceHref(project.invoiceUrl) ? <a href={safeWorkspaceHref(project.invoiceUrl)!} target="_blank" rel="noopener noreferrer" className="text-xs font-black text-[#6d55e8] underline">Open invoice or payment link</a> : null}</div></td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-xl bg-[#f5f6fa] p-4 text-sm text-[#536779]">Project estimates will appear here after you send a project request.</p>}
           </section>
         ) : null}
 

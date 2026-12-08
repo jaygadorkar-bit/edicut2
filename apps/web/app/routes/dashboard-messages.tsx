@@ -12,6 +12,7 @@ import { getPageWithinRange, getPositivePage } from "../lib/admin-data-requireme
 import { consumeUsageLimit, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { readMutationForm } from "../lib/mutation-request.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
+import { safeRedirectPath } from "../lib/safe-redirect";
 import { getContactInboxRecordFilter } from "../lib/contact-message-filters.server";
 import { addContactEmailToBlacklist, normalizeContactEmail, removeContactEmailFromBlacklist } from "../lib/contact-email-blacklist.server";
 
@@ -73,8 +74,8 @@ export async function loader({ request, url, context }: LoaderFunctionArgs) {
     repliedCount: Number(repliedResult[0]?.count || 0),
     unrepliedCount: Number(unrepliedResult[0]?.count || 0),
     unreadCount: Number(unreadResult[0]?.count || 0),
-    flash: url.searchParams.get("flash") || "",
-    error: url.searchParams.get("error") || "",
+    flash: (url.searchParams.get("flash") || "").slice(0, 200),
+    error: (url.searchParams.get("error") || "").slice(0, 200),
   };
 }
 
@@ -186,8 +187,7 @@ export async function action({ request, url, context }: ActionFunctionArgs) {
       });
     } catch (error) {
       console.error("Dashboard message reply email error:", error);
-      const detail = error instanceof Error ? error.message : "Failed to send reply email.";
-      return redirect(withFlash(returnTo, "error", detail));
+      return redirect(withFlash(returnTo, "error", "Failed to send reply email. Please try again."));
     }
 
     const repliedAt = new Date();
@@ -302,7 +302,13 @@ function replyEmailHtml(name: string, reply: string, subject = "Reply from EdiCu
 }
 
 function safeReturnTo(value: string) {
-  return value.startsWith("/dashboard/messages") ? value : "/dashboard/messages";
+  const candidate = safeRedirectPath(value, "/dashboard/messages");
+  try {
+    const parsed = new URL(candidate, "https://edicut.local");
+    return parsed.pathname === "/dashboard/messages" ? `${parsed.pathname}${parsed.search}` : "/dashboard/messages";
+  } catch {
+    return "/dashboard/messages";
+  }
 }
 
 function withFlash(path: string, key: "flash" | "error", value: string) {

@@ -80,6 +80,7 @@ export async function markAllAdminProjectsViewed(db: DatabaseClient, adminId: st
       FROM viewer a
       CROSS JOIN workspace_projects p
       WHERE p.status <> 'delivered'
+        AND p.deleted_at IS NULL
       ON CONFLICT (event_id, read_by) DO UPDATE SET
         is_read = true,
         read_at = COALESCE(admin_workspace_event_reads.read_at, EXCLUDED.read_at),

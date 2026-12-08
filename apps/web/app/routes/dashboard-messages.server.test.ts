@@ -115,4 +115,16 @@ describe("enquiry actions", () => {
     expect(mocks.insertValues).toHaveBeenCalledWith({ email: "alex@example.com" });
     expect(mocks.insertOnConflict).toHaveBeenCalledOnce();
   });
+
+  it("neutralizes dot-segment open redirect attempts in returnTo", async () => {
+    const response = await action(actionArgs("delete", {
+      messageId: "00000000-0000-0000-0000-000000000001",
+      returnTo: "/dashboard/messages/../../..//attacker.example/phish",
+    }));
+
+    expect(response).toBeInstanceOf(Response);
+    const location = (response as Response).headers.get("Location") ?? "";
+    expect(location.startsWith("/dashboard/messages?")).toBe(true);
+    expect(location).not.toContain("attacker.example");
+  });
 });

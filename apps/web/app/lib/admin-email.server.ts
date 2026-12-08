@@ -126,7 +126,8 @@ export async function loadAdminEmailWorkspace(
       conditions.push(eq(adminSentEmails.audience, audienceFilter));
     }
     if (cleanSearch) {
-      const pattern = `%${cleanSearch}%`;
+      const escapedSearch = cleanSearch.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escapedSearch}%`;
       conditions.push(
         or(
           ilike(adminSentEmails.recipientEmail, pattern),
@@ -301,8 +302,7 @@ export async function sendAdminDirectEmail({
     });
   } catch (error) {
     console.error("Admin direct email send error:", error);
-    const detail = error instanceof Error ? error.message : "Failed to send email via Gmail.";
-    return { ok: false as const, status: 502, error: detail };
+    return { ok: false as const, status: 502, error: "Failed to send email via Gmail. Check your mail configuration and try again." };
   }
 
   let historyRecorded = true;

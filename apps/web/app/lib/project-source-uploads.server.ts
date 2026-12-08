@@ -1024,17 +1024,41 @@ export async function downloadProjectSourceUpload(args: {
         AND drive_file_id IS NOT NULL
         AND (
           ${actor.admin}
-          OR owner_id = ${actor.id}::uuid
+          OR (project_id IS NULL AND owner_id = ${actor.id}::uuid)
           OR (
-            project_id IS NOT NULL AND (
-              EXISTS (SELECT 1 FROM project_review_members m WHERE m.project_id = project_source_uploads.project_id AND m.user_id = ${actor.id}::uuid)
-              OR EXISTS (
-                SELECT 1
-                FROM workspace_projects p
-                JOIN client_project_managers cpm ON cpm.client_id = p.owner_id
-                WHERE p.id = project_source_uploads.project_id
-                  AND cpm.manager_id = ${actor.id}::uuid
-              )
+            project_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM workspace_projects p
+              WHERE p.id = project_source_uploads.project_id
+                AND p.deleted_at IS NULL
+                AND (
+                  p.owner_id = ${actor.id}::uuid
+                  OR (
+                    EXISTS (
+                      SELECT 1
+                      FROM project_review_members m
+                      JOIN users staff ON staff.id = m.user_id
+                      WHERE m.project_id = p.id
+                        AND m.user_id = ${actor.id}::uuid
+                        AND staff.active
+                        AND staff.deleted_at IS NULL
+                        AND staff.role IN ('editor', 'project_manager')
+                    )
+                  )
+                  OR (
+                    EXISTS (
+                      SELECT 1
+                      FROM client_project_managers cpm
+                      JOIN users manager ON manager.id = cpm.manager_id
+                      WHERE cpm.client_id = p.owner_id
+                        AND cpm.manager_id = ${actor.id}::uuid
+                        AND manager.active
+                        AND manager.deleted_at IS NULL
+                        AND manager.role = 'project_manager'
+                    )
+                  )
+                )
             )
           )
         )

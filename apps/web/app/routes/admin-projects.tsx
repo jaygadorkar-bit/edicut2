@@ -27,6 +27,7 @@ import { sendWorkspaceReceiptInvalidation } from "../lib/notification-realtime.s
 import { eventBelongsToProject } from "../lib/notifications";
 import { parseProjectPageSize, type ReviewEditorOption } from "../lib/project-review";
 import { isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
+import { consumeUsageLimit } from "../lib/usage-protection.server";
 import { isWorkspaceRecordId } from "../lib/workspace";
 import { loadActivePurchasesByOwners, loadAssignedSubscriptionsByProjects } from "../lib/client-workspace.server";
 import { loadProjectSourceUploadDetails } from "../lib/project-source-uploads.server";
@@ -98,6 +99,20 @@ export async function action(args: ActionFunctionArgs) {
     return Response.json({ error: "Send changes from this site." }, { status: 403 });
   }
   const { db, actor } = await requireReviewActor(args, true);
+  const limit = await consumeUsageLimit({
+    request: args.request,
+    context: args.context,
+    bindingName: "USER_ACTION_LIMITER",
+    key: `admin-projects:${actor.id}`,
+    localLimit: 60,
+    localPeriodSeconds: 60,
+  });
+  if (limit !== "allowed") {
+    return Response.json(
+      { error: limit === "limited" ? "Too many requests. Wait a minute and try again." : "Usage protection is temporarily unavailable." },
+      { status: limit === "limited" ? 429 : 503 },
+    );
+  }
   const form = await readMutationForm(args.request, 32 * 1024);
   if (!form) {
     return Response.json({ error: "Invalid form request." }, { status: 400 });

@@ -6,7 +6,7 @@ import { getSupabaseClient } from "../integrations/supabase/client.server";
 import { consumeUsageLimit, hashUsageLimitKey, requestBodyExceedsLimit } from "../lib/usage-protection.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { adminUsers, users } from "@edicut/db/schema";
 import { getDbFromContext } from "../lib/db.server";
 
@@ -104,9 +104,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
     const passwordHash = await bcrypt.hash(password, 12);
     const db = getDbFromContext(context);
     const email = data.user.email.trim().toLowerCase();
+    const now = new Date();
     await Promise.all([
-      db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.email, email)),
-      db.update(adminUsers).set({ passwordHash, updatedAt: new Date() }).where(eq(adminUsers.email, email)),
+      db
+        .update(users)
+        .set({ passwordHash, sessionVersion: crypto.randomUUID(), updatedAt: now })
+        .where(sql`lower(trim(${users.email})) = ${email}`),
+      db
+        .update(adminUsers)
+        .set({ passwordHash, sessionVersion: crypto.randomUUID(), updatedAt: now })
+        .where(sql`lower(trim(${adminUsers.email})) = ${email}`),
     ]);
   } catch {
     return { error: "We could not update your password. Request a new reset link and try again." } satisfies UpdatePasswordActionData;

@@ -17,8 +17,8 @@ import { requireClientWorkspace } from "../lib/client-workspace-access.server";
 import { clientNavigation } from "../lib/client-workspace-navigation";
 import { isDatabaseConnectionError, retryDatabaseRead } from "../lib/database-errors";
 import { isMissingReviewSchema, reviewRows } from "../lib/project-review.server";
-import { formatProjectUploadBytes } from "../lib/project-source-uploads";
-import { isMissingWorkspaceSchema } from "../lib/workspace";
+import { formatProjectUploadBytes, projectSourceDownloadPath } from "../lib/project-source-uploads";
+import { isMissingWorkspaceSchema, safeWorkspaceHref } from "../lib/workspace";
 
 export const meta: MetaFunction = () => [
   { title: "Files | EdiCut" },
@@ -321,26 +321,30 @@ export default function DashboardFilesRoute() {
                           </p>
                         )}
 
-                        {folder.sharedFiles.map((file) => (
-                          <div
-                            key={file.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <FileText size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
-                              <span className="truncate text-sm font-medium text-slate-800">{file.fileName}</span>
-                            </div>
-                            <a
-                              href={file.shareUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        {folder.sharedFiles.map((file) => {
+                          const href = safeWorkspaceHref(file.shareUrl);
+                          if (!href) return null;
+                          return (
+                            <div
+                              key={file.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5"
                             >
-                              <ExternalLink size={13} aria-hidden="true" />
-                              Open link
-                            </a>
-                          </div>
-                        ))}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <FileText size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+                                <span className="truncate text-sm font-medium text-slate-800">{file.fileName}</span>
+                              </div>
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                <ExternalLink size={13} aria-hidden="true" />
+                                Open link
+                              </a>
+                            </div>
+                          );
+                        })}
 
                         {folder.sourceUploads.map((upload) => (
                           <div
@@ -357,7 +361,7 @@ export default function DashboardFilesRoute() {
                               </div>
                             </div>
                             <a
-                              href={`/api/project-source-uploads/${encodeURIComponent(upload.id)}`}
+                              href={projectSourceDownloadPath(upload.id, false, true)}
                               className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               <Download size={13} aria-hidden="true" />

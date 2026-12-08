@@ -436,7 +436,61 @@
   white-space: nowrap;
 }
 .project-review--proofing .review-player__volume {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 6px 0 2px;
+  margin-right: 4px;
+  cursor: pointer;
+}
+.project-review--proofing .review-player__volume input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 68px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--review-purple, #6f5ce0) 0%,
+    var(--review-purple, #6f5ce0) var(--volume-pct, 100%),
+    #d7dceb var(--volume-pct, 100%),
+    #d7dceb 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+.project-review--proofing .review-player__volume input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.project-review--proofing .review-player__volume input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--review-purple, #6f5ce0);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(24, 30, 56, 0.28);
+  transition: transform 120ms ease;
+}
+.project-review--proofing
+  .review-player__volume
+  input::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.project-review--proofing .review-player__volume input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--review-purple, #6f5ce0);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(24, 30, 56, 0.28);
+  transition: transform 120ms ease;
+}
+.project-review--proofing .review-player__volume input:focus-visible {
+  outline: 2px solid var(--review-purple, #6f5ce0);
+  outline-offset: 4px;
 }
 .project-review--proofing .review-shortcuts {
   margin-left: auto;
@@ -1380,6 +1434,9 @@
   .project-review--proofing .review-player__mute {
     grid-row: 2;
     grid-column: 1;
+  }
+  .project-review--proofing .review-player__volume {
+    display: none;
   }
   .project-review--proofing .review-player__transport-play {
     grid-row: 2;

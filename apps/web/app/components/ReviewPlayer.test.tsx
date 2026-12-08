@@ -65,16 +65,27 @@ it("initializes an already-cached video without waiting for a missed metadata ev
       host.querySelector<HTMLButtonElement>('[aria-label="Mute video"]')
         ?.disabled,
     ).toBe(false);
+    const volumeSlider = host.querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Volume"]',
+    );
+    expect(volumeSlider?.disabled).toBe(false);
+    expect(volumeSlider?.value).toBe("1");
     expect(
-      host.querySelector<HTMLButtonElement>('[aria-label="Source frame rate"]')
+      host.querySelector<HTMLButtonElement>('[aria-label="Previous frame"]')
         ?.disabled,
     ).toBe(false);
     expect(
-      host.querySelector('[aria-label="Source frame rate"]')?.textContent,
-    ).toBe("30 fps");
+      host.querySelector('[aria-label="Previous frame"]')?.textContent,
+    ).toBe("-1 frame");
+    expect(
+      host.querySelector('[aria-label="Source frame rate"]'),
+    ).toBeNull();
     const controls = host.querySelector(".review-player__transport")!;
     const buttons = controls.querySelectorAll("button");
     expect(buttons[0].getAttribute("aria-label")).toBe("Mute video");
+    expect(buttons[buttons.length - 2].getAttribute("aria-label")).toBe(
+      "Video zoom",
+    );
     expect(buttons[buttons.length - 1].getAttribute("aria-label")).toBe(
       "Fullscreen video",
     );

@@ -1,8 +1,15 @@
 import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, Link, redirect, useLoaderData } from "react-router";
-import { count as drizzleCount, desc, eq, sql } from "drizzle-orm";
+import { and, count as drizzleCount, desc, eq, isNull, sql } from "drizzle-orm";
 import { workspaceProjectFiles, workspaceProjects } from "@edicut/db/schema";
-import { requireUserProfile, getSession, destroySession } from "../lib/session.server";
+import {
+  destroyAdminSession,
+  destroySession,
+  getAdminSession,
+  getSession,
+  requireUserProfile,
+  revokeAuthenticatedSessions,
+} from "../lib/session.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
 import { canAccessDashboardFeature, getAllowedDashboardFeatures, getDashboardLandingPath } from "../lib/role-feature-access";
@@ -62,10 +69,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const formData = await readMutationForm(request, 4096);
   if (!formData) return { error: "Submit a valid workspace form under 4 KB." };
   if (formData.get("intent") !== "logout") return null;
-  const session = await getSession(request.headers.get("Cookie"), context);
-  return redirect("/", {
-    headers: { "Set-Cookie": await destroySession(session, context) },
-  });
+  const cookieHeader = request.headers.get("Cookie");
+  const [session, adminSession] = await Promise.all([
+    getSession(cookieHeader, context),
+    getAdminSession(cookieHeader, context),
+  ]);
+  await revokeAuthenticatedSessions(session, adminSession, context);
+  const headers = new Headers();
+  headers.append("Set-Cookie", await destroySession(session, context));
+  headers.append("Set-Cookie", await destroyAdminSession(adminSession, context));
+  return redirect("/", { headers });
 }
 
 async function loadDashboard({ request, url, context }: LoaderFunctionArgs) {
@@ -123,7 +136,7 @@ async function loadDashboard({ request, url, context }: LoaderFunctionArgs) {
   const loadCustomerOverview = async () => {
     if (isStaff || user.role === "affiliate") return;
     try {
-      const ownerFilter = eq(workspaceProjects.ownerId, userId);
+      const ownerFilter = and(eq(workspaceProjects.ownerId, userId), isNull(workspaceProjects.deletedAt));
       const recentProjectsPromise: Promise<WorkspaceProjectSummary[]> = canViewProjects
         ? atDashboardStage("customer-project-list", () => retryDatabaseRead(() => db.select(workspaceProjectSummaryColumns).from(workspaceProjects).where(ownerFilter).orderBy(desc(workspaceProjects.updatedAt)).limit(5)))
         : Promise.resolve([]);

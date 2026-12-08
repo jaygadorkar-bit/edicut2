@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { redirect } from "react-router";
-import { and, asc, eq, ilike, isNull, or } from "drizzle-orm";
-import { users } from "@edicut/db/schema";
+import { and, asc, eq, ilike, isNull, ne, or, sql } from "drizzle-orm";
+import { adminUsers, users } from "@edicut/db/schema";
 import { findUserById } from "@edicut/db/repositories/users";
 import { getDbFromContext } from "../lib/db.server";
 import {
@@ -20,6 +20,7 @@ const JSON_HEADERS = {
   "Cache-Control": "no-store",
   "Referrer-Policy": "same-origin",
 };
+const IMPERSONATION_SESSION_SECONDS = 60 * 60;
 
 function escapeLikePattern(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
@@ -47,6 +48,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
   const pattern = q ? `%${escapeLikePattern(q)}%` : null;
 
+  const adminEmail = admin.email.trim().toLowerCase();
   const rows = await db
     .select({
       id: users.id,
@@ -60,6 +62,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       and(
         eq(users.active, true),
         isNull(users.deletedAt),
+        ne(users.role, "admin"),
+        sql`lower(trim(${users.email})) <> ${adminEmail}`,
+        sql`NOT EXISTS (SELECT 1 FROM ${adminUsers} a WHERE lower(trim(a.email)) = lower(trim(${users.email})))`,
         pattern ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined,
       ),
     )
@@ -70,7 +75,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, context }: ActionFunctionArgs) {
-  if (!isSameSiteMutation(request)) {
+  if (!isSameSiteMutation(request) || request.headers.get("Origin") !== new URL(request.url).origin) {
     return Response.json(
       { error: "Submit this request from the EdiCut admin panel." },
       { status: 403, headers: JSON_HEADERS },
@@ -118,16 +123,37 @@ export async function action({ request, context }: ActionFunctionArgs) {
     );
   }
 
+  const normalizedTargetEmail = targetUser.email.trim().toLowerCase();
+  const normalizedAdminEmail = admin.email.trim().toLowerCase();
+  if (targetUser.role === "admin" || normalizedTargetEmail === normalizedAdminEmail) {
+    return Response.json(
+      { error: "Administrator accounts cannot be impersonated." },
+      { status: 403, headers: JSON_HEADERS },
+    );
+  }
+
+  if (db.query?.adminUsers?.findFirst) {
+    const matchingAdmin = await db.query.adminUsers.findFirst({
+      columns: { id: true },
+      where: sql`lower(trim(${adminUsers.email})) = ${normalizedTargetEmail}`,
+    });
+    if (matchingAdmin) {
+      return Response.json(
+        { error: "Administrator accounts cannot be impersonated." },
+        { status: 403, headers: JSON_HEADERS },
+      );
+    }
+  }
+
   console.info("[admin-view-as-user]", {
     adminId: admin.id,
-    adminEmail: admin.email,
     targetUserId: targetUser.id,
-    targetEmail: targetUser.email,
     targetRole: targetUser.role,
   });
 
   const userSession = await getSession(null, context);
   userSession.set("userId", targetUser.id);
+  userSession.set("authExpiresAt", Date.now() + IMPERSONATION_SESSION_SECONDS * 1000);
   userSession.set(
     "authCredentialVersion",
     await getSessionCredentialVersion(targetUser, context, "user"),
@@ -141,7 +167,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const adminSession = await getAdminSession(request.headers.get("Cookie"), context);
 
   const headers = new Headers(JSON_HEADERS);
-  headers.append("Set-Cookie", await commitSession(userSession, { maxAge: undefined }, context));
+  headers.append("Set-Cookie", await commitSession(userSession, { maxAge: IMPERSONATION_SESSION_SECONDS }, context));
   headers.append("Set-Cookie", await destroyAdminSession(adminSession, context));
 
   return redirect("/dashboard", { headers });

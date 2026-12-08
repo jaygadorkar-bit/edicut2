@@ -238,7 +238,7 @@ export async function getAdminMarketingData(
       .leftJoin(workspaceProjects, and(or(
         eq(workspaceProjects.affiliateId, marketingAffiliates.id),
         and(isNull(workspaceProjects.affiliateId), eq(workspaceProjects.affiliateCode, marketingAffiliates.code)),
-      ), sql`${workspaceProjects.ownerId} <> ${marketingAffiliates.userId}`, eq(workspaceProjects.currency, "USD"),
+      ), isNull(workspaceProjects.deletedAt), sql`${workspaceProjects.ownerId} <> ${marketingAffiliates.userId}`, eq(workspaceProjects.currency, "USD"),
       sql`NOT EXISTS (SELECT 1 FROM project_intakes pi WHERE pi.project_id = ${workspaceProjects.id})`))
       .groupBy(marketingAffiliates.id) : Promise.resolve([]),
     includeAffiliates ? db.select({
@@ -312,7 +312,7 @@ export async function getAffiliatePortalData(db: DatabaseClient, userId: string,
   const projectAttribution = and(or(
     eq(workspaceProjects.affiliateId, affiliate.id),
     and(isNull(workspaceProjects.affiliateId), eq(workspaceProjects.affiliateCode, affiliate.code)),
-  ), sql`${workspaceProjects.ownerId} <> ${userId}`, eq(workspaceProjects.currency, "USD"),
+  ), isNull(workspaceProjects.deletedAt), sql`${workspaceProjects.ownerId} <> ${userId}`, eq(workspaceProjects.currency, "USD"),
   sql`NOT EXISTS (SELECT 1 FROM project_intakes pi WHERE pi.project_id = ${workspaceProjects.id})`);
   const [projectSummary, subscriptionSummary, projectRows, subscriptionRows] = await Promise.all([
     db.select({

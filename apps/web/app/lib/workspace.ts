@@ -8,6 +8,16 @@ export function parseWorkspaceShareUrl(value: string) {
   }
 }
 
+export function safeWorkspaceHref(value: string | null | undefined) {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (trimmed.startsWith("/api/project-source-uploads") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  return parseWorkspaceShareUrl(trimmed);
+}
+
 export function isWorkspaceRecordId(value: string) {
   return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 }

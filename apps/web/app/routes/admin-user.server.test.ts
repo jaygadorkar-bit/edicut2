@@ -131,4 +131,58 @@ describe("admin creator profile reset action", () => {
     expect(mocks.deleteSupabaseUsersByEmail).not.toHaveBeenCalled();
     expect(mocks.db.delete).not.toHaveBeenCalled();
   });
+
+  it("blocks password reset when the target email belongs to another admin account", async () => {
+    mocks.db.query.users.findFirst.mockResolvedValue({ email: "other-admin@example.test" });
+    mocks.db.query.adminUsers.findFirst.mockResolvedValue({ id: "other-admin-id" });
+    const request = new Request(`https://edicut.test/site/node-logmin/users/${userId}`, {
+      method: "POST",
+      headers: { Origin: "https://edicut.test" },
+      body: new URLSearchParams({
+        intent: "reset-password",
+        password: "StrongPassword123!",
+        confirmPassword: "StrongPassword123!",
+      }),
+    });
+    expect(await action({ ...actionArgs(), request })).toHaveProperty(
+      "error",
+      expect.stringContaining("administrator account"),
+    );
+    expect(mocks.updateSupabaseUserPasswordByEmail).not.toHaveBeenCalled();
+    expect(mocks.db.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-https and SVG profile images in save-profile", async () => {
+    const form = new URLSearchParams({
+      intent: "save-profile",
+      email: "client@example.com",
+      role: "customer",
+      profileImageUrl: "javascript:alert(1)",
+    });
+    const reqUrl = new Request(`https://edicut.test/site/node-logmin/users/${userId}`, {
+      method: "POST",
+      headers: { Origin: "https://edicut.test" },
+      body: form,
+    });
+    expect(await action({ ...actionArgs(), request: reqUrl })).toHaveProperty(
+      "error",
+      expect.stringContaining("HTTPS"),
+    );
+
+    const multipart = new FormData();
+    multipart.set("intent", "save-profile");
+    multipart.set("email", "client@example.com");
+    multipart.set("role", "customer");
+    multipart.set("profileImageFile", new File(["<svg></svg>"], "avatar.svg", { type: "image/svg+xml" }));
+    const reqSvg = new Request(`https://edicut.test/site/node-logmin/users/${userId}`, {
+      method: "POST",
+      headers: { Origin: "https://edicut.test" },
+      body: multipart,
+    });
+    expect(await action({ ...actionArgs(), request: reqSvg })).toHaveProperty(
+      "error",
+      expect.stringContaining("PNG, JPEG, WebP, or GIF"),
+    );
+    expect(mocks.db.update).not.toHaveBeenCalled();
+  });
 });

@@ -298,12 +298,12 @@ export async function getWorkspaceNotificationFeed(
     ? sql`CASE WHEN NOT EXISTS (SELECT 1 FROM project_review_members membership JOIN users editor ON editor.id=membership.user_id WHERE membership.project_id=p.id AND editor.active AND editor.deleted_at IS NULL AND editor.role='editor') THEN 'action' ELSE 'normal' END`
     : sql`'normal'`;
   const projectAccess = viewer.admin
-    ? sql`true`
+    ? sql`p.deleted_at IS NULL`
     : viewer.role === "project_manager"
-      ? sql`EXISTS(SELECT 1 FROM client_project_managers assignment JOIN users manager ON manager.id=assignment.manager_id JOIN users client ON client.id=assignment.client_id WHERE assignment.client_id=p.owner_id AND assignment.manager_id=${viewer.id}::uuid AND manager.active AND manager.deleted_at IS NULL AND manager.role='project_manager' AND client.active AND client.deleted_at IS NULL AND client.role IN ('user','customer'))`
+      ? sql`p.deleted_at IS NULL AND EXISTS(SELECT 1 FROM client_project_managers assignment JOIN users manager ON manager.id=assignment.manager_id JOIN users client ON client.id=assignment.client_id WHERE assignment.client_id=p.owner_id AND assignment.manager_id=${viewer.id}::uuid AND manager.active AND manager.deleted_at IS NULL AND manager.role='project_manager' AND client.active AND client.deleted_at IS NULL AND client.role IN ('user','customer'))`
     : staff
-      ? sql`EXISTS(SELECT 1 FROM project_review_members m WHERE m.project_id=p.id AND m.user_id=${viewer.id}::uuid)`
-      : sql`p.owner_id=${viewer.id}::uuid`;
+      ? sql`p.deleted_at IS NULL AND EXISTS(SELECT 1 FROM project_review_members m WHERE m.project_id=p.id AND m.user_id=${viewer.id}::uuid)`
+      : sql`p.deleted_at IS NULL AND p.owner_id=${viewer.id}::uuid`;
   if (viewer.admin || viewer.features.includes("projects")) {
     sourceKinds.push("project");
     sources.push(sql`SELECT m.id AS "entityId",p.id AS "projectId",p.title AS "projectTitle",'project' AS kind,CASE WHEN m.user_id=${viewer.id}::uuid THEN 'You were assigned a project' ELSE 'Editor assigned' END AS title,p.title || ' — ' || COALESCE(NULLIF(BTRIM(client.name),''),'Client') || ' — ' || COALESCE(NULLIF(BTRIM(u.name),''),'Editor') AS detail,'important' AS priority,m.created_at AS "occurredAt" FROM project_review_members m JOIN workspace_projects p ON p.id=m.project_id JOIN users u ON u.id=m.user_id JOIN users client ON client.id=p.owner_id WHERE ${projectAccess} AND u.active AND u.deleted_at IS NULL AND u.role='editor' AND ${time(sql`m.created_at`)} ORDER BY m.created_at DESC,m.id DESC LIMIT 100`);

@@ -13,6 +13,7 @@ import {
   forbiddenMutation,
   readMutationForm,
 } from "../lib/mutation-request.server";
+import { consumeUsageLimit } from "../lib/usage-protection.server";
 import {
   getYouTubeStorageStatus,
   startYouTubeConnection,
@@ -104,6 +105,21 @@ export async function action(args: ActionFunctionArgs) {
       args.context,
       new URL(args.request.url).pathname,
     );
+  const limit = await consumeUsageLimit({
+    request: args.request,
+    context: args.context,
+    bindingName: "USER_ACTION_LIMITER",
+    key: `admin-video-storage:${admin.id}`,
+    localLimit: 20,
+    localPeriodSeconds: 60,
+  });
+  if (limit !== "allowed") {
+    return {
+      error: limit === "limited"
+        ? "Too many video storage requests. Wait a minute and try again."
+        : "Usage protection is temporarily unavailable. Try again shortly.",
+    };
+  }
   try {
     const form = await readMutationForm(args.request, 4096);
     const intent = String(form?.get("intent") ?? "connect-youtube");

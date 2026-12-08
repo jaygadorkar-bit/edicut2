@@ -84,6 +84,20 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       throw new Response("Unknown upload request.", { status: 400 });
     }
     const { db, actor } = await resolveActor(request, context);
+    const limit = await consumeUsageLimit({
+      request,
+      context,
+      bindingName: "USER_ACTION_LIMITER",
+      key: `source-download:${actor.key}`,
+      localLimit: 120,
+      localPeriodSeconds: 60,
+    });
+    if (limit !== "allowed") {
+      throw new Response(
+        limit === "limited" ? "Too many file download requests. Please wait a minute and try again." : "File downloads are temporarily unavailable.",
+        { status: limit === "limited" ? 429 : 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const fileId = url.searchParams.get("fileId") ?? "";
     return downloadProjectSourceUpload({
       db,

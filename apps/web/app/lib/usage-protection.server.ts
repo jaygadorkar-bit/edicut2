@@ -143,17 +143,17 @@ export async function enforceEdgeRequestLimits(request: Request, env: WorkerEnvi
   const reviewChunk = request.method==="POST" && /^\/api\/project-reviews\/[\da-f-]{36}$/.test(pathname) && request.headers.get("content-type")?.toLowerCase()==="application/octet-stream";
   if (isMutation) checks.push({ binding: reviewChunk?"REVIEW_UPLOAD_LIMITER":"APP_MUTATION_LIMITER", key: reviewChunk?`ip:${clientKey}`:clientKey });
 
-  if ((isMutation && isAuthPath(pathname)) || pathname === "/auth/google" || pathname === "/api/auth/callback/google" || pathname === "/api/auth/callback/youtube") {
+  if ((isMutation && isAuthPath(pathname)) || pathname === "/auth/google" || pathname === "/api/auth/callback/google" || pathname === "/api/auth/callback/youtube" || pathname === "/api/auth/callback/drive") {
     checks.push({ binding: "AUTH_REQUEST_LIMITER", key: clientKey });
   }
 
-  if (isMutation && (pathname === "/" || pathname === "/contact")) {
+  if (isMutation && (pathname === "/" || pathname === "/contact" || pathname === "/video-editor-partner")) {
     checks.push({ binding: "PUBLIC_FORM_LIMITER", key: clientKey });
   }
 
   if (
     isMutation &&
-    pathname === "/site/node-logmin" &&
+    (pathname === "/site/node-logmin" || pathname === "/site/node-logmin/marketing-content" || pathname === "/site/node-logmin/marketing-materials") &&
     request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")
   ) {
     checks.push({ binding: "ADMIN_MULTIPART_LIMITER", key: clientKey });
@@ -194,12 +194,17 @@ export function normalizePathname(pathname: string) {
 function isAuthPath(pathname: string) {
   return [
     "/signin",
+    "/signout",
     "/forgot-password",
     "/update-password",
     "/site/node-logmin/login",
+    "/site/node-logmin/login/google",
+    "/site/node-logmin/access",
+    "/api/admin/view-as-user",
     "/auth/google",
     "/api/auth/callback/google",
     "/api/auth/callback/youtube",
+    "/api/auth/callback/drive",
   ].includes(pathname);
 }
 

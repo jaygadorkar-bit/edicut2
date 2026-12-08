@@ -51,6 +51,10 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("../lib/db.server", () => ({ getDbFromContext: mocks.getDbFromContext }));
 vi.mock("../lib/session.server", () => ({ requireAdminUser: mocks.requireAdminUser }));
+vi.mock("../lib/usage-protection.server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../lib/usage-protection.server")>(),
+  consumeUsageLimit: async () => "allowed",
+}));
 vi.mock("../lib/cloudinary.server", async (importOriginal) => ({
   ...await importOriginal<typeof import("../lib/cloudinary.server")>(),
   listCloudinaryMarketingImages: mocks.listCloudinaryMarketingImages,

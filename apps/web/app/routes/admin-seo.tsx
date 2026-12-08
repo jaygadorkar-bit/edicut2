@@ -16,6 +16,7 @@ import { getDbFromContext } from "../lib/db.server";
 import { toPublicAdminUser } from "../lib/admin-public";
 import { requireAdminUser, getAdminSession, commitAdminSession } from "../lib/session.server";
 import { forbiddenMutation, isSameSiteMutation, readMutationForm } from "../lib/mutation-request.server";
+import { consumeUsageLimit } from "../lib/usage-protection.server";
 import { DEFAULT_PUBLIC_SITE_ORIGIN, DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE, SOCIAL_PREVIEW_IMAGE_PATH, applySeoTitleTemplate, getCanonicalUrl, shouldIndexPage } from "../lib/seo";
 import { uploadOgImageToCloudinary } from "../lib/cloudinary.server";
 import { PUBLIC_PAGE_PATHS } from "../lib/public-pages";
@@ -147,14 +148,30 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
 export async function action({ request, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
+  const db = getDbFromContext(context);
+  const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
+  if (!admin.active || admin.role !== "admin") return { feedback: errorFeedback("Admin access is required to change SEO settings.") };
+  const limit = await consumeUsageLimit({
+    request,
+    context,
+    bindingName: "USER_ACTION_LIMITER",
+    key: `admin-seo:${admin.id}`,
+    localLimit: 30,
+    localPeriodSeconds: 60,
+  });
+  if (limit !== "allowed") {
+    return {
+      feedback: errorFeedback(
+        limit === "limited"
+          ? "Too many SEO actions in a short time. Wait a minute and try again."
+          : "Usage protection is temporarily unavailable. Try again shortly.",
+      ),
+    };
+  }
   const contentType = request.headers.get("Content-Type")?.toLowerCase() || "";
   const isMultipart = contentType.startsWith("multipart/form-data");
   const form = await readMutationForm(request, isMultipart ? MAX_SEO_OG_UPLOAD_BYTES : MAX_SEO_ACTION_BYTES);
   if (!form) return { feedback: errorFeedback("The request could not be read or exceeds the SEO upload limit.") };
-
-  const db = getDbFromContext(context);
-  const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
-  if (!admin.active || admin.role !== "admin") return { feedback: errorFeedback("Admin access is required to change SEO settings.") };
   const settingsDb = getSupabaseClient(context) ? null : db;
   const intent = String(form.get("intent") || "");
 

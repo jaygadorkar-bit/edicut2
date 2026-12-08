@@ -4,7 +4,14 @@ import { users } from "@edicut/db/schema";
 import { Form, Link, redirect, useActionData, useFetcher, useLoaderData, useNavigation } from "react-router";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { ConfirmSignOutButton } from "../components/ConfirmSignOutButton";
-import { destroySession, getSession, requireUserId } from "../lib/session.server";
+import {
+  destroyAdminSession,
+  destroySession,
+  getAdminSession,
+  getSession,
+  requireUserId,
+  revokeAuthenticatedSessions,
+} from "../lib/session.server";
 import { getDbFromContext } from "../lib/db.server";
 import { getRoleFeatureAccessSettings } from "../lib/site-settings.server";
 import {
@@ -74,10 +81,16 @@ export async function action({ request, url, context }: ActionFunctionArgs): Pro
   const intent = readText(formData, "intent");
 
   if (intent === "logout") {
-    const session = await getSession(request.headers.get("Cookie"), context);
-    return redirect("/", {
-      headers: { "Set-Cookie": await destroySession(session, context) },
-    });
+    const cookieHeader = request.headers.get("Cookie");
+    const [session, adminSession] = await Promise.all([
+      getSession(cookieHeader, context),
+      getAdminSession(cookieHeader, context),
+    ]);
+    await revokeAuthenticatedSessions(session, adminSession, context);
+    const headers = new Headers();
+    headers.append("Set-Cookie", await destroySession(session, context));
+    headers.append("Set-Cookie", await destroyAdminSession(adminSession, context));
+    return redirect("/", { headers });
   }
 
   if (intent === "save-channel") return redirect(CREATOR_PROFILE_PATH, 307);

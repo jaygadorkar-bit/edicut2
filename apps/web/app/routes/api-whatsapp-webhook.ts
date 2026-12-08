@@ -18,7 +18,7 @@ const inboundText = z.object({
   type: z.literal("text"),
   text: z.object({ body: z.string() }),
 });
-const headers = { "Cache-Control": "no-store" };
+const headers = { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" };
 
 export function loader({ request, context }: LoaderFunctionArgs) {
   const token = getWhatsAppEnv(context).WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() ?? "";

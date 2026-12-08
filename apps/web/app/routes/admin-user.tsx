@@ -3,7 +3,7 @@ import { invalidateAccountSessionsByEmail } from "../lib/account-sessions.server
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import bcrypt from "bcryptjs";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { adminUsers as adminUsersTable, users as usersTable } from "@edicut/db/schema";
 import { getDbFromContext } from "../lib/db.server";
 import { isAdminRole, requireAdminUser } from "../lib/session.server";
@@ -37,6 +37,27 @@ export function headers() {
     "Cache-Control": "no-store",
     "Referrer-Policy": "same-origin",
   };
+}
+
+const ALLOWED_PROFILE_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const RASTER_DATA_IMAGE_PATTERN = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+
+function isValidProfileImageUrl(value: string) {
+  if (RASTER_DATA_IMAGE_PATTERN.test(value)) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+function detectRasterImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38 && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61) return "image/gif";
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+  return null;
 }
 
 function getUserId(params: LoaderFunctionArgs["params"] | ActionFunctionArgs["params"]) {
@@ -158,21 +179,30 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
     if (profileImageUrl && profileImageUrl.length > maxProfileImageLength) {
       return { error: "Profile image data is too large. Upload an image no larger than 1 MB." };
     }
+    if (profileImageUrl && !isValidProfileImageUrl(profileImageUrl)) {
+      return { error: "Profile image URL must use HTTPS or a PNG, JPEG, WebP, or GIF image." };
+    }
 
     if (!isUserRole(role)) {
       return { error: "Choose a valid role." };
     }
 
     if (profileImageFile instanceof File && profileImageFile.size > 0) {
-      if (!profileImageFile.type.startsWith("image/")) {
-        return { error: "Upload an image file for the profile picture." };
+      if (!ALLOWED_PROFILE_IMAGE_MIMES.has(profileImageFile.type)) {
+        return { error: "Upload a PNG, JPEG, WebP, or GIF image for the profile picture." };
       }
 
       if (profileImageFile.size > 1_000_000) {
         return { error: "Profile picture must be 1 MB or smaller." };
       }
 
-      profileImageUrl = `data:${profileImageFile.type};base64,${arrayBufferToBase64(await profileImageFile.arrayBuffer())}`;
+      const buffer = await profileImageFile.arrayBuffer();
+      const detectedMime = detectRasterImageMime(new Uint8Array(buffer));
+      if (!detectedMime || !ALLOWED_PROFILE_IMAGE_MIMES.has(detectedMime)) {
+        return { error: "Upload a valid PNG, JPEG, WebP, or GIF image for the profile picture." };
+      }
+
+      profileImageUrl = `data:${detectedMime};base64,${arrayBufferToBase64(buffer)}`;
     }
 
     try {
@@ -250,15 +280,24 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
       });
       if (!targetUser) return { error: "This account could not be found." };
 
-      if (targetUser.email.trim().toLowerCase() === adminUser.email.trim().toLowerCase()) {
+      const targetEmail = targetUser.email.trim().toLowerCase();
+      if (targetEmail === adminUser.email.trim().toLowerCase()) {
         return { error: "Use your admin account settings and current password to change your own password." };
+      }
+
+      const matchingAdmin = await db.query.adminUsers.findFirst({
+        columns: { id: true },
+        where: sql`lower(trim(${adminUsersTable.email})) = ${targetEmail}`,
+      });
+      if (matchingAdmin) {
+        return { error: "This email belongs to an administrator account. Manage its password from admin staff settings." };
       }
 
       await updateSupabaseUserPasswordByEmail(context, targetUser.email, password, userId);
       await db
         .update(usersTable)
         .set({
-          passwordHash: bcrypt.hashSync(password, 10),
+          passwordHash: bcrypt.hashSync(password, 12),
           updatedAt: new Date(),
         })
         .where(eq(usersTable.id, userId));

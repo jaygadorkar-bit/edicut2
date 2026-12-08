@@ -261,14 +261,37 @@ export async function verifyGoogleDriveFile(id: string, bytes: number, mime: str
   if (!response.ok || file.id !== id || file.mimeType !== mime || Number(file.size) !== bytes || file.trashed === true)
     throw new Response("Google Drive could not confirm the uploaded file. Try again.", { status: 502 });
 }
+function safeGoogleDownloadRedirectUrl(value: string) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && !url.username && !url.password &&
+      (host === "google.com" || host.endsWith(".google.com") || host === "googleapis.com" || host.endsWith(".googleapis.com") || host === "googleusercontent.com" || host.endsWith(".googleusercontent.com"))
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 export async function downloadGoogleDriveFile(id: string, token: string, range?: string | null, signal?: AbortSignal) {
   if (!safeGoogleDriveFileId(id)) throw new Response("Attachment unavailable.", { status: 404 });
   if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) throw new Response("Unsupported attachment range.", { status: 416 });
+  const endpoint = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`;
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   if (range) headers.set("Range", range);
-  const response = await fetchWithHeadersTimeout(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, {
-    headers, cache: "no-store", signal,
+  let response = await fetchWithHeadersTimeout(endpoint, {
+    headers, cache: "no-store", redirect: "manual", signal,
   });
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
+    const location = response.headers.get("Location");
+    const target = location ? safeGoogleDownloadRedirectUrl(new URL(location, endpoint).href) : null;
+    if (!target) throw new Response("Attachment download is temporarily unavailable.", { status: 502 });
+    const redirectedHeaders = new Headers();
+    if (range) redirectedHeaders.set("Range", range);
+    response = await fetchWithHeadersTimeout(target, {
+      headers: redirectedHeaders, cache: "no-store", redirect: "follow", signal,
+    });
+  }
   if (response.status === 401) invalidateGoogleDriveAccessToken(token);
   if (!response.ok && response.status !== 416) throw new Response(response.status === 404 ? "Attachment unavailable." : "Attachment download is temporarily unavailable.", { status: response.status === 404 ? 404 : 502 });
   return response;

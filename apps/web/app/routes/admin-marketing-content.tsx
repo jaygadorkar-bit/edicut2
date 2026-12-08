@@ -25,7 +25,7 @@ import {
 import { MARKETING_ASSET_CATEGORIES, type MarketingAssetCategory } from "../lib/marketing-assets";
 import { MARKETING_TEXT_CATEGORIES, marketingTextCategoryLabels, marketingTextMaterialSchema, type MarketingTextCategory } from "../lib/marketing-text-materials";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary";
-import { MAX_MARKETING_UPLOAD_BODY_BYTES } from "../lib/usage-protection.server";
+import { consumeUsageLimit, MAX_MARKETING_UPLOAD_BODY_BYTES } from "../lib/usage-protection.server";
 import "../styles/admin-marketing-content.css";
 
 const MAX_UPLOAD_COUNT = 8;
@@ -108,7 +108,22 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 export async function action({ request, context }: ActionFunctionArgs) {
   if (!isSameSiteMutation(request)) return forbiddenMutation();
   const db = getDbFromContext(context);
-  await requireAdminUser(request, db, context, new URL(request.url).pathname);
+  const admin = await requireAdminUser(request, db, context, new URL(request.url).pathname);
+  const limit = await consumeUsageLimit({
+    request,
+    context,
+    bindingName: "USER_ACTION_LIMITER",
+    key: `admin-marketing-content:${admin.id}`,
+    localLimit: 30,
+    localPeriodSeconds: 60,
+  });
+  if (limit !== "allowed") {
+    return {
+      error: limit === "limited"
+        ? "Too many marketing library requests. Wait a minute and try again."
+        : "Usage protection is temporarily unavailable. Try again shortly.",
+    };
+  }
   const form = await readMutationForm(request, MAX_FORM_BYTES);
   if (!form) return { error: "The request was too large or could not be read. Choose fewer or smaller files and retry." };
 
@@ -150,7 +165,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
       return { success: "Marketing video uploaded.", uploadedVideoId: asset.public_id, intent };
     } catch (error) {
       console.error("Marketing video upload failed:", error);
-      return { error: error instanceof Error ? error.message : "Marketing video upload failed." };
+      return { error: "Marketing video upload failed. Check the file format and size and try again." };
     }
   }
 

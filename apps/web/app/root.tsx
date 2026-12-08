@@ -243,7 +243,6 @@ async function loadRoot({
       ? getRequestReference(request.headers.get("cf-ray"))
       : null,
     appUrl,
-    nodeApiBaseUrl: env.NODE_API_BASE_URL ?? "http://localhost:8787/api/node",
     isSignedIn: Boolean(userId),
     isAdminSignedIn,
     signOutCsrfToken,

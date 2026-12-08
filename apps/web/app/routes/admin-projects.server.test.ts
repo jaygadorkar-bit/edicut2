@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   loadReviewEditorOptions: vi.fn(),
   loadReviewManagerOptions: vi.fn(),
   loadReviewTeamSummaries: vi.fn(),
+  loadTrashedProjectCount: vi.fn(async () => 0),
   loadProjectSourceUploadDetails: vi.fn(),
   loadActivePurchasesByOwners: vi.fn(),
   loadAssignedSubscriptionsByProjects: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("../lib/project-review.server", async (importOriginal) => ({
   loadReviewEditorOptions: mocks.loadReviewEditorOptions,
   loadReviewManagerOptions: mocks.loadReviewManagerOptions,
   loadReviewTeamSummaries: mocks.loadReviewTeamSummaries,
+  loadTrashedProjectCount: mocks.loadTrashedProjectCount,
 }));
 vi.mock("../lib/project-source-uploads.server", () => ({
   loadProjectSourceUploadDetails: mocks.loadProjectSourceUploadDetails,
@@ -75,6 +77,7 @@ beforeEach(() => {
   mocks.loadReviewEditorOptions.mockResolvedValue([]);
   mocks.loadReviewManagerOptions.mockResolvedValue([]);
   mocks.loadReviewTeamSummaries.mockResolvedValue({});
+  mocks.loadTrashedProjectCount.mockResolvedValue(0);
   mocks.loadProjectSourceUploadDetails.mockResolvedValue({ uploads: [], audits: [] });
   mocks.loadActivePurchasesByOwners.mockResolvedValue({});
   mocks.loadAssignedSubscriptionsByProjects.mockResolvedValue({});
@@ -130,6 +133,7 @@ describe("admin projects pagination & mark-as-read receipts", () => {
         reviews: 4,
         delivered: 3,
         unassigned: 2,
+        trashed: 0,
       });
     },
   );

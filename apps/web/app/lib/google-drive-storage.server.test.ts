@@ -15,6 +15,7 @@ import {
   beginGoogleDriveUpload,
   completeGoogleDriveConnection,
   decryptGoogleDriveSecret,
+  downloadGoogleDriveFile,
   encryptGoogleDriveSecret,
   getGoogleDriveStorageQuota,
   GOOGLE_DRIVE_SCOPE,
@@ -258,5 +259,35 @@ describe("Google Drive storage boundaries", () => {
     const response = await completeGoogleDriveConnection(new Request(`https://edicut.test/api/auth/callback/drive?state=${state}&code=fixture`, { headers: { Cookie: started.headers.get("Set-Cookie")!.split(";")[0] } }), context, { execute } as unknown as DatabaseClient);
     expect(await response.text()).toContain("drive=account");
     expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("strips Authorization when following valid Google download redirects and rejects off-domain redirects", async () => {
+    const calls: Array<{ url: string; auth: string | null }> = [];
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      calls.push({ url, auth: headers.get("Authorization") });
+      if (url.includes("googleapis.com/drive/v3/files/good_file_123")) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://doc-01.googleusercontent.com/download/blob" },
+        });
+      }
+      if (url.includes("googleusercontent.com")) {
+        return new Response("ok", { status: 200 });
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://evil.example/steal" },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    const okRes = await downloadGoogleDriveFile("good_file_123", "secret-token");
+    expect(okRes.status).toBe(200);
+    expect(calls[0]?.auth).toBe("Bearer secret-token");
+    expect(calls[1]?.auth).toBeNull();
+
+    await expect(downloadGoogleDriveFile("evil_file_123", "secret-token")).rejects.toMatchObject({ status: 502 });
   });
 });

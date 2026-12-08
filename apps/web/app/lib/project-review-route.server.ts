@@ -112,7 +112,7 @@ export async function projectReviewLoader(
       }
       if (isDownload && mediaResponse.ok) {
         const ext = media.mime.includes("webm") ? "webm" : media.mime.includes("quicktime") ? "mov" : "mp4";
-        const baseName = (media.title || "edicut-video").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "edicut-video";
+        const baseName = (media.title || "edicut-video").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^[.-]+|[.-]+$/g, "").slice(0, 80) || "edicut-video";
         const fileName = baseName.toLowerCase().endsWith(`.${ext}`) ? baseName : `${baseName}.${ext}`;
         const headers = new Headers(mediaResponse.headers);
         headers.set("Content-Disposition", `attachment; filename="${fileName}"`);

@@ -151,7 +151,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
       return { error: "User with this email already exists.", intent };
     }
 
-    const salt = bcrypt.genSaltSync(10);
+    const salt = bcrypt.genSaltSync(12);
     const passwordHash = bcrypt.hashSync(password, salt);
 
     const [user] = await db.insert(users).values({
