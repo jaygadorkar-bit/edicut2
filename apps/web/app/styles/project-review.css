@@ -146,14 +146,14 @@
   background: #eef0f9;
 }
 .review-button--primary {
-  background: var(--review-purple);
-  border-color: var(--review-purple);
-  color: var(--project-white);
-  box-shadow: var(--project-action-shadow);
+  background: var(--review-purple, #6246ea);
+  border-color: var(--review-purple, #6246ea);
+  color: var(--project-white, #ffffff);
+  box-shadow: var(--project-action-shadow, 0 8px 18px rgba(98, 70, 234, 0.22));
 }
 .review-button--primary:hover {
-  background: var(--project-action-hover);
-  color: white;
+  background: var(--project-action-hover, #4f35ce);
+  color: #ffffff;
 }
 .review-button--compact {
   min-height: 34px;
