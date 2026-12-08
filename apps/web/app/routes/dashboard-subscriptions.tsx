@@ -98,9 +98,9 @@ export default function SubscriptionsRoute() {
   return <WorkspaceShell title="Subscriptions" navItems={clientNavigation(features, user.role)}
     account={{ name: user.name || user.email, detail: user.email, imageUrl: user.profileImageUrl }} mobileMenu navigationFeedback hideHeaderTitle profileTo={features.includes("settings") ? "/dashboard/profile" : null} profileNavAtBottom settingsTo={features.includes("settings") ? "/dashboard/settings" : null} startProjectTo={canStartProject ? "/dashboard/projects#new-project" : null} notificationsTo={reviewsEnabled ? "/dashboard/reviews" : null}
     accountAction={<ConfirmSignOutButton buttonClassName="neo-workspace__signout-trigger"><span className="material-symbols-outlined" aria-hidden="true">logout</span></ConfirmSignOutButton>}>
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div><h2 className="site-section-title">Subscriptions</h2><p className="mt-2 max-w-xl text-sm text-slate-600">Review your subscriptions and package selections, including their payment status. Issued payment requests stay attached to their orders until paid or canceled.</p></div>
-      <Link to="/pricing" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Choose a package</Link>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <h2 className="site-section-title">Subscriptions</h2>
+      <Link to="/pricing" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">View packages</Link>
     </div>
     {result ? <p role={result.error ? "alert" : "status"} className={`mb-5 rounded-xl p-4 text-sm ${result.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{result.error || result.success}</p> : null}
     {eventId ? <p className="mb-4 text-sm text-slate-600">Showing the selected purchase. <Link to="/dashboard/subscriptions" className="underline">View all purchases</Link></p> : null}
