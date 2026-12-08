@@ -122,7 +122,7 @@ async function readJsonResponse(response: Response) {
 async function apiRequest(config: NickyConfig, path: string, init: RequestInit = {}, fetcher: Fetcher = fetch) {
   const response = await fetcher(new URL(path, NICKY_API), {
     ...init,
-    redirect: "error",
+    redirect: "manual",
     headers: {
       Accept: "application/json",
       "User-Agent": "EdiCut/1.0 (+https://edicut.com)",

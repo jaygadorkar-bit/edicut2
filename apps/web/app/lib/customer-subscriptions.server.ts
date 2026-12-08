@@ -16,6 +16,8 @@ export type SubscriptionInput = Pick<typeof subscriptions.$inferInsert, "ownerId
   purchaseType: "single" | "monthly";
 };
 const visible = isNull(subscriptions.deletedAt);
+const NICKY_GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const NICKY_ASSET_ID_PATTERN = /^[a-z0-9._-]{1,64}$/iu;
 const baseSubscriptions = pgTable("customer_subscriptions", customerSubscriptionBaseColumns());
 
 // Postgres resolves all named columns before running a query. Reading the
@@ -107,7 +109,7 @@ export async function getUnpaidSubscriptionForPackage(db: DatabaseClient, ownerI
 }
 
 export async function getUnpaidSubscriptionByNickyRequestId(db: DatabaseClient, requestId: string) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)) return null;
+  if (!NICKY_GUID_PATTERN.test(requestId)) return null;
   const [record] = await db.select().from(subscriptions).where(and(
     eq(subscriptions.nickyPaymentRequestId, requestId), eq(subscriptions.paymentProvider, "nicky"),
     eq(subscriptions.status, "unpaid"), visible,
@@ -199,8 +201,8 @@ export async function saveNickyPaymentRequest(db: DatabaseClient, input: {
   paymentUrl: string;
 }) {
   const { id, claimedAt, amountCents, requestId, requestShortId, assetId, paymentUrl } = input;
-  if (!isWorkspaceRecordId(id) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)
-    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !/^[a-z0-9_-]{1,64}$/iu.test(assetId)
+  if (!isWorkspaceRecordId(id) || !NICKY_GUID_PATTERN.test(requestId)
+    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !NICKY_ASSET_ID_PATTERN.test(assetId)
     || !Number.isSafeInteger(amountCents) || amountCents < 1 || !isNickyPaymentUrl(paymentUrl)) return false;
   const result = await db.update(subscriptions).set({
     nickyPaymentRequestId: requestId,
@@ -492,8 +494,8 @@ export async function markSubscriptionPaidByNicky(db: DatabaseClient, input: {
   amountCents: number;
 }) {
   const { id, requestId, requestShortId, assetId, amountCents } = input;
-  if (!isWorkspaceRecordId(id) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId)
-    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !/^[a-z0-9_-]{1,64}$/iu.test(assetId)
+  if (!isWorkspaceRecordId(id) || !NICKY_GUID_PATTERN.test(requestId)
+    || !/^[a-z0-9]{3,32}$/iu.test(requestShortId) || !NICKY_ASSET_ID_PATTERN.test(assetId)
     || !Number.isSafeInteger(amountCents) || amountCents < 1) return false;
   const [record] = await db.select().from(subscriptions).where(and(
     eq(subscriptions.id, id), eq(subscriptions.status, "unpaid"), visible,

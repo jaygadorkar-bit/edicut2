@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { SQL } from "drizzle-orm";
-import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionByNickyRequestId, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionPaidByNicky, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
+import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionByNickyRequestId, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionPaidByNicky, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveNickyPaymentRequest, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
 import { CHECKOUT_COUNTRIES, countryName, resolveCountryCode, validateCheckoutContact } from "./checkout-contact";
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -123,9 +123,19 @@ describe("subscription persistence protections", () => {
   });
   it("looks up webhook requests only by a valid Nicky ID and unpaid visible order", async () => {
     const { db, chain } = fakeDb([], [{ id }]);
-    expect(await getUnpaidSubscriptionByNickyRequestId(db, "9d4d98aa-f971-4d85-9f21-2b4b2fb99360")).toEqual({ id });
+    expect(await getUnpaidSubscriptionByNickyRequestId(db, "61a15a3f-543f-4686-da4e-08df5501336d")).toEqual({ id });
     expect(query(chain.where.mock.calls[0][0]).sql).toContain('"payment_provider" =');
     expect(query(chain.where.mock.calls[0][0]).sql).toContain('"deleted_at" is null');
+    const { db: saveDb } = fakeDb([{ id }]);
+    expect(await saveNickyPaymentRequest(saveDb, {
+      id,
+      claimedAt: new Date(updatedAt),
+      amountCents: 2000,
+      requestId: "61a15a3f-543f-4686-da4e-08df5501336d",
+      requestShortId: "9LUWK8",
+      assetId: "USD.USD",
+      paymentUrl: "https://pay.nicky.me/payment-order/66SA4?paymentId=9LUWK8",
+    })).toBe(true);
     const { db: invalidDb, raw } = fakeDb();
     expect(await getUnpaidSubscriptionByNickyRequestId(invalidDb, "invalid")).toBeNull();
     expect(raw.select).not.toHaveBeenCalled();
@@ -145,19 +155,19 @@ describe("subscription persistence protections", () => {
     expect(compiled.sql).not.toContain("payment_provider");
   });
   it("marks only the matching Nicky payment request and amount as paid", async () => {
-    const requestId = "9d4d98aa-f971-4d85-9f21-2b4b2fb99360";
+    const requestId = "61a15a3f-543f-4686-da4e-08df5501336d";
     const { db, chain } = fakeDb([{ id }], [{ id, couponCode: null }]);
     expect(await markSubscriptionPaidByNicky(db, {
-      id, requestId, requestShortId: "A1bc23", assetId: "usd-fiat", amountCents: 314900,
+      id, requestId, requestShortId: "9LUWK8", assetId: "USD.USD", amountCents: 314900,
     })).toBe(true);
     expect(chain.set.mock.calls[0][0]).toMatchObject({ status: "paid", paidBy: null, paidAt: expect.any(Date) });
     const guard = query(chain.where.mock.calls[1][0]);
     expect(guard.params).toContain(requestId);
-    expect(guard.params).toContain("A1bc23");
-    expect(guard.params).toContain("usd-fiat");
+    expect(guard.params).toContain("9LUWK8");
+    expect(guard.params).toContain("USD.USD");
     expect(guard.params).toContain(314900);
     expect(await markSubscriptionPaidByNicky(db, {
-      id, requestId, requestShortId: "!", assetId: "usd-fiat", amountCents: 314900,
+      id, requestId, requestShortId: "!", assetId: "USD.USD", amountCents: 314900,
     })).toBe(false);
   });
   it("rejects invalid timestamps and already paid/deleted/stale records", async () => {

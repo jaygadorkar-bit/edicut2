@@ -162,6 +162,13 @@ describe("Nicky payment integration", () => {
       customerName: "Test", customerEmail: "customer@example.test", packageSlug: "creator-pro", fetcher,
     });
     expect(created.id).toBe(sequentialGuid);
+    expect(fetcher.mock.calls[0][1]?.redirect).toBe("manual");
     expect(getNickyWebhookRequestId(JSON.stringify({ webHookType: "PaymentRequest_StatusChanged", itemId: sequentialGuid }))).toBe(sequentialGuid);
+
+    const redirected = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: "https://attacker.test" } }));
+    await expect(createNickyPaymentRequest({
+      config, orderId, amountCents: 314900, packageName: "Creator Pro",
+      customerName: "Test", customerEmail: "customer@example.test", packageSlug: "creator-pro", fetcher: redirected,
+    })).rejects.toThrow(/302/u);
   });
 });
