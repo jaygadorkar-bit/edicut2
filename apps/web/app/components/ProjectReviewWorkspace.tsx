@@ -11,6 +11,7 @@ import {
   History,
   Lock,
   MessageSquare,
+  Paperclip,
   Plus,
   Trash2,
   Upload,
@@ -146,6 +147,9 @@ export function ProjectReviewWorkspace({
   onVersion,
   onSourceUploadChange,
   backTo = "/dashboard/projects",
+  uploadOpen: controlledUploadOpen,
+  onUploadOpenChange,
+  hideHeaderUploadButton = false,
 }: {
   data: ReviewData & { selectedVersionId: string | null };
   mediaUrl: (versionId: string) => string;
@@ -153,6 +157,9 @@ export function ProjectReviewWorkspace({
   onVersion: (versionId: string) => void;
   onSourceUploadChange?: () => Promise<void> | void;
   backTo?: string;
+  uploadOpen?: boolean;
+  onUploadOpenChange?: (open: boolean) => void;
+  hideHeaderUploadButton?: boolean;
 }) {
   const { project, versions, comments, canUpload, canAssign, ready, actor } =
     data;
@@ -161,8 +168,13 @@ export function ProjectReviewWorkspace({
   const [tab, setTab] = useState("review"),
     [reviewPane, setReviewPane] = useState<"messages" | "files">("messages"),
     [messageScope, setMessageScope] = useState<"version" | "project">("version"),
-    [uploadOpen, setUploadOpen] = useState(false),
+    [internalUploadOpen, setInternalUploadOpen] = useState(false),
     [busy, setBusy] = useState(false);
+  const uploadOpen = controlledUploadOpen ?? internalUploadOpen;
+  const setUploadOpen = useCallback((open: boolean) => {
+    onUploadOpenChange?.(open);
+    if (controlledUploadOpen === undefined) setInternalUploadOpen(open);
+  }, [controlledUploadOpen, onUploadOpenChange]);
   const [result, setResult] = useState<ReviewResult | null>(null),
     [anchor, setAnchor] = useState<number | null>(null),
     [rangeEnd, setRangeEnd] = useState<number | null>(null),
@@ -244,7 +256,7 @@ export function ProjectReviewWorkspace({
         else chooseSourceFiles();
       }}
     >
-      <Plus size={18} aria-hidden="true" />
+      <Paperclip size={18} aria-hidden="true" />
     </button>
   ) : null;
   const orderedProjectFiles = useMemo(() => {
@@ -803,17 +815,17 @@ export function ProjectReviewWorkspace({
               </button>
             ))}
           </nav>
-          {canUpload ? (
+          {canUpload && !hideHeaderUploadButton ? (
             <button
               type="button"
-              className="review-button review-button--primary"
+              className="review-button review-button--primary review-button--compact"
               disabled={!ready || busy}
               onClick={() => {
                 setUploadOpen(true);
                 player.current?.pause();
               }}
             >
-              <Upload size={17} />
+              <Upload size={14} aria-hidden="true" />
               Upload version
             </button>
           ) : null}

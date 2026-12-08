@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import {
   useLoaderData,
   useLocation,
@@ -27,6 +28,7 @@ export function ProjectReviewPage({ admin = false }: { admin?: boolean }) {
     revalidator = useRevalidator();
   const location = useLocation(),
     saving = useRef(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const path = `${admin ? "/site/node-logmin" : "/dashboard"}/projects/${data.project.id}`;
   const api = `/api/project-reviews/${data.project.id}${admin ? "?scope=admin" : ""}`;
   useEffect(() => {
@@ -45,11 +47,25 @@ export function ProjectReviewPage({ admin = false }: { admin?: boolean }) {
         void revalidator.revalidate();
     });
   }, [revalidator]);
+  const headerUploadAction = data.canUpload ? (
+    <button
+      type="button"
+      className="review-button review-button--primary review-button--compact"
+      disabled={!data.ready}
+      onClick={() => setUploadOpen(true)}
+    >
+      <Upload size={14} aria-hidden="true" />
+      Upload version
+    </button>
+  ) : null;
   const content = (
     <ProjectReviewWorkspace
       key={data.selectedVersionId ?? "empty"}
       data={data}
       backTo={admin ? "/site/node-logmin/projects" : "/dashboard/projects"}
+      uploadOpen={uploadOpen}
+      onUploadOpenChange={setUploadOpen}
+      hideHeaderUploadButton
       mediaUrl={(id) =>
         `${api}${admin ? "&" : "?"}media=${encodeURIComponent(id)}`
       }
@@ -88,6 +104,7 @@ export function ProjectReviewPage({ admin = false }: { admin?: boolean }) {
         title="Project review"
         activeTab="projects"
         account={{ name: data.actor.name, detail: "Administrator" }}
+        headerLeadingActions={headerUploadAction}
       >
         {content}
       </AdminPanelShell>
@@ -115,6 +132,7 @@ export function ProjectReviewPage({ admin = false }: { admin?: boolean }) {
       notificationsTo={
         features.includes("reviews") ? "/dashboard/reviews" : null
       }
+      headerLeadingActions={headerUploadAction}
     >
       {content}
     </WorkspaceShell>

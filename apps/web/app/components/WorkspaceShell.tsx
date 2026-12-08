@@ -37,6 +37,7 @@ type WorkspaceShellProps = {
   };
   accountAction?: ReactNode;
   headerActions?: ReactNode;
+  headerLeadingActions?: ReactNode;
   mobileMenu?: boolean;
   mobileBottomNav?: boolean;
   navigationFeedback?: boolean;
@@ -68,6 +69,7 @@ export function WorkspaceShell({
   account,
   accountAction,
   headerActions,
+  headerLeadingActions,
   mobileMenu = false,
   mobileBottomNav,
   navigationFeedback = false,
@@ -335,6 +337,7 @@ export function WorkspaceShell({
               </div>
             )}
             <div className="neo-workspace__header-actions flex shrink-0 items-center gap-2 sm:gap-3">
+              {headerLeadingActions}
               {settingsTarget ? (
                 <Link to={settingsTarget} className="neo-workspace__icon-button" aria-label="Settings" title="Settings">
                   <span className="material-symbols-outlined text-[19px]">settings</span>

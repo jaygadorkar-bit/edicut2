@@ -48,13 +48,14 @@ type AdminPanelShellProps = {
   pendingOrderCount?: number;
   pendingProjectCount?: number;
   headerActions?: ReactNode;
+  headerLeadingActions?: ReactNode;
   notificationCount?: number;
   navigationPanel?: WorkspaceNavigationPanel;
   conversationTo?: string;
   children: ReactNode;
 };
 
-export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount, pendingOrderCount, pendingProjectCount, headerActions, notificationCount = 0, navigationPanel, conversationTo, children }: AdminPanelShellProps) {
+export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount, pendingOrderCount, pendingProjectCount, headerActions, headerLeadingActions, notificationCount = 0, navigationPanel, conversationTo, children }: AdminPanelShellProps) {
   const rootData = useRouteLoaderData("root") as { unreadEnquiryCount?: number; pendingOrderCount?: number; pendingProjectCount?: number; adminProfile?: { email: string; imageUrl: string } | null } | undefined;
   const profileImageUrl = rootData?.adminProfile?.email.trim().toLowerCase() === account.detail.trim().toLowerCase()
     ? rootData.adminProfile.imageUrl : null;
@@ -113,6 +114,7 @@ export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount,
         </ConfirmSignOutButton>
       )}
       headerActions={headerActions}
+      headerLeadingActions={headerLeadingActions}
     >
       <span className="sr-only" role="status" aria-atomic="true">{`${counts.unreadEnquiryCount} unread enquiries. ${counts.availableUpdateCount} ${counts.availableUpdateCount === 1 ? "software update" : "software updates"} available.`}</span>
       {children}

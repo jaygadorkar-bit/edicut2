@@ -233,4 +233,32 @@ describe("proofing workspace", () => {
     expect(html).toContain("?voice=revision");
     expect(html).toContain("Voice instruction from Client");
   });
+  it("uses an attachment paperclip icon for project files and allows hiding the inline Upload version button", () => {
+    const withFilesHtml = render({
+      ...base,
+      canUpload: true,
+      sourceUploadAllowed: true,
+    } as ReviewData & { selectedVersionId: string | null });
+    expect(withFilesHtml).toContain('aria-label="Upload project files"');
+    expect(withFilesHtml).toContain("lucide-paperclip");
+    expect(withFilesHtml).toContain("review-button--compact");
+    expect(withFilesHtml).toContain("Upload version");
+
+    const hiddenRouter = createMemoryRouter([
+      {
+        path: "/",
+        element: (
+          <ProjectReviewWorkspace
+            data={{ ...base, canUpload: true }}
+            mediaUrl={(id) => `/api/project-reviews/project?media=${id}`}
+            onAction={async () => ({ success: "Saved" })}
+            onVersion={() => {}}
+            hideHeaderUploadButton
+          />
+        ),
+      },
+    ]);
+    const hiddenHtml = renderToStaticMarkup(createElement(RouterProvider, { router: hiddenRouter }));
+    expect(hiddenHtml).not.toContain("Upload version");
+  });
 });
