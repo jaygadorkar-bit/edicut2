@@ -885,11 +885,16 @@ export async function loadAssignedProjects(
     const pageCount = Math.max(1, Math.ceil(count / safePageSize)),
       page = Math.min(Math.max(1, requestedPage), pageCount);
     const columns = includeBrief
-      ? projectColumns
-      : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt", p.deleted_at AS "deletedAt"`;
+      ? actor.admin
+        ? sql`${projectColumns}, owner.email AS "ownerEmail"`
+        : projectColumns
+      : actor.admin
+        ? sql`p.id, p.owner_id AS "ownerId", owner.email AS "ownerEmail", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt", p.deleted_at AS "deletedAt"`
+        : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt", p.deleted_at AS "deletedAt"`;
+    const ownerJoin = actor.admin ? sql` LEFT JOIN users owner ON owner.id = p.owner_id` : sql``;
     const projects = reviewRows<ReviewProject>(
       await db.execute(
-        sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY ${isTrashView ? sql`p.deleted_at DESC, ` : sql``}p.updated_at DESC LIMIT ${safePageSize} OFFSET ${(page - 1) * safePageSize}`,
+        sql`SELECT ${columns} FROM workspace_projects p${ownerJoin} WHERE ${filter} ORDER BY ${isTrashView ? sql`p.deleted_at DESC, ` : sql``}p.updated_at DESC LIMIT ${safePageSize} OFFSET ${(page - 1) * safePageSize}`,
       ),
     );
     return { projects, count, page, pageCount, pageSize: safePageSize };

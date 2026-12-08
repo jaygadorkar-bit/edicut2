@@ -274,6 +274,7 @@ export function ProjectLibrary({
                         </h3>
                         <p className="project-card__creator">
                           {project.channelName}
+                          {project.ownerEmail ? <span>{project.ownerEmail}</span> : null}
                           {project.packageSlug ? <span>{formatAssignedPackageLabel(project.packageSlug)}</span> : null}
                           {runtime ? <span>{runtime}</span> : null}
                           {project.deadline ? (

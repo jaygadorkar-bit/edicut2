@@ -71,6 +71,7 @@ export type ReviewComment = {
 export type ReviewProject = {
   id: string;
   ownerId: string;
+  ownerEmail?: string | null;
   title: string;
   channelName: string;
   packageSlug?: string | null;
