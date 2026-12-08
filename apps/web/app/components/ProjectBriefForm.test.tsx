@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
-import { BRIEF_STEPS, briefErrorStep, ProjectBriefForm } from "./ProjectBriefForm";
+import { BRIEF_STEPS, CREATOR_PROFILE_STEP, briefErrorStep, ProjectBriefForm } from "./ProjectBriefForm";
 import type { ClientPurchase } from "../lib/client-workspace.server";
 
 const purchase: ClientPurchase = { id: "paid", name: "Creator", slug: "creator", type: "monthly", granted: 120, used: 0, remaining: 120, paidAt: "2026-10-01", expiresAt: "2026-11-01", active: true };
@@ -32,5 +32,28 @@ describe("project brief steps", () => {
     const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
     expect(html).toContain("Finished length (seconds)");
     expect(html).toContain('name="finishedLengthUnit" value="seconds"');
+  });
+  it("shows the optional 4th Creator profile step only when the profile has not been answered yet", () => {
+    CREATOR_PROFILE_STEP.fields.forEach((field) => {
+      expect(briefErrorStep({ [field]: "Invalid" }, true)).toBe(3);
+    });
+    const withoutProfile = createMemoryRouter([{
+      path: "/",
+      element: <ProjectBriefForm purchases={[purchase]} token="fresh-token" hasProfile={false} />,
+    }]);
+    const htmlWithout = renderToStaticMarkup(createElement(RouterProvider, { router: withoutProfile }));
+    expect(htmlWithout).toContain("Creator profile");
+    expect(htmlWithout).toContain('name="channelName"');
+    expect(htmlWithout).toContain('name="platform"');
+    expect(htmlWithout).toContain('name="channelUrl"');
+    expect(htmlWithout).toContain('name="brandUrl"');
+
+    const withProfile = createMemoryRouter([{
+      path: "/",
+      element: <ProjectBriefForm purchases={[purchase]} token="fresh-token" hasProfile={true} />,
+    }]);
+    const htmlWith = renderToStaticMarkup(createElement(RouterProvider, { router: withProfile }));
+    expect(htmlWith).not.toContain('name="channelName"');
+    expect(htmlWith).not.toContain('name="brandUrl"');
   });
 });

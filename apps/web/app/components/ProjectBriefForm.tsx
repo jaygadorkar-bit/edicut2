@@ -2,7 +2,14 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { ArrowLeft, ArrowRight, Check, HardDrive, Lock, Trash2, Upload } from "lucide-react";
 import { Form } from "react-router";
 import { FormSelect, type FormSelectOption } from "./FormSelect";
-import { DELIVERY_SPEED_OPTIONS, PROJECT_TYPE_OPTIONS, validateProjectBrief } from "../lib/client-intake";
+import {
+  CREATOR_PLATFORM_OPTIONS,
+  CREATOR_PROFILE_TEXT_FIELDS,
+  DELIVERY_SPEED_OPTIONS,
+  PROJECT_TYPE_OPTIONS,
+  validateCreatorProfile,
+  validateProjectBrief,
+} from "../lib/client-intake";
 import type { ClientPurchase } from "../lib/client-workspace.server";
 import { formatProjectUploadBytes, PROJECT_SOURCE_ACCEPT } from "../lib/project-source-uploads";
 import { deleteProjectSourceFileFromDrive, uploadProjectSourceFileToDrive, type CompletedSourceUpload } from "../lib/project-source-upload-client";
@@ -14,8 +21,16 @@ export const BRIEF_STEPS = [
   { title: "Footage & editing", description: "Share your files and tell your editor how you want the video to feel.", fields: ["footageUrl", "instructions", "scriptUrl", "referenceUrl"] },
   { title: "Delivery", description: "Choose how you want your finished video delivered.", fields: ["aspectRatio", "resolution", "captions", "deadline", "subscriptionId", "packageSlug"] },
 ] as const;
-export function briefErrorStep(errors: Record<string, string>) {
-  return Math.max(0, BRIEF_STEPS.findIndex(step => step.fields.some(field => field in errors)));
+export const CREATOR_PROFILE_STEP = {
+  title: "Creator profile",
+  description: "Optional — saved to your creator profile so we won’t ask again.",
+  fields: ["channelName", "platform", "channelUrl", "brandUrl"],
+} as const;
+export function getBriefSteps(includeCreatorProfile = false) {
+  return includeCreatorProfile ? [...BRIEF_STEPS, CREATOR_PROFILE_STEP] : [...BRIEF_STEPS];
+}
+export function briefErrorStep(errors: Record<string, string>, includeCreatorProfile = false) {
+  return Math.max(0, getBriefSteps(includeCreatorProfile).findIndex(step => step.fields.some(field => field in errors)));
 }
 export function creditLabel(purchase: ClientPurchase) {
   return purchase.type === "monthly" ? `${purchase.remaining / 60} editing hours available` : `${purchase.remaining} video credit available`;
@@ -23,6 +38,9 @@ export function creditLabel(purchase: ClientPurchase) {
 
 export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_PACKAGES, token, result, minimumDeliveryDate: _minimumDeliveryDate, hasProfile = false, driveConnected = true }: { purchases: ClientPurchase[]; packages?: EditingPackage[]; token: string; result?: BriefResult; minimumDeliveryDate?: string; hasProfile?: boolean; driveConnected?: boolean }) {
   const hasBalance = purchases.length > 0;
+  const showCreatorProfileStep = !hasProfile;
+  const steps = getBriefSteps(showCreatorProfileStep);
+  const lastStep = steps.length - 1;
   const [values, setValues] = useState<Record<string, string>>(() => {
     const saved = result?.values ?? {};
     const selectedPurchase = hasBalance
@@ -39,7 +57,7 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
       ...(activeSlug === SHORT_FORM_PACKAGE_SLUG ? { aspectRatio: "9:16" } : {}),
     };
   });
-  const [step, setStep] = useState(() => briefErrorStep(result?.errors ?? {}));
+  const [step, setStep] = useState(() => briefErrorStep(result?.errors ?? {}, !hasProfile));
   const [visited, setVisited] = useState(step);
   const [enhanced, setEnhanced] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>(result?.errors ?? {});
@@ -63,7 +81,7 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
     setSubmitting(false);
     if (result.values) setValues(current => ({ ...current, ...result.values }));
     setErrors(result.errors ?? {});
-    if (result.errors) setStep(briefErrorStep(result.errors));
+    if (result.errors) setStep(briefErrorStep(result.errors, showCreatorProfileStep));
     focusTarget.current = "summary";
   }, [result]);
   useEffect(() => {
@@ -119,6 +137,15 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
     uploadedFiles.forEach(file => form.append("uploadedFileIds", file.uploadId));
     form.set("finishedLengthUnit", isReel ? "seconds" : "minutes");
     const nextErrors = { ...validateProjectBrief(form).errors };
+    if (showCreatorProfileStep) {
+      const profileForm = new FormData();
+      for (const key of CREATOR_PROFILE_STEP.fields) {
+        const val = (values[key] ?? "").trim();
+        if (val) profileForm.set(key, val);
+      }
+      const profileValidation = validateCreatorProfile(profileForm);
+      if (profileValidation.errors) Object.assign(nextErrors, profileValidation.errors);
+    }
     const finishedSeconds = isReel ? Number(values.finishedMinutes) : Number(values.finishedMinutes) * 60;
     if (activeSlug === SHORT_FORM_PACKAGE_SLUG && finishedSeconds > 60) {
       nextErrors.finishedMinutes = "This short-form package allows up to 60 seconds of finished video.";
@@ -133,19 +160,19 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
   }
   function advance() {
     const all = validate();
-    const current = Object.fromEntries(Object.entries(all).filter(([field]) => (BRIEF_STEPS[step].fields as readonly string[]).includes(field)));
+    const current = Object.fromEntries(Object.entries(all).filter(([field]) => (steps[step].fields as readonly string[]).includes(field)));
     setErrors(current);
     if (Object.keys(current).length) { focusTarget.current = "summary"; return; }
     move(step + 1);
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     if (submitting) { event.preventDefault(); return; }
-    if (enhanced && step < 2) { event.preventDefault(); advance(); return; }
+    if (enhanced && step < lastStep) { event.preventDefault(); advance(); return; }
     const all = validate();
     setErrors(all);
     if (Object.keys(all).length) {
       event.preventDefault();
-      setStep(briefErrorStep(all));
+      setStep(briefErrorStep(all, showCreatorProfileStep));
       focusTarget.current = "summary";
       return;
     }
@@ -182,7 +209,7 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
       <input key={file.uploadId} type="hidden" name="uploadedFileIds" value={file.uploadId} />
     ))}
     {enhanced ? <nav aria-label="Project brief progress" className="mb-6">
-      <ol className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1.5">{BRIEF_STEPS.map((item, index) => {
+      <ol className={`grid gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1.5 ${steps.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>{steps.map((item, index) => {
         const isCurrent = step === index;
         const isDone = index < step;
         return <li key={item.title}>
@@ -195,14 +222,14 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
     </nav> : null}
     {hasErrors || result?.error ? <div ref={summary} role="alert" tabIndex={-1} className="mb-5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-xs leading-5 text-red-800 outline-none focus-visible:ring-2 focus-visible:ring-red-700">
       <p className="font-bold">{hasErrors ? "A few details need your attention" : result?.error}</p>
-      {hasErrors ? <ul className="mt-1.5 list-inside list-disc">{Object.entries(errors).map(([name, message]) => <li key={name}><button type="button" className="min-h-8 text-left underline" onClick={() => { focusTarget.current = name; setStep(briefErrorStep({ [name]: message })); setErrors(current => ({ ...current })); }}>{message}</button></li>)}</ul> : null}
+      {hasErrors ? <ul className="mt-1.5 list-inside list-disc">{Object.entries(errors).map(([name, message]) => <li key={name}><button type="button" className="min-h-8 text-left underline" onClick={() => { focusTarget.current = name; setStep(briefErrorStep({ [name]: message }, showCreatorProfileStep)); setErrors(current => ({ ...current })); }}>{message}</button></li>)}</ul> : null}
     </div> : null}
     {enhanced ? <div className="mb-5 flex items-baseline justify-between gap-4">
       <div>
-        <h3 ref={heading} tabIndex={-1} className="text-base font-bold tracking-tight text-slate-900 outline-none">{BRIEF_STEPS[step].title}</h3>
-        <p className="mt-0.5 text-xs text-slate-500">{BRIEF_STEPS[step].description}</p>
+        <h3 ref={heading} tabIndex={-1} className="text-base font-bold tracking-tight text-slate-900 outline-none">{steps[step].title}</h3>
+        <p className="mt-0.5 text-xs text-slate-500">{steps[step].description}</p>
       </div>
-      <span className="shrink-0 text-xs font-medium text-slate-400">Step {step + 1} of 3</span>
+      <span className="shrink-0 text-xs font-medium text-slate-400">Step {step + 1} of {steps.length}</span>
     </div> : null}
     <fieldset hidden={enhanced && step !== 0} className="min-w-0 space-y-4">
       <legend className={enhanced ? "sr-only" : "mb-4 text-lg font-bold"}>Your video</legend>
@@ -444,10 +471,44 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
         </div>
       </div>
     </fieldset>
+    {showCreatorProfileStep ? (
+      <fieldset hidden={enhanced && step !== 3} className={`min-w-0 space-y-4 ${!enhanced ? "mt-8" : ""}`}>
+        <legend className={enhanced ? "sr-only" : "mb-4 text-lg font-bold"}>Creator profile</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("channelName", CREATOR_PROFILE_TEXT_FIELDS.channelName.label, {
+            required: false,
+            maxLength: CREATOR_PROFILE_TEXT_FIELDS.channelName.maxLength,
+            placeholder: "e.g. Alex Creates",
+          })}
+          {field("platform", "Primary platform", {
+            required: false,
+            choices: [
+              { value: "", label: "No platform selected" },
+              ...CREATOR_PLATFORM_OPTIONS.map((platform) => ({ value: platform, label: platform })),
+            ],
+          })}
+          {field("channelUrl", "Public profile link", {
+            type: "url",
+            required: false,
+            placeholder: "https://youtube.com/@…",
+            hint: "Link to your channel, podcast, or website.",
+          })}
+          {field("brandUrl", "Brand assets folder", {
+            type: "url",
+            required: false,
+            placeholder: "https://drive.google.com/…",
+            hint: "Shared folder with logos, fonts, and templates.",
+          })}
+        </div>
+        <p className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs leading-5 text-slate-500">
+          Every field here is optional. Anything you fill in is saved permanently to your Creator Profile and can be updated anytime.
+        </p>
+      </fieldset>
+    ) : null}
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-5">
       {enhanced && step > 0 ? <button type="button" disabled={submitting} onClick={() => move(step - 1)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-[#7157ed]"><ArrowLeft size={16} aria-hidden="true" />Back</button> : <p className="text-xs text-slate-400">{hasProfile ? "Creator profile saved." : "Creator profile optional."}</p>}
-      {enhanced && step < 2 ? <button key="continue" type="button" disabled={Boolean(uploadingFile)} onClick={(event) => { event.preventDefault(); advance(); }} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">Continue<ArrowRight size={17} aria-hidden="true" /></button> : <button key="send" type="submit" disabled={submitting || Boolean(uploadingFile) || (hasBalance ? !purchase : false)} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">{submitting ? "Sending your brief…" : "Send project brief"}{!submitting ? <ArrowRight size={17} aria-hidden="true" /> : null}</button>}
+      {enhanced && step < lastStep ? <button key="continue" type="button" disabled={Boolean(uploadingFile)} onClick={(event) => { event.preventDefault(); advance(); }} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">Continue<ArrowRight size={17} aria-hidden="true" /></button> : <button key="send" type="submit" disabled={submitting || Boolean(uploadingFile) || (hasBalance ? !purchase : false)} className="neo-workspace__setup-cta ml-auto disabled:opacity-60">{submitting ? "Sending your brief…" : "Send project brief"}{!submitting ? <ArrowRight size={17} aria-hidden="true" /> : null}</button>}
     </div>
-    {(!enhanced || step === 2) && hasBalance ? <p className="mt-2.5 text-right text-xs text-slate-400">We’ll review scope and timing before deducting balance.</p> : null}
+    {(!enhanced || step === lastStep) && hasBalance ? <p className="mt-2.5 text-right text-xs text-slate-400">We’ll review scope and timing before deducting balance.</p> : null}
   </Form>;
 }
