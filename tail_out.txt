@@ -1,0 +1,113 @@
+{
+    "wallTime": 191,
+    "cpuTime": 10,
+    "truncated": false,
+    "executionModel": "stateless",
+    "outcome": "exceededCpu",
+    "scriptVersion": {
+        "id": "137341af-bb04-4523-8b69-84195096c7c8"
+    },
+    "scriptName": "edicut-web",
+    "diagnosticsChannelEvents": [],
+    "exceptions": [
+        {
+            "name": "Error",
+            "message": "Worker exceeded CPU time limit.",
+            "timestamp": 1796763602126
+        },
+        {
+            "name": "Error",
+            "message": "Worker exceeded CPU time limit.",
+            "timestamp": 1796763602126
+        }
+    ],
+    "logs": [],
+    "eventTimestamp": 1796763601951,
+    "event": {
+        "request": {
+            "url": "https://edicut.com/pricing",
+            "method": "GET",
+            "headers": {
+                "accept": "*/*",
+                "accept-encoding": "gzip, br",
+                "cf-connecting-ip": "118.179.44.254",
+                "cf-ipcountry": "BD",
+                "cf-ray": "a66eb2801e1f9cba",
+                "cf-visitor": "{\"scheme\":\"https\"}",
+                "connection": "Keep-Alive",
+                "host": "edicut.com",
+                "user-agent": "curl/8.22.0",
+                "x-forwarded-proto": "https",
+                "x-real-ip": "118.179.44.254"
+            },
+            "cf": {
+                "httpProtocol": "HTTP/1.1",
+                "requestPriority": "",
+                "edgeRequestKeepAliveStatus": 1,
+                "requestHeaderNames": [
+                    "Host",
+                    "User-Agent",
+                    "Accept"
+                ],
+                "clientTcpRtt": 0,
+                "clientQuicRtt": 0,
+                "colo": "DAC",
+                "asn": 23956,
+                "asOrganization": "Amber IT Limited",
+                "country": "BD",
+                "isEUCountry": false,
+                "city": "Dhaka",
+                "continent": "AS",
+                "region": "Dhaka Division",
+                "regionCode": "C",
+                "timezone": "Asia/Dhaka",
+                "longitude": "90.40744",
+                "latitude": "23.7104",
+                "postalCode": "1000",
+                "tlsVersion": "TLSv1.3",
+                "tlsCipher": "AEAD-AES256-GCM-SHA384",
+                "tlsClientRandom": "g3oOrV0aal3nIVui5r5TbLdfPmpgxObwV65TErB9PX4=",
+                "tlsClientCiphersSha1": "kTkJ+HAwBvIuoPFncb1wEDLcgfg=",
+                "tlsClientExtensionsSha1": "p2XN7z/lcnmBD9Q+f8xSyG4x4VA=",
+                "tlsClientExtensionsSha1Le": "ydwLHTahJx17MvHnnvv2lsdgs/g=",
+                "tlsExportedAuthenticator": {
+                    "clientHandshake": "cb85b4860a7f60c9ec7f584691c2e9203d92e940f74a4c41ebf455eaf1f762d167d0270f3a6ec2a9585e5fd3e8961698",
+                    "serverHandshake": "4867c5d6241ff2c2152b5b86867892ab0bbf90b22923da54abb88954b4e0679a57de921f85234727ab1eed399345901c",
+                    "clientFinished": "0996ea8d7a601423e3bf078cac012f03377af4f4eaf873490a4a417516e34ff730eb09766f176d099c4ea1724321424b",
+                    "serverFinished": "ab2bd8ce908354e655baa67982e0c2f3efd9e0d9b469d6e8ba15f469c1f7b293a3bc64d2077fe34499e7bb9d90e5308d"
+                },
+                "tlsClientHelloLength": "448",
+                "tlsClientAuth": {
+                    "certPresented": "0",
+                    "certVerified": "NONE",
+                    "certRevoked": "0",
+                    "certIssuerDN": "",
+                    "certSubjectDN": "",
+                    "certIssuerDNRFC2253": "",
+                    "certSubjectDNRFC2253": "",
+                    "certIssuerDNLegacy": "",
+                    "certSubjectDNLegacy": "",
+                    "certSerial": "",
+                    "certIssuerSerial": "",
+                    "certSKI": "",
+                    "certIssuerSKI": "",
+                    "certFingerprintSHA1": "",
+                    "certFingerprintSHA256": "",
+                    "certNotBefore": "",
+                    "certNotAfter": "",
+                    "certRFC9440": "",
+                    "certRFC9440TooLarge": false,
+                    "certChainRFC9440": "",
+                    "certChainRFC9440TooLarge": false
+                },
+                "verifiedBotCategory": "",
+                "edgeL4": {
+                    "deliveryRate": 598420
+                }
+            }
+        },
+        "response": {
+            "status": 503
+        }
+    }
+}
