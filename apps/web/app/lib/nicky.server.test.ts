@@ -107,6 +107,14 @@ describe("Nicky payment integration", () => {
     await expect(isNickyPaymentFullySettled({ ...saved, fetcher })).resolves.toBe(true);
     expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Api-Key")).toBe(config.apiKey);
 
+    const overpaid = vi.fn().mockResolvedValue(Response.json({
+      ...paymentRequest,
+      id: requestId.toUpperCase(),
+      status: "Finished",
+      openAmountNative: "-0.01",
+    }));
+    await expect(isNickyPaymentFullySettled({ ...saved, fetcher: overpaid })).resolves.toBe(true);
+
     for (const overrides of [
       { openAmountNative: "0.01" },
       { status: "Canceled" },

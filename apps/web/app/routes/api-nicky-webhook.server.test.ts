@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   markSubscriptionPaidByNicky: vi.fn(async () => true),
   runMailTask: vi.fn(async (_context: unknown, task: () => unknown) => task()),
   notifySubscriptionPaymentReceived: vi.fn(),
+  queueTelegramOrderNotice: vi.fn(),
   scheduleApplicationErrorCapture: vi.fn(),
 }));
 
@@ -17,6 +18,9 @@ vi.mock("../lib/customer-subscriptions.server", () => ({
 vi.mock("../lib/mail-templates.server", () => ({
   notifySubscriptionPaymentReceived: mocks.notifySubscriptionPaymentReceived,
   runMailTask: mocks.runMailTask,
+}));
+vi.mock("../lib/telegram-notifications.server", () => ({
+  queueTelegramOrderNotice: mocks.queueTelegramOrderNotice,
 }));
 vi.mock("../lib/application-error-log.server", () => ({ scheduleApplicationErrorCapture: mocks.scheduleApplicationErrorCapture }));
 
@@ -33,6 +37,8 @@ const context = { cf: { env: {
 } } };
 const saved = {
   id: "62f88b36-a9d5-4fa6-aa26-e040c3dbf26d",
+  planName: "Creator Pro",
+  purchaseType: "monthly",
   nickyPaymentRequestId: requestId,
   nickyPaymentRequestShortId: requestShortId,
   nickyAssetId: "usd-fiat",
@@ -84,6 +90,9 @@ describe("Nicky payment webhook", () => {
       id: saved.id, requestId, requestShortId, assetId: "usd-fiat", amountCents: 314900,
     });
     expect(mocks.notifySubscriptionPaymentReceived).toHaveBeenCalledWith({ db: true }, context, saved.id);
+    expect(mocks.queueTelegramOrderNotice).toHaveBeenCalledWith(context, expect.objectContaining({
+      orderId: saved.id, kind: "subscription", amountCents: 314900, currency: "USD",
+    }), { db: true });
   });
 
   it("rejects an invalid callback token before database or Nicky API work", async () => {

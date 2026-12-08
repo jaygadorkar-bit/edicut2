@@ -151,8 +151,12 @@ function centsFromApiAmount(value: unknown) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-function isZeroApiAmount(value: unknown) {
-  return centsFromApiAmount(value) === 0;
+function isSettledOpenAmount(value: unknown) {
+  if (typeof value !== "string" && typeof value !== "number") return false;
+  const text = String(value).trim();
+  if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(text)) return false;
+  const numeric = Number(text);
+  return Number.isFinite(numeric) && numeric <= 0;
 }
 
 async function ensureStatusWebhook(config: NickyConfig, fetcher: Fetcher) {
@@ -221,7 +225,7 @@ export async function createNickyPaymentRequest(input: {
   const shortId = result.bill.shortId;
   const url = buildNickyPaymentUrl(config.receiverShortId, shortId);
   if (!isNickyPaymentUrl(url)) throw new Error("Nicky did not return a valid payment link.");
-  return { id: result.id, shortId, assetId, url };
+  return { id: result.id.toLowerCase(), shortId, assetId, url };
 }
 
 type SavedNickyRequest = {
@@ -240,7 +244,7 @@ async function readSavedNickyRequest(input: SavedNickyRequest) {
     || !Number.isSafeInteger(amountCents) || amountCents < 1) return null;
   const query = new URLSearchParams({ id: requestId });
   const result = await apiRequest(config, `/api/public/PaymentRequestPublicApi/get-by-id?${query}`, { method: "GET" }, input.fetcher ?? fetch);
-  if (!isRecord(result) || result.id !== requestId || result.blockchainAssetId !== assetId
+  if (!isRecord(result) || typeof result.id !== "string" || result.id.toLowerCase() !== requestId.toLowerCase() || result.blockchainAssetId !== assetId
     || centsFromApiAmount(result.amountNative) !== amountCents || !isRecord(result.bill)
     || result.bill.shortId !== requestShortId || result.bill.invoiceReference !== orderId) return null;
   return result;
@@ -248,9 +252,9 @@ async function readSavedNickyRequest(input: SavedNickyRequest) {
 
 export async function isNickyPaymentFullySettled(input: SavedNickyRequest) {
   // The callback itself is not a payment proof. Nicky's authenticated read-back
-  // must show both a finished request and no outstanding amount.
+  // must show both a finished request and no outstanding positive balance.
   const result = await readSavedNickyRequest(input);
-  return result?.status === "Finished" && isZeroApiAmount(result.openAmountNative);
+  return result?.status === "Finished" && isSettledOpenAmount(result.openAmountNative);
 }
 
 export async function cancelUnpaidNickyPaymentRequest(input: SavedNickyRequest) {

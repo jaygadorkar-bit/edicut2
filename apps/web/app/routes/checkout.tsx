@@ -143,6 +143,20 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
     throw redirect(`/checkout/${editingPackage.slug}${review.size ? `?${review}` : ""}`);
   }
   if (savedSubscription?.status === "paid") throw redirect("/dashboard/projects");
+  if (!demoMode && paymentStep && url.searchParams.get("payment") === "reported"
+    && savedSubscription?.paymentProvider === "nicky" && savedSubscription.status === "unpaid"
+    && savedSubscription.nickyPaymentRequestId && savedSubscription.nickyPaymentRequestShortId && savedSubscription.nickyAssetId) {
+    let settled = false;
+    try {
+      const config = getNickyConfig(context);
+      if (config) {
+        settled = await reconcileNickyPayment(getDbFromContext(context), context, config, savedSubscription);
+      }
+    } catch (error) {
+      scheduleApplicationErrorCapture(context, request, error);
+    }
+    if (settled) throw redirect("/dashboard/projects");
+  }
   if (cardStep && savedSubscription?.paymentProvider === "nicky") {
     throw redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${savedSubscription.id}`);
   }
