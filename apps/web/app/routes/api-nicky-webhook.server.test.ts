@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getDbFromContext: vi.fn(() => ({ db: true })),
   getUnpaidSubscriptionByNickyRequestId: vi.fn(),
+  listPendingNickySubscriptionsForSweep: vi.fn(async () => []),
   markSubscriptionPaidByNicky: vi.fn(async () => true),
   runMailTask: vi.fn(async (_context: unknown, task: () => unknown) => task()),
   notifySubscriptionPaymentReceived: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../lib/db.server", () => ({ getDbFromContext: mocks.getDbFromContext }));
 vi.mock("../lib/customer-subscriptions.server", () => ({
   getUnpaidSubscriptionByNickyRequestId: mocks.getUnpaidSubscriptionByNickyRequestId,
+  listPendingNickySubscriptionsForSweep: mocks.listPendingNickySubscriptionsForSweep,
   markSubscriptionPaidByNicky: mocks.markSubscriptionPaidByNicky,
 }));
 vi.mock("../lib/mail-templates.server", () => ({
@@ -25,6 +27,7 @@ vi.mock("../lib/telegram-notifications.server", () => ({
 vi.mock("../lib/application-error-log.server", () => ({ scheduleApplicationErrorCapture: mocks.scheduleApplicationErrorCapture }));
 
 import { action, loader } from "./api-nicky-webhook";
+import { reconcilePendingNickyPayments } from "../lib/nicky-orders.server";
 
 const token = "b".repeat(48);
 const requestId = "9d4d98aa-f971-4d85-9f21-2b4b2fb99360";
@@ -136,5 +139,22 @@ describe("Nicky payment webhook", () => {
     const response = await action(args(JSON.stringify({ webHookType: "PaymentRequest_StatusChanged", itemId: requestId })));
     expect(response.status).toBe(500);
     expect(mocks.notifySubscriptionPaymentReceived).not.toHaveBeenCalled();
+  });
+
+  it("sweeps pending Nicky orders on schedule and isolates individual failures", async () => {
+    mocks.listPendingNickySubscriptionsForSweep.mockResolvedValueOnce([
+      saved,
+      { ...saved, id: "72f88b36-a9d5-4fa6-aa26-e040c3dbf26d", nickyPaymentRequestId: "71a15a3f-543f-4686-da4e-08df5501336d" },
+    ]);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        id: requestId, blockchainAssetId: "usd-fiat", amountNative: "3149.00",
+        openAmountNative: "0.00", status: "Finished", bill: { shortId: requestShortId, invoiceReference: saved.id },
+      }))
+      .mockRejectedValueOnce(new Error("transient nicky outage")));
+
+    const result = await reconcilePendingNickyPayments({ db: true } as never, context, 20);
+    expect(result).toEqual({ checked: 2, settled: 1, errors: 1 });
+    expect(mocks.markSubscriptionPaidByNicky).toHaveBeenCalledTimes(1);
   });
 });

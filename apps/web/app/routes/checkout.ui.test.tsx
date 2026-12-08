@@ -91,6 +91,7 @@ describe("checkout payment & card billing UI", () => {
     expect(lockedNickyHtml).toContain("Pay with Credit / Debit Card");
     expect(lockedNickyHtml).toContain("Unavailable for this order");
     expect(lockedNickyHtml).toContain("Cancel the previous order from your dashboard to change payment method.");
+    expect(lockedNickyHtml).toContain("Cancel Nicky link &amp; switch to Card");
     expect(lockedNickyHtml).toContain("Open Nicky payment");
     expect(lockedNickyHtml).toContain("Check payment status");
     expect(lockedNickyHtml).not.toContain("Cryptomus");
@@ -109,8 +110,10 @@ describe("checkout payment & card billing UI", () => {
       },
     }, "/checkout/single-creator?step=payment&subscription=sub-1&payment=reported");
     expect(html).toContain("Check payment status");
+    expect(html).toContain("Checking automatically every 10 seconds");
     expect(html).toContain("check-nicky-payment");
     expect(html).not.toContain("Open Nicky payment");
+    expect(html).not.toContain("Cancel Nicky link &amp; switch to Card");
     expect(html).not.toContain("Continue to card details");
   });
   it("renders order summary on the left and both payment options on the right without artwork", async () => {

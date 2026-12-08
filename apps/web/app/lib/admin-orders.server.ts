@@ -31,6 +31,7 @@ import { isAdminRole } from "./session.server";
 import { notifyChatAccessChange } from "./chat-realtime.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { cancelUnpaidNickyPaymentRequest, getNickyConfig } from "./nicky.server";
+import { reconcileNickyPayment } from "./nicky-orders.server";
 
 export const ADMIN_ORDER_PAGE_SIZE = 25;
 export async function loadAdminOrders(
@@ -227,6 +228,29 @@ export async function mutateAdminOrder(
           }),
         );
       }
+    } else if (intent === "reconcile-nicky-payment") {
+      const selected = await getAdminSubscriptionOrderForInvoiceEmail(db, subscriptionId);
+      const selectedRecord = selected?.subscription;
+      if (!selectedRecord || selectedRecord.paymentProvider !== "nicky") {
+        return { error: "This order is not linked to a Nicky payment request." };
+      }
+      if (selectedRecord.status === "paid") {
+        return { success: "Payment is already recorded for this order." };
+      }
+      if (!selectedRecord.nickyPaymentRequestId || !selectedRecord.nickyPaymentRequestShortId || !selectedRecord.nickyAssetId) {
+        return { error: "This order does not have a saved Nicky payment link yet." };
+      }
+      const config = getNickyConfig(context);
+      if (!config) {
+        return { error: "Nicky payment settings are not configured on this environment." };
+      }
+      const settled = await reconcileNickyPayment(db, context, config, selectedRecord);
+      if (!settled) {
+        return { success: "Checked Nicky: payment is still pending." };
+      }
+      updated = true;
+      success = "Nicky confirmed settlement and payment has been recorded.";
+      error = "This order could not be reconciled.";
     } else if (intent === "delete-purchase") {
       const selected = await getAdminSubscriptionOrderForInvoiceEmail(db, subscriptionId);
       const selectedRecord = selected?.subscription;

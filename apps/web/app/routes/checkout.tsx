@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Form, Link, redirect, useActionData, useFetcher, useLoaderData, useLocation, useNavigation } from "react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, ShieldCheck, Wallet } from "lucide-react";
 import { and, eq } from "drizzle-orm";
 import { customerSubscriptions as subscriptionsTable, users as usersTable } from "@edicut/db/schema";
@@ -33,6 +33,7 @@ import {
   hasNickySubscriptionSchema,
   isSameSiteMutation,
   readSubscriptionForm,
+  releaseCancelledNickyPaymentRequest,
   saveCryptomusInvoice,
   saveNickyPaymentRequest,
   saveUnpaidSubscription,
@@ -41,7 +42,7 @@ import {
 import { createCryptomusInvoice, getCryptomusConfig, isCryptomusCheckoutEnabled } from "../lib/cryptomus.server";
 import { isActiveCryptomusInvoice } from "../lib/cryptomus";
 import { isNickyPaymentUrl } from "../lib/nicky";
-import { cancelNickyPaymentRequest, createNickyPaymentRequest, getNickyConfig } from "../lib/nicky.server";
+import { cancelNickyPaymentRequest, cancelUnpaidNickyPaymentRequest, createNickyPaymentRequest, getNickyConfig } from "../lib/nicky.server";
 import { reconcileNickyPayment } from "../lib/nicky-orders.server";
 import { queueTelegramOrderNotice } from "../lib/telegram-notifications.server";
 import { scheduleApplicationErrorCapture } from "../lib/application-error-log.server";
@@ -423,6 +424,43 @@ export async function action({ request, url, params, context }: ActionFunctionAr
       return { error: "EdiCut could not verify this payment. If you already sent it, check again before sending another payment." };
     }
   }
+  if (intent === "switch-nicky-to-card") {
+    if (demoMode) return Response.json({ error: PAYMENT_UNAVAILABLE_NOTICE }, { status: 403 });
+    const editingPackage = await getCheckoutPackage(params.slug, context);
+    const subscriptionId = String(formData.get("subscriptionId") || "");
+    if (!editingPackage || formData.get("packageSlug") !== editingPackage.slug || !subscriptionId) {
+      return { error: PAYMENT_UNAVAILABLE_NOTICE };
+    }
+    try {
+      const db = getDbFromContext(context);
+      const saved = await getOwnedSubscription(db, userId, subscriptionId, editingPackage.slug);
+      if (!saved || saved.paymentProvider !== "nicky") return { error: PAYMENT_UNAVAILABLE_NOTICE };
+      if (saved.status === "paid") return redirect("/dashboard/projects");
+      let cancelledShortId: string | undefined;
+      if (saved.nickyPaymentRequestId && saved.nickyPaymentRequestShortId && saved.nickyAssetId) {
+        const config = getNickyConfig(context);
+        if (!config || !await cancelUnpaidNickyPaymentRequest({
+          config,
+          orderId: saved.id,
+          requestId: saved.nickyPaymentRequestId,
+          requestShortId: saved.nickyPaymentRequestShortId,
+          assetId: saved.nickyAssetId,
+          amountCents: saved.amountCents,
+        })) {
+          return { error: "This Nicky request could not be canceled. If you already sent funds, click Check payment status instead." };
+        }
+        cancelledShortId = saved.nickyPaymentRequestShortId;
+      }
+      const released = await releaseCancelledNickyPaymentRequest(db, userId, saved.id, cancelledShortId);
+      if (!released) {
+        return { error: "This order could not be switched to card right now. Refresh the page to check its status." };
+      }
+      return redirect(`/checkout/${editingPackage.slug}?step=card&subscription=${saved.id}`);
+    } catch (error) {
+      scheduleApplicationErrorCapture(context, request, error);
+      return { error: "EdiCut could not cancel this Nicky link right now. Refresh the page and try again." };
+    }
+  }
   if (intent === "create-nicky-payment-request") {
     const editingPackage = await getCheckoutPackage(params.slug, context);
     const subscriptionId = String(formData.get("subscriptionId") || "");
@@ -608,6 +646,8 @@ function CheckoutContent() {
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
   const couponFetcher = useFetcher<typeof action>();
+  const switchToCardFetcher = useFetcher<typeof action>();
+  const nickyPollFetcher = useFetcher<typeof action>();
   const [couponInput, setCouponInput] = useState(couponCode);
   const [couponRequestCode, setCouponRequestCode] = useState("");
   const [selectedAddOnIds, setSelectedAddOnIds] = useState(initialAddOns.map(item => item.id));
@@ -665,6 +705,28 @@ function CheckoutContent() {
       && isNickyPaymentUrl(savedSubscription.nickyPaymentUrl),
   );
   const nickyPaymentReported = new URLSearchParams(location.search).get("payment") === "reported";
+  const paymentPending = Boolean(actionData?.paymentPending || nickyPollFetcher.data?.paymentPending);
+  const autoPolling = !demoMode && hasActiveNicky && (nickyPaymentReported || paymentPending) && !nickyPollFetcher.data?.error;
+  const pollAttemptsRef = useRef(0);
+  useEffect(() => {
+    if (!autoPolling || !savedSubscription) return;
+    pollAttemptsRef.current = 0;
+    const timer = window.setInterval(() => {
+      if (document.hidden || nickyPollFetcher.state !== "idle") return;
+      if (pollAttemptsRef.current >= 12) {
+        window.clearInterval(timer);
+        return;
+      }
+      pollAttemptsRef.current += 1;
+      const form = new FormData();
+      form.set("intent", "check-nicky-payment");
+      form.set("packageSlug", editingPackage.slug);
+      form.set("subscriptionId", savedSubscription.id);
+      nickyPollFetcher.submit(form, { method: "post", encType: "application/x-www-form-urlencoded" });
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [autoPolling, editingPackage.slug, savedSubscription?.id]);
+  const activeError = actionData?.error ?? switchToCardFetcher.data?.error ?? nickyPollFetcher.data?.error;
   const hasActiveCryptomus = Boolean(
     savedSubscription?.cryptomusInvoiceUuid &&
     isActiveCryptomusInvoice(savedSubscription.cryptomusPaymentUrl, savedSubscription.cryptomusInvoiceExpiresAt),
@@ -753,7 +815,7 @@ function CheckoutContent() {
           </p>
         ) : null}
 
-        {actionData?.error ? <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{actionData.error}</p> : null}
+        {activeError ? <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{activeError}</p> : null}
 
         <Form
           method="post"
@@ -1111,6 +1173,26 @@ function CheckoutContent() {
                     </label>
                   </fieldset>
 
+                  {nickyOrder && !demoMode && !nickyPaymentReported && savedSubscription?.status === "unpaid" ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border neo-line bg-white/75 px-3 py-2 text-xs neo-muted">
+                      <span>Prefer paying by card instead?</span>
+                      <button
+                        type="button"
+                        disabled={saving || switchToCardFetcher.state !== "idle"}
+                        onClick={() => {
+                          const form = new FormData();
+                          form.set("intent", "switch-nicky-to-card");
+                          form.set("packageSlug", editingPackage.slug);
+                          form.set("subscriptionId", savedSubscription.id);
+                          switchToCardFetcher.submit(form, { method: "post", encType: "application/x-www-form-urlencoded" });
+                        }}
+                        className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold neo-ink hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"
+                      >
+                        {switchToCardFetcher.state !== "idle" ? "Canceling Nicky link…" : "Cancel Nicky link & switch to Card"}
+                      </button>
+                    </div>
+                  ) : null}
+
                   {(activePaymentOption === "crypto" || nickyOrder) && showCryptomusOption ? (
                     <fieldset className="mt-4 grid gap-2" aria-describedby={lockedProvider ? "checkout-provider-lock" : undefined}>
                       <legend className="mb-2 text-sm font-bold neo-ink">Crypto payment provider</legend>
@@ -1173,13 +1255,15 @@ function CheckoutContent() {
                           </p>
                         ) : hasActiveNicky ? (
                           <div className="grid gap-3">
-                            {actionData?.paymentPending || nickyPaymentReported ? (
-                              <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">EdiCut is waiting for Nicky to confirm your payment. You can check its status below.</p>
+                            {paymentPending || nickyPaymentReported ? (
+                              <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                                EdiCut is waiting for Nicky to confirm your payment. {autoPolling ? "Checking automatically every 10 seconds, or check manually below." : "You can check its status below."}
+                              </p>
                             ) : null}
                             {!nickyPaymentReported ? <a href={savedSubscription!.nickyPaymentUrl!} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
                               <Wallet size={16} aria-hidden="true" /> Open Nicky payment <ArrowRight size={16} aria-hidden="true" />
                             </a> : null}
-                            <button type="submit" disabled={saving} className="min-h-11 rounded-xl border neo-line px-4 text-sm font-bold neo-ink focus-visible:outline-2 focus-visible:outline-primary">{saving ? "Checking…" : "Check payment status"}</button>
+                            <button type="submit" disabled={saving || nickyPollFetcher.state !== "idle"} className="min-h-11 rounded-xl border neo-line px-4 text-sm font-bold neo-ink focus-visible:outline-2 focus-visible:outline-primary">{saving || nickyPollFetcher.state !== "idle" ? "Checking…" : "Check payment status"}</button>
                           </div>
                         ) : hasActiveCryptomus ? (
                           <a href={savedSubscription!.cryptomusPaymentUrl!} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">

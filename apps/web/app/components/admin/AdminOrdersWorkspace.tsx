@@ -401,7 +401,17 @@ function Order({
                 <span><Link2 size={14} aria-hidden="true" /> Nicky payment request</span>
                 {isNickyPaymentUrl(record.nickyPaymentUrl) ? <a href={record.nickyPaymentUrl} target="_blank" rel="noopener noreferrer" className="client-order-payment-link__open">Open saved link <ExternalLink size={12} aria-hidden="true" /></a> : null}
               </div>
-              <p className="clients-help">{record.nickyPaymentRequestId ? "Nicky checks payment status automatically. The order can be canceled from the client portal." : "Nicky is preparing the payment request."}</p>
+              <p className="clients-help">{record.nickyPaymentRequestId ? "Nicky checks payment status automatically. You can also sync status now or cancel from the client portal." : "Nicky is preparing the payment request."}</p>
+              {record.nickyPaymentRequestId ? (
+                <Form method="post" className="mt-2">
+                  <input type="hidden" name="intent" value="reconcile-nicky-payment" />
+                  <input type="hidden" name="subscriptionId" value={record.id} />
+                  <input type="hidden" name="expectedUpdatedAt" value={new Date(record.updatedAt).toISOString()} />
+                  <button type="submit" className="clients-button" disabled={busy}>
+                    Sync Nicky status
+                  </button>
+                </Form>
+              ) : null}
             </div>
           ) : null}
           {!trashed && unpaid && !cryptomusOrder && !nickyOrder ? (

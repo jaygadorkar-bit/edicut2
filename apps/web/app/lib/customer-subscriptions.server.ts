@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { pgTable } from "drizzle-orm/pg-core";
 import { customerSubscriptionBaseColumns, customerSubscriptions as subscriptions, users } from "@edicut/db/schema";
 import type { DatabaseClient } from "@edicut/db/client";
@@ -115,6 +115,55 @@ export async function getUnpaidSubscriptionByNickyRequestId(db: DatabaseClient, 
     eq(subscriptions.status, "unpaid"), visible,
   )).limit(1);
   return record ?? null;
+}
+
+export async function listPendingNickySubscriptionsForSweep(db: DatabaseClient, limit = 20) {
+  const safeLimit = Math.max(1, Math.min(25, Math.trunc(limit)));
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return db.select().from(subscriptions).where(and(
+    eq(subscriptions.status, "unpaid"),
+    visible,
+    eq(subscriptions.paymentProvider, "nicky"),
+    isNotNull(subscriptions.nickyPaymentRequestId),
+    isNotNull(subscriptions.nickyPaymentRequestShortId),
+    isNotNull(subscriptions.nickyAssetId),
+    gte(subscriptions.updatedAt, cutoff),
+  )).orderBy(desc(subscriptions.updatedAt)).limit(safeLimit);
+}
+
+export async function releaseCancelledNickyPaymentRequest(
+  db: DatabaseClient,
+  ownerId: string,
+  id: string,
+  cancelledNickyRequestShortId?: string,
+) {
+  if (!isWorkspaceRecordId(id)) return false;
+  const cancelledRequest = cancelledNickyRequestShortId && /^[a-z0-9]{3,32}$/iu.test(cancelledNickyRequestShortId)
+    ? and(
+      eq(subscriptions.nickyPaymentRequestShortId, cancelledNickyRequestShortId),
+      isNotNull(subscriptions.nickyPaymentRequestId),
+    )
+    : undefined;
+  const staleClaim = and(
+    isNull(subscriptions.nickyPaymentRequestId),
+    lte(subscriptions.updatedAt, new Date(Date.now() - 10 * 60 * 1000)),
+  );
+  const result = await db.update(subscriptions).set({
+    paymentProvider: null,
+    nickyPaymentRequestId: null,
+    nickyPaymentRequestShortId: null,
+    nickyAssetId: null,
+    nickyPaymentUrl: null,
+    updatedAt: new Date(),
+  }).where(and(
+    eq(subscriptions.id, id),
+    eq(subscriptions.ownerId, ownerId),
+    eq(subscriptions.status, "unpaid"),
+    eq(subscriptions.paymentProvider, "nicky"),
+    visible,
+    cancelledRequest ? or(cancelledRequest, staleClaim) : staleClaim,
+  )).returning({ id: subscriptions.id });
+  return hasReturnedRows(result);
 }
 
 export async function claimCryptomusInvoice(db: DatabaseClient, id: string, amountCents: number) {

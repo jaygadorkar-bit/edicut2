@@ -24,12 +24,15 @@ const mocks = vi.hoisted(() => {
   saveCryptomusInvoice: vi.fn(),
   claimNickyPaymentRequest: vi.fn(),
   hasNickySubscriptionSchema: vi.fn(),
+  releaseCancelledNickyPaymentRequest: vi.fn(),
   saveNickyPaymentRequest: vi.fn(),
   saveUnpaidSubscription: vi.fn(),
   createCryptomusInvoice: vi.fn(),
   getCryptomusConfig: vi.fn(),
+  cancelUnpaidNickyPaymentRequest: vi.fn(),
   createNickyPaymentRequest: vi.fn(),
   getNickyConfig: vi.fn(),
+  reconcileNickyPayment: vi.fn(),
   queueTelegramOrderNotice: vi.fn(),
   };
 });
@@ -46,6 +49,7 @@ vi.mock("../lib/customer-subscriptions.server", async importOriginal => ({
   saveCryptomusInvoice: mocks.saveCryptomusInvoice,
   claimNickyPaymentRequest: mocks.claimNickyPaymentRequest,
   hasNickySubscriptionSchema: mocks.hasNickySubscriptionSchema,
+  releaseCancelledNickyPaymentRequest: mocks.releaseCancelledNickyPaymentRequest,
   saveNickyPaymentRequest: mocks.saveNickyPaymentRequest,
   saveUnpaidSubscription: mocks.saveUnpaidSubscription,
 }));
@@ -56,8 +60,12 @@ vi.mock("../lib/cryptomus.server", async importOriginal => ({
 }));
 vi.mock("../lib/nicky.server", async importOriginal => ({
   ...await importOriginal<typeof import("../lib/nicky.server")>(),
+  cancelUnpaidNickyPaymentRequest: mocks.cancelUnpaidNickyPaymentRequest,
   createNickyPaymentRequest: mocks.createNickyPaymentRequest,
   getNickyConfig: mocks.getNickyConfig,
+}));
+vi.mock("../lib/nicky-orders.server", () => ({
+  reconcileNickyPayment: mocks.reconcileNickyPayment,
 }));
 vi.mock("../lib/cryptomus", () => ({
   isCryptomusPaymentUrl: (value: unknown) => typeof value === "string" && value.startsWith("https://pay.cryptomus.com/"),
@@ -803,5 +811,69 @@ describe("Nicky checkout", () => {
     expect(existingCryptomusLoader.cryptomusEnabled).toBe(true);
     expect(existingCryptomusLoader.initialPaymentOption).toBe("crypto");
     expect(newOrderLoader.initialPaymentOption).toBe("card");
+  });
+
+  it("cancels an unpaid Nicky link and switches the order to card checkout when no funds were sent", async () => {
+    mocks.getNickyConfig.mockReturnValue(config);
+    mocks.getOwnedSubscription.mockResolvedValue({
+      id: "saved-id",
+      planName: "Creator Pro",
+      packageSlug: "creator-pro",
+      status: "unpaid",
+      paymentProvider: "nicky",
+      nickyPaymentRequestId: "61a15a3f-543f-4686-da4e-08df5501336d",
+      nickyPaymentRequestShortId: "9LUWK8",
+      nickyAssetId: "USD.USD",
+      nickyPaymentUrl: "https://pay.nicky.me/payment-order/EDICUT1?paymentId=9LUWK8",
+      subtotalCents: 314900,
+      discountCents: 0,
+      amountCents: 314900,
+      currency: "USD",
+      couponCode: null,
+      addOns: [],
+      updatedAt: new Date("2026-12-08T10:00:00.000Z"),
+    });
+    mocks.cancelUnpaidNickyPaymentRequest.mockResolvedValueOnce(false);
+    const blocked = await action(args("", {
+      intent: "switch-nicky-to-card", packageSlug: "creator-pro", subscriptionId: "saved-id",
+    }));
+    expect(blocked).toMatchObject({ error: expect.stringContaining("could not be canceled") });
+    expect(mocks.releaseCancelledNickyPaymentRequest).not.toHaveBeenCalled();
+
+    mocks.cancelUnpaidNickyPaymentRequest.mockResolvedValueOnce(true);
+    mocks.releaseCancelledNickyPaymentRequest.mockResolvedValueOnce(true);
+    const switched = await action(args("", {
+      intent: "switch-nicky-to-card", packageSlug: "creator-pro", subscriptionId: "saved-id",
+    }));
+    expect(switched).toBeInstanceOf(Response);
+    expect((switched as Response).status).toBe(302);
+    expect((switched as Response).headers.get("Location")).toBe("/checkout/creator-pro?step=card&subscription=saved-id");
+  });
+
+  it("auto-reconciles a returning Nicky payment on payment=reported and redirects to projects when settled", async () => {
+    mocks.getNickyConfig.mockReturnValue(config);
+    mocks.getOwnedSubscription.mockResolvedValueOnce({
+      id: "saved-id",
+      planName: "Creator Pro",
+      packageSlug: "creator-pro",
+      status: "unpaid",
+      paymentProvider: "nicky",
+      nickyPaymentRequestId: "61a15a3f-543f-4686-da4e-08df5501336d",
+      nickyPaymentRequestShortId: "9LUWK8",
+      nickyAssetId: "USD.USD",
+      nickyPaymentUrl: "https://pay.nicky.me/payment-order/EDICUT1?paymentId=9LUWK8",
+      subtotalCents: 314900,
+      discountCents: 0,
+      amountCents: 314900,
+      currency: "USD",
+      couponCode: null,
+      addOns: [],
+      updatedAt: new Date("2026-12-08T10:00:00.000Z"),
+    });
+    mocks.reconcileNickyPayment.mockResolvedValueOnce(true);
+    await expect(loader(args("?step=payment&subscription=saved-id&payment=reported"))).rejects.toMatchObject({
+      status: 302,
+    });
+    expect(mocks.reconcileNickyPayment).toHaveBeenCalledTimes(1);
   });
 });

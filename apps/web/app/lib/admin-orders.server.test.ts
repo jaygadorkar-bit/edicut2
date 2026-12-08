@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
   getNickyConfig: vi.fn(() => null),
   cancelNickyPaymentRequest: vi.fn(async () => true),
+  reconcileNickyPayment: vi.fn(async () => false),
 }));
 vi.mock("./customer-subscriptions.server", async (original) => ({
   ...(await original<typeof import("./customer-subscriptions.server")>()),
@@ -44,6 +45,9 @@ vi.mock("./nicky.server", async (original) => ({
   ...(await original<typeof import("./nicky.server")>()),
   getNickyConfig: mocks.getNickyConfig,
   cancelUnpaidNickyPaymentRequest: mocks.cancelNickyPaymentRequest,
+}));
+vi.mock("./nicky-orders.server", () => ({
+  reconcileNickyPayment: mocks.reconcileNickyPayment,
 }));
 import { loadAdminOrders, mutateAdminOrder } from "./admin-orders.server";
 import type { DatabaseClient } from "@edicut/db/client";
@@ -238,6 +242,39 @@ describe("shared guarded order mutations", () => {
       requestShortId: "A1bc23", assetId: "usd", amountCents: 2000,
     });
     expect(mocks.remove).toHaveBeenCalledWith(db, orderId, updatedAt.toISOString(), "A1bc23");
+  });
+  it("reconciles an unpaid Nicky order from Admin Orders and notifies workspace access when settled", async () => {
+    const updatedAt = new Date("2026-10-16T00:00:00.000Z");
+    const sub = {
+      id: orderId,
+      status: "unpaid",
+      paymentProvider: "nicky",
+      nickyPaymentRequestId: "61a15a3f-543f-4686-da4e-08df5501336d",
+      nickyPaymentRequestShortId: "9LUWK8",
+      nickyAssetId: "USD.USD",
+      amountCents: 2000,
+      updatedAt,
+    };
+    const config = { apiKey: "test-api-key", appUrl: "https://edicut.test", receiverShortId: "66SA4", webhookToken: "a".repeat(48) };
+    mocks.getNickyConfig.mockReturnValue(config);
+    mocks.getForEmail.mockResolvedValue({ subscription: sub });
+    const form = new FormData();
+    form.set("intent", "reconcile-nicky-payment");
+    form.set("subscriptionId", orderId);
+    form.set("expectedUpdatedAt", updatedAt.toISOString());
+
+    mocks.reconcileNickyPayment.mockResolvedValueOnce(false);
+    expect(await mutateAdminOrder(db, {}, admin, form)).toEqual({
+      success: "Checked Nicky: payment is still pending.",
+    });
+    expect(mocks.notify).not.toHaveBeenCalled();
+
+    mocks.reconcileNickyPayment.mockResolvedValueOnce(true);
+    expect(await mutateAdminOrder(db, {}, admin, form)).toEqual({
+      success: "Nicky confirmed settlement and payment has been recorded.",
+    });
+    expect(mocks.reconcileNickyPayment).toHaveBeenCalledWith(db, {}, config, sub);
+    expect(mocks.notify).toHaveBeenCalledWith(db, {}, { subscriptionId: orderId });
   });
   it("validates and saves a pasted HTTPS payment link", async () => {
     const badForm = new FormData();

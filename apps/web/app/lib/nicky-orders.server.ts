@@ -1,7 +1,12 @@
 import type { DatabaseClient } from "@edicut/db/client";
-import { getUnpaidSubscriptionByNickyRequestId, markSubscriptionPaidByNicky, type CustomerSubscription } from "./customer-subscriptions.server";
+import {
+  getUnpaidSubscriptionByNickyRequestId,
+  listPendingNickySubscriptionsForSweep,
+  markSubscriptionPaidByNicky,
+  type CustomerSubscription,
+} from "./customer-subscriptions.server";
 import { notifySubscriptionPaymentReceived, runMailTask } from "./mail-templates.server";
-import { isNickyPaymentFullySettled, type NickyConfig } from "./nicky.server";
+import { getNickyConfig, isNickyPaymentFullySettled, type NickyConfig } from "./nicky.server";
 import { queueTelegramOrderNotice } from "./telegram-notifications.server";
 
 export async function reconcileNickyPayment(db: DatabaseClient, context: unknown, config: NickyConfig, saved: CustomerSubscription) {
@@ -25,4 +30,27 @@ export async function reconcileNickyPayment(db: DatabaseClient, context: unknown
     throw new Error("A settled Nicky payment still needs to be recorded.");
   }
   return true;
+}
+
+export async function reconcilePendingNickyPayments(db: DatabaseClient, context: unknown, limit = 20) {
+  let config: NickyConfig | null;
+  try {
+    config = getNickyConfig(context as Parameters<typeof getNickyConfig>[0]);
+  } catch {
+    return { checked: 0, settled: 0, errors: 0 };
+  }
+  if (!config) return { checked: 0, settled: 0, errors: 0 };
+
+  const pending = await listPendingNickySubscriptionsForSweep(db, limit);
+  let settled = 0;
+  let errors = 0;
+  for (const order of pending) {
+    try {
+      if (await reconcileNickyPayment(db, context, config, order)) settled += 1;
+    } catch (error) {
+      errors += 1;
+      console.error("Nicky scheduled reconciliation failed for order", order.id, error instanceof Error ? error.message : String(error));
+    }
+  }
+  return { checked: pending.length, settled, errors };
 }

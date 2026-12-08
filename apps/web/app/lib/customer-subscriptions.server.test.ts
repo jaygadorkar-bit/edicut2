@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { DatabaseClient } from "@edicut/db/client";
 import type { SQL } from "drizzle-orm";
-import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionByNickyRequestId, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, markSubscriptionPaid, markSubscriptionPaidByNicky, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, restoreAdminSubscription, saveNickyPaymentRequest, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
+import { adminSubscriptionsCsv, deleteAdminSubscription, deleteUnpaidSubscription, getLatestCustomerContact, getOwnedSubscription, getUnpaidSubscriptionByNickyRequestId, isMissingCustomerSubscriptionSchema, isSameSiteMutation, listAdminSubscriptions, listAdminSubscriptionsForExport, listCustomerSubscriptions, listPendingNickySubscriptionsForSweep, markSubscriptionPaid, markSubscriptionPaidByNicky, markSubscriptionUnpaid, permanentlyDeleteAdminSubscription, readSubscriptionForm, releaseCancelledNickyPaymentRequest, restoreAdminSubscription, saveNickyPaymentRequest, saveUnpaidSubscription, subscriptionPage, subscriptionPaymentFilter } from "./customer-subscriptions.server";
 import { CHECKOUT_COUNTRIES, countryName, resolveCountryCode, validateCheckoutContact } from "./checkout-contact";
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -139,6 +139,27 @@ describe("subscription persistence protections", () => {
     const { db: invalidDb, raw } = fakeDb();
     expect(await getUnpaidSubscriptionByNickyRequestId(invalidDb, "invalid")).toBeNull();
     expect(raw.select).not.toHaveBeenCalled();
+  });
+  it("releases a canceled Nicky link cleanly back to provider-less unpaid state and sweeps recent pending Nicky orders", async () => {
+    const { db: relDb, chain: relChain } = fakeDb([{ id }]);
+    expect(await releaseCancelledNickyPaymentRequest(relDb, owner, id, "9LUWK8")).toBe(true);
+    expect(relChain.set.mock.calls[0][0]).toMatchObject({
+      paymentProvider: null,
+      nickyPaymentRequestId: null,
+      nickyPaymentRequestShortId: null,
+      nickyAssetId: null,
+      nickyPaymentUrl: null,
+    });
+    const relWhere = query(relChain.where.mock.calls[0][0]);
+    expect(relWhere.params).toContain("9LUWK8");
+    expect(relWhere.sql).toContain('"nicky_payment_request_short_id"');
+
+    const { db: sweepDb, chain: sweepChain } = fakeDb([], [{ id }]);
+    expect(await listPendingNickySubscriptionsForSweep(sweepDb, 10)).toEqual([{ id }]);
+    expect(sweepChain.limit).toHaveBeenCalledWith(10);
+    const sweepWhere = query(sweepChain.where.mock.calls[0][0]);
+    expect(sweepWhere.params).toContain("nicky");
+    expect(sweepWhere.sql).toContain('"nicky_payment_request_id" is not null');
   });
   it("reports a paid, deleted, or foreign record as unavailable", async () => {
     const { db } = fakeDb(); expect(await deleteUnpaidSubscription(db, owner, id)).toBe(false);
