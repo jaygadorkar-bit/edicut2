@@ -89,17 +89,40 @@ export async function projectReviewLoader(
         driveFileId: string | null;
         mime: string;
         bytes: number;
+        title: string;
+        decision: string;
+        projectStatus: string;
       }>(
         await db.execute(
-          sql`SELECT v.provider,v.public_id AS "publicId",v.drive_file_id AS "driveFileId",v.mime,v.bytes::double precision AS bytes FROM project_review_versions v JOIN workspace_projects p ON p.id=v.project_id WHERE p.id=${projectId}::uuid AND v.id=${versionId}::uuid AND v.provider IN ('cloudinary','google_drive') AND ${projectReviewAccessSql(actor)}`,
+          sql`SELECT v.provider,v.public_id AS "publicId",v.drive_file_id AS "driveFileId",v.mime,v.bytes::double precision AS bytes,v.title,v.decision,p.status AS "projectStatus" FROM project_review_versions v JOIN workspace_projects p ON p.id=v.project_id WHERE p.id=${projectId}::uuid AND v.id=${versionId}::uuid AND v.provider IN ('cloudinary','google_drive') AND ${projectReviewAccessSql(actor)}`,
         ),
       )[0];
       if (!media) throw new Response("Video not found.", { status: 404 });
+      const isDownload = url.searchParams.get("download") === "1";
+      const isClientActor = !actor.admin && !["editor", "project_manager"].includes(actor.role);
+      if (isDownload && isClientActor && media.projectStatus !== "delivered" && media.decision !== "approved") {
+        throw new Response("Confirm project completion before downloading final files.", { status: 403 });
+      }
+      let mediaResponse: Response;
       if (media.provider === "google_drive") {
         if (!media.driveFileId) throw new Response("Video not found.", { status: 404 });
-        return streamGoogleDriveReviewVideo({ driveFileId: media.driveFileId, mime: media.mime, bytes: media.bytes }, args.request, db, args.context);
+        mediaResponse = await streamGoogleDriveReviewVideo({ driveFileId: media.driveFileId, mime: media.mime, bytes: media.bytes }, args.request, db, args.context);
+      } else {
+        mediaResponse = await streamReviewVideo(media, args.request, args.context);
       }
-      return streamReviewVideo(media, args.request, args.context);
+      if (isDownload && mediaResponse.ok) {
+        const ext = media.mime.includes("webm") ? "webm" : media.mime.includes("quicktime") ? "mov" : "mp4";
+        const baseName = (media.title || "edicut-video").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "edicut-video";
+        const fileName = baseName.toLowerCase().endsWith(`.${ext}`) ? baseName : `${baseName}.${ext}`;
+        const headers = new Headers(mediaResponse.headers);
+        headers.set("Content-Disposition", `attachment; filename="${fileName}"`);
+        return new Response(mediaResponse.body, {
+          status: mediaResponse.status,
+          statusText: mediaResponse.statusText,
+          headers,
+        });
+      }
+      return mediaResponse;
     }
     const data = await loadProjectReview(
       db,

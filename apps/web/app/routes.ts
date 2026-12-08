@@ -64,6 +64,7 @@ export default [
     route("dashboard/channel", "routes/dashboard-channel.tsx"),
     route("dashboard/creator-profile", "routes/dashboard-creator-profile.tsx"),
     route("dashboard/projects", "routes/dashboard-projects.tsx"),
+    route("dashboard/files", "routes/dashboard-files.tsx"),
     route("dashboard/clients", "routes/dashboard-clients.tsx"),
     route("dashboard/projects/:projectId", "routes/dashboard-project-review.tsx"),
     route("dashboard/reviews", "routes/dashboard-reviews.ts"),

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   ArrowUp,
+  CheckCircle2,
   ChevronRight,
   ClipboardList,
   Download,
   ExternalLink,
   FileVideo,
+  FolderDown,
   HardDrive,
   History,
   Lock,
@@ -169,6 +171,7 @@ export function ProjectReviewWorkspace({
     [reviewPane, setReviewPane] = useState<"messages" | "files">("messages"),
     [messageScope, setMessageScope] = useState<"version" | "project">("version"),
     [internalUploadOpen, setInternalUploadOpen] = useState(false),
+    [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const uploadOpen = controlledUploadOpen ?? internalUploadOpen;
   const setUploadOpen = useCallback((open: boolean) => {
@@ -829,8 +832,105 @@ export function ProjectReviewWorkspace({
               Upload version
             </button>
           ) : null}
+          {(() => {
+            const latestVersion = versions[0] ?? null;
+            const isCompleted = project.status === "delivered" || latestVersion?.decision === "approved";
+            if (!ready || !latestVersion) return null;
+            if (data.canDecide && !isCompleted) {
+              return (
+                <button
+                  type="button"
+                  className="review-button review-button--approve review-button--compact"
+                  disabled={busy}
+                  onClick={() => {
+                    player.current?.pause();
+                    setConfirmCompleteOpen(true);
+                  }}
+                >
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                  Confirm completed
+                </button>
+              );
+            }
+            if (isCompleted && !actor.admin) {
+              const downloadUrl = latestVersion.provider !== "youtube"
+                ? `${mediaUrl(latestVersion.id)}${mediaUrl(latestVersion.id).includes("?") ? "&" : "?"}download=1`
+                : null;
+              return (
+                <>
+                  {downloadUrl ? (
+                    <a
+                      href={downloadUrl}
+                      className="review-button review-button--approve review-button--compact"
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      Download final
+                    </a>
+                  ) : null}
+                  <Link
+                    to="/dashboard/files"
+                    className="review-button review-button--compact"
+                  >
+                    <FolderDown size={14} aria-hidden="true" />
+                    Files
+                  </Link>
+                </>
+              );
+            }
+            return null;
+          })()}
         </div>
       </header>
+      {(() => {
+        const latestVersion = versions[0] ?? null;
+        const isCompleted = project.status === "delivered" || latestVersion?.decision === "approved";
+        if (!confirmCompleteOpen || !ready || !data.canDecide || !latestVersion || isCompleted) return null;
+        return (
+          <div
+            role="alertdialog"
+            aria-label="Confirm project completion"
+            className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-950"
+          >
+            <div className="min-w-0">
+              <strong className="font-bold">Confirm “{project.title}” is completed?</strong>
+              <p className="mt-0.5 text-xs text-emerald-900/80">
+                This approves the latest cut ({latestVersion.title}) and unlocks project file downloads in your Files folder.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="review-button review-button--compact"
+                disabled={busy}
+                onClick={() => setConfirmCompleteOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="review-button review-button--approve review-button--compact"
+                disabled={busy}
+                onClick={async () => {
+                  const form = new FormData();
+                  form.set("intent", "decide-version");
+                  form.set("versionId", latestVersion.id);
+                  form.set("decision", "approved");
+                  form.set("note", "Confirmed completed by client to unlock file downloads.");
+                  if (project.reviewRevision !== undefined) {
+                    form.set("expectedRevision", String(project.reviewRevision));
+                  }
+                  form.set("expectedUpdatedAt", String(latestVersion.updatedAt));
+                  const res = await submit(form);
+                  if (!res?.error) setConfirmCompleteOpen(false);
+                }}
+              >
+                <CheckCircle2 size={14} aria-hidden="true" />
+                {busy ? "Confirming…" : "Confirm & unlock files"}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
       {result?.error ? (
         <div className="review-notice is-error" role="alert">
           <span>{result.error}</span>
