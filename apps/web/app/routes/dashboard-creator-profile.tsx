@@ -63,7 +63,6 @@ export default function CreatorProfileRoute() {
   const saving = navigation.state !== "idle" && navigation.formData?.get("intent") === "save-channel";
   const values = { ...profile, platform: profile?.platform ?? inferCreatorPlatform(profile?.channelUrl ?? ""), ...result?.values };
   const optional = { values, errors: result?.errors, required: false, showOptional: false };
-  const sectionClass = "neo-workspace__panel grid min-w-0 gap-5 rounded-[20px] p-5 sm:grid-cols-2 sm:p-6";
 
   return (
     <WorkspaceShell
@@ -79,33 +78,31 @@ export default function CreatorProfileRoute() {
       startProjectTo="/dashboard/projects#new-project"
       notificationsTo={features.includes("reviews") ? "/dashboard/reviews" : null}
     >
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-4xl">
         <header className="mb-5">
           <h2 className="site-section-title">Creator profile</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Save your creator details, brand assets, and preferences for future edits. Every field is optional, and you can come back to update it anytime.</p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">Save your channel details and brand assets folder for future edits. Every field is optional.</p>
         </header>
         {ready ? (
           <Form method="post" aria-label="Edit creator profile">
             <input type="hidden" name="intent" value="save-channel" />
             <IntakeErrors error={result?.error} errors={result?.errors} />
-            <fieldset disabled={saving} className="grid min-w-0 gap-4">
-              <section className={sectionClass} aria-labelledby="creator-channel-title">
-                <h3 id="creator-channel-title" className="neo-workspace__module-title text-lg font-bold sm:col-span-2">Channel profile</h3>
+            <section className="neo-workspace__panel rounded-[20px] p-5 sm:p-7" aria-labelledby="creator-channel-title">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
+                <h3 id="creator-channel-title" className="neo-workspace__module-title text-lg font-bold">Channel &amp; brand assets</h3>
+                <span className="text-xs font-medium text-slate-500">Shared with your editing team</span>
+              </div>
+              <fieldset disabled={saving} className="grid min-w-0 gap-x-5 gap-y-5 sm:grid-cols-2">
                 <IntakeField name="channelName" {...CREATOR_PROFILE_TEXT_FIELDS.channelName} {...optional} />
                 <CreatorPlatformField values={values} errors={result?.errors} />
-                <div className="sm:col-span-2"><IntakeField name="channelUrl" label="Public profile link" type="url" hint="A link to your channel, podcast, or website." {...optional} /></div>
-              </section>
-              <section className={sectionClass} aria-labelledby="creator-brand-title">
-                <h3 id="creator-brand-title" className="neo-workspace__module-title text-lg font-bold sm:col-span-2">Brand assets</h3>
-                <div className="sm:col-span-2">
-                  <IntakeField name="brandUrl" label="Brand assets folder" type="url" hint="Link to a shared folder with your logos, fonts, templates, and other files. Give your editing team access to the folder." {...optional} />
-                </div>
-              </section>
-            </fieldset>
-            <div className="neo-workspace__panel sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mt-4 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-2xl p-3 lg:bottom-4">
-              {result?.success && !saving ? <p role="status" className="mr-auto text-sm font-bold text-emerald-800">Creator profile saved.</p> : null}
-              <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#6550d8] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#5340bd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6550d8] disabled:opacity-60 sm:w-auto">{saving ? "Saving…" : "Save creator profile"}</button>
-            </div>
+                <IntakeField name="channelUrl" label="Public profile link" type="url" hint="Link to your channel, podcast, or website." {...optional} />
+                <IntakeField name="brandUrl" label="Brand assets folder" type="url" hint="Shared folder with logos, fonts, and templates." {...optional} />
+              </fieldset>
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200/70 pt-5">
+                {result?.success && !saving ? <p role="status" className="mr-auto text-sm font-bold text-emerald-800">Creator profile saved.</p> : null}
+                <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#6550d8] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#5340bd] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6550d8] disabled:opacity-60 sm:w-auto">{saving ? "Saving…" : "Save creator profile"}</button>
+              </div>
+            </section>
           </Form>
         ) : <p role="status" className="neo-workspace__panel rounded-2xl p-5 text-sm text-slate-600">Creator profile settings are temporarily unavailable. Please try again shortly.</p>}
       </div>
