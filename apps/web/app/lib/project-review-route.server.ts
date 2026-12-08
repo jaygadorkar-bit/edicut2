@@ -20,10 +20,13 @@ import {
   isMissingReviewSchema,
   loadProjectReview,
   mutateProjectReview,
+  permanentlyDeleteAdminProject,
   projectReviewAccessSql,
   requireReviewActor,
+  restoreAdminProject,
   reviewRows,
   saveReviewVersion,
+  trashAdminProject,
 } from "./project-review.server";
 import {
   deleteReviewVideo,
@@ -141,8 +144,8 @@ export async function projectReviewAction(
   if (limit !== "allowed")
     return { error: "Please wait a minute before trying again." };
   try {
-    const project = await findReviewProject(db, actor, projectId);
     if (chunk) {
+      await findReviewProject(db, actor, projectId);
       if (!actor.admin && !["editor","project_manager"].includes(actor.role)) throw new Response("Only the assigned team can upload videos.",{status:403});
       const provider = await reviewUploadProvider(db, actor, projectId, new URL(args.request.url).searchParams.get("upload") || "");
       return provider === "google_drive" ? await googleDriveUploadChunk(args,db,actor,projectId) : await youtubeUploadChunk(args,db,actor,projectId);
@@ -156,6 +159,21 @@ export async function projectReviewAction(
         error: "This form could not be read or exceeds the upload limit.",
       };
     const uploadIntent = String(form.get("intent"));
+    if (
+      uploadIntent === "trash-project" ||
+      uploadIntent === "restore-project" ||
+      uploadIntent === "permanently-delete-project"
+    ) {
+      const expectedUpdatedAt = form.get("expectedUpdatedAt")
+        ? String(form.get("expectedUpdatedAt"))
+        : null;
+      return uploadIntent === "trash-project"
+        ? await trashAdminProject(db, actor, projectId, expectedUpdatedAt)
+        : uploadIntent === "restore-project"
+          ? await restoreAdminProject(db, actor, projectId, expectedUpdatedAt)
+          : await permanentlyDeleteAdminProject(db, actor, projectId, expectedUpdatedAt);
+    }
+    const project = await findReviewProject(db, actor, projectId);
     if (multipart && uploadIntent === "add-comment" && form.has("voice"))
       return await addReviewVoiceComment(args, db, actor, project.id, form);
     if (multipart && uploadIntent === "add-project-message" && form.has("voice"))
