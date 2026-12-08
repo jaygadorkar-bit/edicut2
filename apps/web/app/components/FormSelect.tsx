@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { Select } from "./Select";
 
 export type FormSelectOption = {
   value: string;
   label: string;
   disabled?: boolean;
+  icon?: ReactNode;
 };
 
 /** Compatibility API for project forms; menus share the same accessible control. */
@@ -30,6 +32,10 @@ export function FormSelect({
   describedBy?: string;
   className?: string;
 }) {
+  const hasIcons = options.some((option) => option.icon !== undefined);
+  const iconByValue = hasIcons
+    ? new Map(options.map((option) => [option.value, option.icon]))
+    : null;
   return (
     <Select
       id={id}
@@ -41,6 +47,23 @@ export function FormSelect({
       aria-describedby={describedBy}
       aria-labelledby={`${id}-label`}
       className={className}
+      renderOption={
+        iconByValue
+          ? (option) => {
+              const icon = iconByValue.get(option.value);
+              return (
+                <span className="inline-flex items-center gap-2.5">
+                  {icon ? (
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                      {icon}
+                    </span>
+                  ) : null}
+                  <span>{option.label}</span>
+                </span>
+              );
+            }
+          : undefined
+      }
       onChange={(event) => onChange(event.currentTarget.value)}
     >
       {options.map((option) => (

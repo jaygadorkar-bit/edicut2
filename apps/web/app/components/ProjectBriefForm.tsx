@@ -36,6 +36,23 @@ export function creditLabel(purchase: ClientPurchase) {
   return purchase.type === "monthly" ? `${purchase.remaining / 60} editing hours available` : `${purchase.remaining} video credit available`;
 }
 
+function AspectRatioShape({ ratio }: { ratio: string }) {
+  const dimensions =
+    ratio === "16:9"
+      ? "h-[11px] w-5"
+      : ratio === "9:16"
+        ? "h-5 w-[11px]"
+        : ratio === "1:1"
+          ? "h-[15px] w-[15px]"
+          : "h-4 w-[13px]";
+  return (
+    <span
+      className={`inline-block rounded-[3px] border-[1.75px] border-[#6550d8]/80 bg-[#6550d8]/12 ${dimensions}`}
+      aria-hidden="true"
+    />
+  );
+}
+
 export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_PACKAGES, token, result, minimumDeliveryDate: _minimumDeliveryDate, hasProfile = false, driveConnected = true }: { purchases: ClientPurchase[]; packages?: EditingPackage[]; token: string; result?: BriefResult; minimumDeliveryDate?: string; hasProfile?: boolean; driveConnected?: boolean }) {
   const hasBalance = purchases.length > 0;
   const showCreatorProfileStep = !hasProfile;
@@ -425,11 +442,25 @@ export function ProjectBriefForm({ purchases, packages: _packages = ALL_EDITING_
           <input type="hidden" name="aspectRatio" value="9:16" />
           <div className="min-w-0">
             <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Video shape</span>
-            <div className="flex min-h-11 items-center rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 text-sm font-medium text-slate-700">
-              Vertical (9:16) · Short-form
+            <div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 text-sm font-medium text-slate-700">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                <AspectRatioShape ratio="9:16" />
+              </span>
+              <span>Vertical (9:16) · Short-form</span>
             </div>
           </div>
-        </> : field("aspectRatio", "Video shape", { choices: [["16:9", "Landscape (16:9)"], ["9:16", "Vertical (9:16)"], ["1:1", "Square (1:1)"], ["4:5", "Portrait (4:5)"]].map(([value, label]) => ({ value, label })) })}
+        </> : field("aspectRatio", "Video shape", {
+          choices: [
+            ["16:9", "Landscape (16:9)"],
+            ["9:16", "Vertical (9:16)"],
+            ["1:1", "Square (1:1)"],
+            ["4:5", "Portrait (4:5)"],
+          ].map(([value, label]) => ({
+            value,
+            label,
+            icon: <AspectRatioShape ratio={value} />,
+          })),
+        })}
         {field("resolution", "Video quality", { choices: ["1080p", "4K"].map(value => ({ value, label: value })) })}
         {field("captions", "Captions", { choices: [["None", "No captions"], ["Burned-in", "Visible on the video"], ["Subtitle file", "Separate subtitle file"], ["Both", "Video captions + subtitle file"]].map(([value, label]) => ({ value, label })) })}
         {field("deadline", "Delivery time", { choices: DELIVERY_SPEED_OPTIONS.map(({ value, label }) => ({ value, label })) })}

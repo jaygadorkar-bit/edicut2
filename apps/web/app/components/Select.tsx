@@ -69,7 +69,9 @@ export function selectOptions(
 type SelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
   "multiple" | "size"
->;
+> & {
+  renderOption?: (option: SelectOption) => ReactNode;
+};
 const useClientLayoutEffect =
   typeof document === "undefined" ? useEffect : useLayoutEffect;
 
@@ -90,6 +92,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       autoFocus,
       tabIndex,
       title,
+      renderOption,
       ...props
     },
     forwardedRef,
@@ -352,7 +355,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           }}
         >
           <span className="site-select__value">
-            {options[selected]?.label || "Choose an option"}
+            {options[selected]
+              ? renderOption
+                ? renderOption(options[selected])
+                : options[selected].label
+              : "Choose an option"}
           </span>
           <ChevronDown
             className="site-select__chevron"
@@ -433,7 +440,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                           choose(index);
                         }}
                       >
-                        <span>{option.label}</span>
+                        <span>{renderOption ? renderOption(option) : option.label}</span>
                         {selectedValue === option.value ? (
                           <Check size={16} aria-hidden="true" />
                         ) : null}
