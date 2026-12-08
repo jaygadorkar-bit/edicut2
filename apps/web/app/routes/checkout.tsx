@@ -590,9 +590,11 @@ function CheckoutContent() {
   const [couponInput, setCouponInput] = useState(couponCode);
   const [couponRequestCode, setCouponRequestCode] = useState("");
   const [selectedAddOnIds, setSelectedAddOnIds] = useState(initialAddOns.map(item => item.id));
-  const [paymentOption, setPaymentOption] = useState<PaymentOption>(initialPaymentOption);
   const lockedProvider = savedSubscription?.paymentProvider === "nicky" || savedSubscription?.paymentProvider === "cryptomus"
     ? savedSubscription.paymentProvider : null;
+  const nickyOrder = savedSubscription?.paymentProvider === "nicky";
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>(() => nickyOrder ? "crypto" : initialPaymentOption);
+  const activePaymentOption: PaymentOption = nickyOrder ? "crypto" : paymentOption;
   const [chosenProvider, setChosenProvider] = useState<CryptoProvider>(() => lockedProvider ?? (nickyEnabled && !cryptomusEnabled ? "nicky" : "cryptomus"));
   const addOns = paymentStep ? initialAddOns : selectedPackageAddOns(selectedAddOnIds, editingPackage.packageType, editingPackage.slug);
   const addOnCents = packageAddOnTotal(addOns);
@@ -635,7 +637,6 @@ function CheckoutContent() {
   const cardHref = `/checkout/${editingPackage.slug}?${cardStepQuery}`;
 
   const includedTeam = getIncludedPackageStaffing(editingPackage);
-  const nickyOrder = savedSubscription?.paymentProvider === "nicky";
   const cryptoProvider = lockedProvider ?? chosenProvider;
   const nickyCheckout = paymentStep && cryptoProvider === "nicky";
   const hasActiveNicky = Boolean(
@@ -1017,15 +1018,15 @@ function CheckoutContent() {
                     </p>
                   ) : null}
 
-                  {!nickyOrder ? <fieldset className="checkout-methods" aria-label="Choose payment method">
+                  <fieldset className="checkout-methods" aria-label="Choose payment method">
                     <legend className="sr-only">Choose a payment option</legend>
 
-                    <label className="checkout-method" data-selected={paymentOption === "crypto"}>
+                    <label className="checkout-method" data-selected={activePaymentOption === "crypto"}>
                       <input
                         type="radio"
                         name="paymentMethod"
                         value="crypto"
-                        checked={paymentOption === "crypto"}
+                        checked={activePaymentOption === "crypto"}
                         onChange={() => setPaymentOption("crypto")}
                         className="checkout-method__radio"
                       />
@@ -1039,26 +1040,29 @@ function CheckoutContent() {
                             <span className="checkout-method__badge">{showCryptomusOption ? "Cryptomus / Nicky" : "Nicky"}</span>
                           </div>
                           <p className="checkout-method__description">
-                            {showCryptomusOption
-                              ? "Choose a provider below, then select a coin and network on its payment page."
-                              : "Select your coin and network on Nicky’s secure payment page."}
+                            {nickyOrder
+                              ? "This order is linked to Nicky. Open your saved payment link or check its status below."
+                              : showCryptomusOption
+                                ? "Choose a provider below, then select a coin and network on its payment page."
+                                : "Select your coin and network on Nicky’s secure payment page."}
                           </p>
                         </div>
                         <span className="checkout-method__check" aria-hidden="true">
                           <Check size={12} strokeWidth={3} />
                         </span>
                       </div>
-                      {paymentOption === "crypto" && gatewayError ? (
+                      {activePaymentOption === "crypto" && gatewayError ? (
                         <p id="gateway-notice" role="status" className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">Crypto checkout setup is still being completed. Try again later.</p>
                       ) : null}
                     </label>
 
-                    <label className="checkout-method" data-selected={paymentOption === "card"}>
+                    <label className="checkout-method" data-selected={activePaymentOption === "card"} data-disabled={nickyOrder ? "true" : undefined}>
                       <input
                         type="radio"
                         name="paymentMethod"
                         value="card"
-                        checked={paymentOption === "card"}
+                        checked={activePaymentOption === "card"}
+                        disabled={nickyOrder}
                         onChange={() => setPaymentOption("card")}
                         className="checkout-method__radio"
                       />
@@ -1069,10 +1073,14 @@ function CheckoutContent() {
                         <div className="checkout-method__copy">
                           <div className="checkout-method__title-row">
                             <h3 className="checkout-method__title">Pay with Credit / Debit Card</h3>
-                            <span className="checkout-method__badge checkout-method__badge--accent">Payment link</span>
+                            <span className={nickyOrder ? "checkout-method__badge" : "checkout-method__badge checkout-method__badge--accent"}>
+                              {nickyOrder ? "Unavailable for this order" : "Payment link"}
+                            </span>
                           </div>
                           <p className="checkout-method__description">
-                            Save your billing info to receive a secure card payment link.
+                            {nickyOrder
+                              ? "This order already has a Nicky payment link. Remove it in your dashboard to pay by card instead."
+                              : "Save your billing info to receive a secure card payment link."}
                           </p>
                         </div>
                         <span className="checkout-method__check" aria-hidden="true">
@@ -1080,9 +1088,9 @@ function CheckoutContent() {
                         </span>
                       </div>
                     </label>
-                  </fieldset> : null}
+                  </fieldset>
 
-                  {(paymentOption === "crypto" || nickyOrder) && showCryptomusOption ? (
+                  {(activePaymentOption === "crypto" || nickyOrder) && showCryptomusOption ? (
                     <fieldset className="mt-4 grid gap-2" aria-describedby={lockedProvider ? "checkout-provider-lock" : undefined}>
                       <legend className="mb-2 text-sm font-bold neo-ink">Crypto payment provider</legend>
                       {([
@@ -1101,7 +1109,7 @@ function CheckoutContent() {
                   ) : null}
 
                   <div className="mt-auto pt-4">
-                    {paymentOption === "card" && !nickyOrder ? (
+                    {activePaymentOption === "card" ? (
                       <>
                         {savedSubscription?.manualPaymentUrl && savedSubscription.status === "unpaid" ? (
                           <a href={savedSubscription.manualPaymentUrl} target="_blank" rel="noopener noreferrer" className="checkout-cta-primary">
@@ -1137,7 +1145,11 @@ function CheckoutContent() {
                           </label>
                         ) : null}
                         {!selectedProviderAvailable ? (
-                          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{nickyCheckout ? "Nicky" : "Cryptomus"} needs a public HTTPS checkout and working provider settings. {lockedProvider ? "If you already sent a payment, check its status before paying again." : "Choose an available payment option."}</p>
+                          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                            {savedSubscription?.manualPaymentUrl && nickyCheckout
+                              ? "This order already has a card payment link. Choose Pay with Credit / Debit Card above to open it."
+                              : `${nickyCheckout ? "Nicky" : "Cryptomus"} needs a public HTTPS checkout and working provider settings. ${lockedProvider ? "If you already sent a payment, check its status before paying again." : "Choose an available payment option."}`}
+                          </p>
                         ) : hasActiveNicky ? (
                           <div className="grid gap-3">
                             {actionData?.paymentPending || nickyPaymentReported ? (

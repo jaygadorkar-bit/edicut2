@@ -56,9 +56,29 @@ describe("checkout payment & card billing UI", () => {
       nickyEnabled: true,
     });
     expect(html).toContain("Pay with Crypto");
+    expect(html).toContain("Pay with Credit / Debit Card");
     expect(html).toContain("Pay $80.00 on Nicky");
     expect(html).not.toContain("Cryptomus");
     expect(html).not.toContain("Crypto payment provider");
+
+    const lockedNickyHtml = renderCheckout({
+      ...baseLoader,
+      cryptomusEnabled: false,
+      nickyEnabled: true,
+      savedSubscription: {
+        ...baseLoader.savedSubscription,
+        paymentProvider: "nicky",
+        nickyPaymentRequestId: "request-id",
+        nickyPaymentUrl: "https://pay.nicky.me/payment-order/EdiCut1?paymentId=Request1",
+      },
+    });
+    expect(lockedNickyHtml).toContain("Pay with Crypto");
+    expect(lockedNickyHtml).toContain("Pay with Credit / Debit Card");
+    expect(lockedNickyHtml).toContain("Unavailable for this order");
+    expect(lockedNickyHtml).toContain("Open Nicky payment");
+    expect(lockedNickyHtml).toContain("Check payment status");
+    expect(lockedNickyHtml).not.toContain("Cryptomus");
+    expect(lockedNickyHtml).not.toContain("Continue to card details");
   });
 
   it("lets a returning Nicky customer check their existing payment without another payment prompt", () => {

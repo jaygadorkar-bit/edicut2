@@ -86,6 +86,21 @@
   outline-offset: 3px;
 }
 
+.checkout-method[data-disabled="true"] {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.checkout-method[data-disabled="true"]:hover,
+.checkout-method[data-disabled="true"]:active {
+  transform: none;
+  background: var(--neo-surface);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    5px 5px 12px rgba(132, 148, 163, 0.2),
+    -5px -5px 12px rgba(255, 255, 255, 0.9);
+}
+
 .checkout-method__radio {
   position: absolute;
   width: 1px;
