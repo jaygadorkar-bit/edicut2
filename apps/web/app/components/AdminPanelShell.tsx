@@ -3,6 +3,7 @@ import { useRouteLoaderData } from "react-router";
 import { adminPath } from "../lib/admin-paths";
 import { useAdminNavigationCounts } from "../lib/use-admin-navigation-counts";
 import { ConfirmSignOutButton } from "./ConfirmSignOutButton";
+import { AdminViewAsUserButton } from "./AdminViewAsUserButton";
 import { WorkspaceShell, type WorkspaceNavigationPanel } from "./WorkspaceShell";
 
 export const adminPanelNavItems = [
@@ -114,7 +115,12 @@ export function AdminPanelShell({ title, activeTab, account, unreadEnquiryCount,
         </ConfirmSignOutButton>
       )}
       headerActions={headerActions}
-      headerLeadingActions={headerLeadingActions}
+      headerLeadingActions={(
+        <>
+          <AdminViewAsUserButton />
+          {headerLeadingActions}
+        </>
+      )}
     >
       <span className="sr-only" role="status" aria-atomic="true">{`${counts.unreadEnquiryCount} unread enquiries. ${counts.availableUpdateCount} ${counts.availableUpdateCount === 1 ? "software update" : "software updates"} available.`}</span>
       {children}
