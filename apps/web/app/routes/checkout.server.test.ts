@@ -801,5 +801,7 @@ describe("Nicky checkout", () => {
     });
     const existingCryptomusLoader = await loader(args("?step=payment&subscription=saved-id", undefined, "creator-pro", hiddenContext));
     expect(existingCryptomusLoader.cryptomusEnabled).toBe(true);
+    expect(existingCryptomusLoader.initialPaymentOption).toBe("crypto");
+    expect(newOrderLoader.initialPaymentOption).toBe("card");
   });
 });

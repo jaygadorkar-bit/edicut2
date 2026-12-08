@@ -134,7 +134,6 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
   const cardStep = stepParam === "card";
   const paymentStep = stepParam === "payment" || cardStep;
   const cardRequested = cardStep && url.searchParams.get("requested") === "1";
-  const initialPaymentOption: PaymentOption = url.searchParams.get("method") === "card" ? "card" : "crypto";
   const savedSubscription = !demoMode && (paymentStep || url.searchParams.has("subscription"))
     ? await getOwnedSubscription(getDbFromContext(context), userId, url.searchParams.get("subscription") || "", editingPackage.slug)
     : null;
@@ -147,6 +146,14 @@ export async function loader({ request, url, params, context }: LoaderFunctionAr
   if (cardStep && savedSubscription?.paymentProvider === "nicky") {
     throw redirect(`/checkout/${editingPackage.slug}?step=payment&subscription=${savedSubscription.id}`);
   }
+  const requestedMethod = url.searchParams.get("method");
+  const initialPaymentOption: PaymentOption = requestedMethod === "crypto"
+    ? "crypto"
+    : requestedMethod === "card"
+      ? "card"
+      : savedSubscription?.paymentProvider === "nicky" || savedSubscription?.paymentProvider === "cryptomus"
+        ? "crypto"
+        : "card";
 
   let nickyEnabled = false;
   let cryptomusEnabled = false;
@@ -1021,6 +1028,39 @@ function CheckoutContent() {
                   <fieldset className="checkout-methods" aria-label="Choose payment method">
                     <legend className="sr-only">Choose a payment option</legend>
 
+                    <label className="checkout-method" data-selected={activePaymentOption === "card"} data-disabled={nickyOrder ? "true" : undefined}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="card"
+                        checked={activePaymentOption === "card"}
+                        disabled={nickyOrder}
+                        onChange={() => setPaymentOption("card")}
+                        className="checkout-method__radio"
+                      />
+                      <div className="checkout-method__header">
+                        <span className="checkout-method__icon" aria-hidden="true">
+                          <CreditCard size={19} />
+                        </span>
+                        <div className="checkout-method__copy">
+                          <div className="checkout-method__title-row">
+                            <h3 className="checkout-method__title">Pay with Credit / Debit Card</h3>
+                            <span className={nickyOrder ? "checkout-method__badge" : "checkout-method__badge checkout-method__badge--accent"}>
+                              {nickyOrder ? "Unavailable for this order" : "Payment link"}
+                            </span>
+                          </div>
+                          <p className="checkout-method__description">
+                            {nickyOrder
+                              ? "Cancel the previous order from your dashboard to change payment method."
+                              : "Save your billing info to receive a secure card payment link."}
+                          </p>
+                        </div>
+                        <span className="checkout-method__check" aria-hidden="true">
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      </div>
+                    </label>
+
                     <label className="checkout-method" data-selected={activePaymentOption === "crypto"}>
                       <input
                         type="radio"
@@ -1054,39 +1094,6 @@ function CheckoutContent() {
                       {activePaymentOption === "crypto" && gatewayError ? (
                         <p id="gateway-notice" role="status" className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">Crypto checkout setup is still being completed. Try again later.</p>
                       ) : null}
-                    </label>
-
-                    <label className="checkout-method" data-selected={activePaymentOption === "card"} data-disabled={nickyOrder ? "true" : undefined}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="card"
-                        checked={activePaymentOption === "card"}
-                        disabled={nickyOrder}
-                        onChange={() => setPaymentOption("card")}
-                        className="checkout-method__radio"
-                      />
-                      <div className="checkout-method__header">
-                        <span className="checkout-method__icon" aria-hidden="true">
-                          <CreditCard size={19} />
-                        </span>
-                        <div className="checkout-method__copy">
-                          <div className="checkout-method__title-row">
-                            <h3 className="checkout-method__title">Pay with Credit / Debit Card</h3>
-                            <span className={nickyOrder ? "checkout-method__badge" : "checkout-method__badge checkout-method__badge--accent"}>
-                              {nickyOrder ? "Unavailable for this order" : "Payment link"}
-                            </span>
-                          </div>
-                          <p className="checkout-method__description">
-                            {nickyOrder
-                              ? "This order already has a Nicky payment link. Remove it in your dashboard to pay by card instead."
-                              : "Save your billing info to receive a secure card payment link."}
-                          </p>
-                        </div>
-                        <span className="checkout-method__check" aria-hidden="true">
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      </div>
                     </label>
                   </fieldset>
 

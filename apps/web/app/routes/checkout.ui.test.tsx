@@ -49,20 +49,35 @@ const baseLoader = {
 };
 
 describe("checkout payment & card billing UI", () => {
-  it("hides Cryptomus from checkout when disabled while keeping Nicky as the active crypto option", () => {
-    const html = renderCheckout({
+  it("hides Cryptomus from checkout when disabled, shows Card first by default, and reveals Nicky consent only when Crypto is selected", () => {
+    const defaultCardHtml = renderCheckout({
       ...baseLoader,
+      initialPaymentOption: "card",
       cryptomusEnabled: false,
       nickyEnabled: true,
     });
-    expect(html).toContain("Pay with Crypto");
-    expect(html).toContain("Pay with Credit / Debit Card");
-    expect(html).toContain("Pay $80.00 on Nicky");
-    expect(html).not.toContain("Cryptomus");
-    expect(html).not.toContain("Crypto payment provider");
+    expect(defaultCardHtml.indexOf("Pay with Credit / Debit Card")).toBeLessThan(defaultCardHtml.indexOf("Pay with Crypto"));
+    expect(defaultCardHtml).toContain("Continue to card details");
+    expect(defaultCardHtml).not.toContain("nickyDataConsent");
+    expect(defaultCardHtml).not.toContain("Cryptomus");
+    expect(defaultCardHtml).not.toContain("Crypto payment provider");
+
+    const cryptoSelectedHtml = renderCheckout({
+      ...baseLoader,
+      initialPaymentOption: "crypto",
+      cryptomusEnabled: false,
+      nickyEnabled: true,
+    });
+    expect(cryptoSelectedHtml).toContain("Pay with Crypto");
+    expect(cryptoSelectedHtml).toContain("Pay with Credit / Debit Card");
+    expect(cryptoSelectedHtml).toContain("nickyDataConsent");
+    expect(cryptoSelectedHtml).toContain("Pay $80.00 on Nicky");
+    expect(cryptoSelectedHtml).not.toContain("Cryptomus");
+    expect(cryptoSelectedHtml).not.toContain("Crypto payment provider");
 
     const lockedNickyHtml = renderCheckout({
       ...baseLoader,
+      initialPaymentOption: "crypto",
       cryptomusEnabled: false,
       nickyEnabled: true,
       savedSubscription: {
@@ -75,6 +90,7 @@ describe("checkout payment & card billing UI", () => {
     expect(lockedNickyHtml).toContain("Pay with Crypto");
     expect(lockedNickyHtml).toContain("Pay with Credit / Debit Card");
     expect(lockedNickyHtml).toContain("Unavailable for this order");
+    expect(lockedNickyHtml).toContain("Cancel the previous order from your dashboard to change payment method.");
     expect(lockedNickyHtml).toContain("Open Nicky payment");
     expect(lockedNickyHtml).toContain("Check payment status");
     expect(lockedNickyHtml).not.toContain("Cryptomus");
