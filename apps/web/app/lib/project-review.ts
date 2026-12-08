@@ -79,6 +79,7 @@ export type ReviewProject = {
   notes: string | null;
   billingStatus?: string | null;
   updatedAt: string | Date;
+  deletedAt?: string | Date | null;
   reviewRevision?: number;
 };
 export type ReviewActor = {

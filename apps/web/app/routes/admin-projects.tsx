@@ -13,7 +13,11 @@ import {
   loadReviewEditorOptions,
   loadReviewManagerOptions,
   loadReviewTeamSummaries,
+  loadTrashedProjectCount,
+  permanentlyDeleteAdminProject,
   requireReviewActor,
+  restoreAdminProject,
+  trashAdminProject,
 } from "../lib/project-review.server";
 import { getPositivePage } from "../lib/admin-data-requirements";
 import {
@@ -42,7 +46,7 @@ export async function loader(args: LoaderFunctionArgs) {
     query = (url.searchParams.get("q") || "").trim().slice(0, 120),
     view = url.searchParams.get("view") || "all",
     pageSize = parseProjectPageSize(url.searchParams.get("perPage"), 10);
-  let [queue, summary] = await Promise.all([
+  let [queue, summary, trashed] = await Promise.all([
       loadAssignedProjects(
         db,
         actor,
@@ -53,6 +57,7 @@ export async function loader(args: LoaderFunctionArgs) {
         pageSize,
       ),
       loadAssignedProjectSummary(db, actor),
+      loadTrashedProjectCount(db, actor),
     ]),
     ready = true,
     editors: ReviewEditorOption[] = [],
@@ -86,6 +91,7 @@ export async function loader(args: LoaderFunctionArgs) {
     reviews: summary.reviews,
     delivered: summary.delivered,
     unassigned: summary.unassigned,
+    trashed,
   };
   return { ...queue, projectCounts, actor, editors, managers, teams, sourceUploads: uploadDetails.uploads, sourceUploadAudits: uploadDetails.audits, purchasesByOwner, assignedSubscriptions, pendingProjectCount, ready };
 }
@@ -131,6 +137,26 @@ export async function action(args: ActionFunctionArgs) {
     }
     await sendWorkspaceReceiptInvalidation(args.context, viewer);
     return Response.json({ ok: true, pendingProjectCount: await getAdminPendingProjectCount(db, actor.id) });
+  }
+  if (
+    intent === "trash-project" ||
+    intent === "restore-project" ||
+    intent === "permanently-delete-project"
+  ) {
+    const projectId = String(form.get("projectId") ?? "").trim();
+    const expectedUpdatedAt = form.get("expectedUpdatedAt")
+      ? String(form.get("expectedUpdatedAt"))
+      : null;
+    const result =
+      intent === "trash-project"
+        ? await trashAdminProject(db, actor, projectId, expectedUpdatedAt)
+        : intent === "restore-project"
+          ? await restoreAdminProject(db, actor, projectId, expectedUpdatedAt)
+          : await permanentlyDeleteAdminProject(db, actor, projectId, expectedUpdatedAt);
+    if (result.error) {
+      return Response.json({ error: result.error }, { status: 400 });
+    }
+    return Response.json({ success: result.success ?? "Updated." });
   }
   return Response.json({ error: "Unknown action." }, { status: 400 });
 }
@@ -268,6 +294,42 @@ export default function AdminProjectsQueue() {
               form,
             );
             if (!result.error) await revalidator.revalidate();
+            return result;
+          }}
+          onTrashProject={async (id, expectedUpdatedAt) => {
+            const form = new FormData();
+            form.set("intent", "trash-project");
+            form.set("projectId", id);
+            if (expectedUpdatedAt) form.set("expectedUpdatedAt", expectedUpdatedAt);
+            const result = await sendReviewForm("/site/node-logmin/projects", form);
+            if (!result.error) {
+              window.dispatchEvent(new Event("edicut:admin-counts-refresh"));
+              await revalidator.revalidate();
+            }
+            return result;
+          }}
+          onRestoreProject={async (id, expectedUpdatedAt) => {
+            const form = new FormData();
+            form.set("intent", "restore-project");
+            form.set("projectId", id);
+            if (expectedUpdatedAt) form.set("expectedUpdatedAt", expectedUpdatedAt);
+            const result = await sendReviewForm("/site/node-logmin/projects", form);
+            if (!result.error) {
+              window.dispatchEvent(new Event("edicut:admin-counts-refresh"));
+              await revalidator.revalidate();
+            }
+            return result;
+          }}
+          onPermanentlyDeleteProject={async (id, expectedUpdatedAt) => {
+            const form = new FormData();
+            form.set("intent", "permanently-delete-project");
+            form.set("projectId", id);
+            if (expectedUpdatedAt) form.set("expectedUpdatedAt", expectedUpdatedAt);
+            const result = await sendReviewForm("/site/node-logmin/projects", form);
+            if (!result.error) {
+              window.dispatchEvent(new Event("edicut:admin-counts-refresh"));
+              await revalidator.revalidate();
+            }
             return result;
           }}
         />

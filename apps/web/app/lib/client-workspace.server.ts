@@ -153,7 +153,7 @@ export async function assignActivePackageToProject(
       SELECT id, owner_id AS "ownerId", title, package_slug AS "packageSlug",
              estimated_amount_cents AS "estimatedAmountCents", final_amount_cents AS "finalAmountCents"
       FROM workspace_projects
-      WHERE id = ${projectId}::uuid ${expectedClause}
+      WHERE id = ${projectId}::uuid AND deleted_at IS NULL ${expectedClause}
       FOR UPDATE
     `);
     const projectRows = (Array.isArray(projectResult) ? projectResult : ((projectResult as { rows?: unknown[] }).rows ?? [])) as Array<{
@@ -411,7 +411,7 @@ export async function createUnpaidProject(db: DatabaseClient, ownerId: string, p
     if (briefError) return { error: briefError };
   }
   const existing = await db.select({ id: workspaceProjects.id }).from(workspaceProjects)
-    .where(and(eq(workspaceProjects.ownerId, ownerId), ilike(workspaceProjects.notes, `%Request reference: ${token}%`))).limit(1);
+    .where(and(eq(workspaceProjects.ownerId, ownerId), isNull(workspaceProjects.deletedAt), ilike(workspaceProjects.notes, `%Request reference: ${token}%`))).limit(1);
   if (existing[0]) return { id: existing[0].id };
   const state = await loadClientWorkspace(db, ownerId);
   const channelName = await resolveProjectChannelName(db, ownerId, state.profile);

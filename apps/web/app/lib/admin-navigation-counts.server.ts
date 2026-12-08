@@ -21,7 +21,7 @@ export async function getAdminPendingProjectCount(db: DatabaseClient, adminId?: 
   try {
     const result = await db.execute(sql`SELECT count(*)::integer AS "pendingProjectCount"
       FROM workspace_projects p
-      WHERE p.status <> 'delivered'
+      WHERE p.deleted_at IS NULL AND p.status <> 'delivered'
         AND NOT EXISTS (
           SELECT 1
           FROM project_review_members m

@@ -66,12 +66,12 @@ const clientRollup = (selectedId?: string) => sql`
         WHERE m.project_id=p.id AND editor.active AND editor.deleted_at IS NULL AND editor.role='editor'
       ))::integer unassigned,
       min(p.deadline) FILTER(WHERE p.status<>'delivered') deadline,max(p.updated_at) updated
-    FROM workspace_projects p WHERE p.owner_id=u.id
+    FROM workspace_projects p WHERE p.owner_id=u.id AND p.deleted_at IS NULL
   ) projects
   CROSS JOIN LATERAL (
     SELECT count(*)::integer total FROM project_review_comments c
     JOIN project_review_versions v ON v.id=c.version_id JOIN workspace_projects p ON p.id=v.project_id
-    WHERE p.owner_id=u.id AND NOT c.resolved AND c.category IN ('change','question') AND v.decision<>'approved'
+    WHERE p.owner_id=u.id AND p.deleted_at IS NULL AND NOT c.resolved AND c.category IN ('change','question') AND v.decision<>'approved'
   ) feedback
   WHERE u.role IN ('user','customer') AND u.deleted_at IS NULL
     ${selectedId ? sql`AND u.id=${selectedId}::uuid` : sql``}
@@ -120,7 +120,7 @@ export async function loadClientDirectory(
 
 const clientEvents = (clientId: string) => sql`
   WITH client AS (SELECT * FROM users WHERE id=${clientId}::uuid AND role IN ('user','customer') AND deleted_at IS NULL),
-  projects AS (SELECT p.* FROM workspace_projects p JOIN client c ON c.id=p.owner_id),
+  projects AS (SELECT p.* FROM workspace_projects p JOIN client c ON c.id=p.owner_id WHERE p.deleted_at IS NULL),
   events AS (
     SELECT c.id::text||':account' id,'account' kind,'Client account created' title,COALESCE(c.name,c.email) detail,c.created_at at,c.id "entityId",NULL::uuid "projectId" FROM client c
     UNION ALL SELECT a.client_id::text||':manager','assignment',CASE WHEN a.assigned_by IS NULL THEN 'Existing manager assignment recorded' WHEN a.manager_id IS NULL THEN 'Manager removed' ELSE 'Manager assigned' END,COALESCE(m.name,CASE WHEN a.manager_id IS NULL THEN 'No manager assigned' ELSE 'Assigned manager' END),a.assigned_at,a.client_id,NULL::uuid FROM client_project_managers a JOIN client c ON c.id=a.client_id LEFT JOIN users m ON m.id=a.manager_id
@@ -175,7 +175,7 @@ export async function loadClientDetail(
         FROM project_review_members m JOIN users e ON e.id=m.user_id WHERE m.project_id=p.id AND e.role='editor'),'[]'::jsonb) editors,
       (SELECT count(*)::integer FROM project_review_comments f JOIN project_review_versions v ON v.id=f.version_id
         WHERE v.project_id=p.id AND NOT f.resolved AND f.category IN ('change','question') AND v.decision<>'approved') AS "unresolvedFeedback"
-      FROM workspace_projects p WHERE p.owner_id=${clientId}::uuid ORDER BY (p.status='delivered'),p.deadline NULLS LAST,p.updated_at DESC,p.id
+      FROM workspace_projects p WHERE p.owner_id=${clientId}::uuid AND p.deleted_at IS NULL ORDER BY (p.status='delivered'),p.deadline NULLS LAST,p.updated_at DESC,p.id
       LIMIT ${CLIENT_DETAIL_PAGE_SIZE} OFFSET ${(projectPage - 1) * CLIENT_DETAIL_PAGE_SIZE}`),
     db.execute(sql`SELECT s.id,s.plan_name AS "planName",s.status,s.amount_cents AS "amountCents",s.currency,s.purchase_type AS "purchaseType",s.created_at AS "createdAt",s.paid_at AS "paidAt"
       FROM customer_subscriptions s WHERE s.owner_id=${clientId}::uuid AND s.deleted_at IS NULL ORDER BY (s.status='paid'),s.created_at DESC,s.id

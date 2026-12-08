@@ -5,11 +5,13 @@ import type { ReviewActor } from "./project-review";
 export function projectReviewAccessSql(
   actor: ReviewActor,
   mode: "read" | "upload" | "decide" | "assign" = "read",
+  includeTrashed = false,
 ): SQL {
+  const deletedGuard = includeTrashed && actor.admin ? sql`` : sql`p.deleted_at IS NULL AND `;
   if (actor.admin)
     return mode === "decide"
       ? sql`false`
-      : sql`EXISTS (SELECT 1 FROM admin_users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.role='admin')`;
+      : sql`${deletedGuard}EXISTS (SELECT 1 FROM admin_users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.role='admin')`;
   const staff = ["editor", "project_manager"].includes(actor.role);
   const eligible =
     (mode === "upload" && !staff) ||
@@ -21,5 +23,5 @@ export function projectReviewAccessSql(
         : staff
           ? sql`EXISTS (SELECT 1 FROM project_review_members membership WHERE membership.project_id=p.id AND membership.user_id=${actor.id}::uuid)`
           : sql`p.owner_id=${actor.id}::uuid`;
-  return sql`${eligible} AND EXISTS (SELECT 1 FROM users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.deleted_at IS NULL AND viewer.role=${actor.role})`;
+  return sql`${deletedGuard}${eligible} AND EXISTS (SELECT 1 FROM users viewer WHERE viewer.id=${actor.id}::uuid AND viewer.active AND viewer.deleted_at IS NULL AND viewer.role=${actor.role})`;
 }

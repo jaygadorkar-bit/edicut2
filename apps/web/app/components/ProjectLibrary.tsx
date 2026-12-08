@@ -8,7 +8,9 @@ import {
   Clapperboard,
   FileText,
   FolderOpen,
+  RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import {
   PROJECT_PAGE_SIZE_OPTIONS,
@@ -57,10 +59,13 @@ export function ProjectLibrary({
   onAssign,
   onAssignPackage,
   onMarkProjectRead,
+  onTrashProject,
+  onRestoreProject,
+  onPermanentlyDeleteProject,
 }: {
   projects: ReviewProject[];
   total: number;
-  projectCounts?: { all: number; active: number; reviews: number; delivered: number; unassigned?: number };
+  projectCounts?: { all: number; active: number; reviews: number; delivered: number; unassigned?: number; trashed?: number };
   page?: number;
   pageCount?: number;
   pageSize?: number;
@@ -82,11 +87,17 @@ export function ProjectLibrary({
   onAssign?: (projectId: string, form: FormData) => Promise<ReviewResult>;
   onAssignPackage?: (projectId: string, form: FormData) => Promise<ReviewResult>;
   onMarkProjectRead?: (projectId: string) => Promise<ReviewResult | void> | void;
+  onTrashProject?: (projectId: string, expectedUpdatedAt?: string | null) => Promise<ReviewResult>;
+  onRestoreProject?: (projectId: string, expectedUpdatedAt?: string | null) => Promise<ReviewResult>;
+  onPermanentlyDeleteProject?: (projectId: string, expectedUpdatedAt?: string | null) => Promise<ReviewResult>;
 }) {
   const notifications = useOptionalWorkspaceNotifications();
   const navigate = useNavigate();
   const [markingProjectIds, setMarkingProjectIds] = useState<Record<string, boolean>>({});
   const [markedProjectIds, setMarkedProjectIds] = useState<Record<string, boolean>>({});
+  const [pendingTrashAction, setPendingTrashAction] = useState<{ projectId: string; kind: "trash" | "permanent" } | null>(null);
+  const [busyTrashProjectId, setBusyTrashProjectId] = useState<string | null>(null);
+  const [trashActionError, setTrashActionError] = useState<{ projectId: string; message: string } | null>(null);
   const uploadsByProject = new Map<string, ProjectSourceUploadRecord[]>();
   for (const upload of sourceUploads) {
     if (!upload.projectId) continue;
@@ -102,6 +113,10 @@ export function ProjectLibrary({
     else auditsByProject.set(audit.projectId, [audit]);
   }
   const [params] = useSearchParams();
+  const adminQueue = Boolean(staff && manager);
+  const trashEnabled = Boolean(
+    adminQueue && (onTrashProject || onRestoreProject || onPermanentlyDeleteProject || projectCounts?.trashed !== undefined),
+  );
   const requestedView = params.get("view") || "all";
   const view = [
     "all",
@@ -109,6 +124,7 @@ export function ProjectLibrary({
     ...(reviewsEnabled ? ["reviews"] : []),
     "delivered",
     ...(manager && reviewsEnabled ? ["unassigned"] : []),
+    ...(trashEnabled ? ["trash"] : []),
   ].includes(requestedView)
     ? requestedView
     : "all";
@@ -137,7 +153,26 @@ export function ProjectLibrary({
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const rangeEnd = total === 0 ? 0 : Math.min(page * pageSize, total);
   const stages = ["Brief", "Editing", "Review", "Delivered"];
-  const adminQueue = Boolean(staff && manager);
+  async function runTrashAction(
+    projectId: string,
+    expectedUpdatedAt: string | Date,
+    handler?: (id: string, expectedUpdatedAt?: string | null) => Promise<ReviewResult>,
+  ) {
+    if (!handler) return;
+    setBusyTrashProjectId(projectId);
+    setTrashActionError(null);
+    const serializedUpdatedAt = expectedUpdatedAt instanceof Date ? expectedUpdatedAt.toISOString() : String(expectedUpdatedAt);
+    try {
+      const result = await handler(projectId, serializedUpdatedAt);
+      if (result.error) {
+        setTrashActionError({ projectId, message: result.error });
+      } else {
+        setPendingTrashAction((current) => (current?.projectId === projectId ? null : current));
+      }
+    } finally {
+      setBusyTrashProjectId(null);
+    }
+  }
   return (
     <div className={adminQueue ? "project-library project-library--admin" : "project-library"}>
       <h2 id="your-projects-title" tabIndex={-1} className="sr-only">
@@ -153,6 +188,9 @@ export function ProjectLibrary({
             ["active", `In progress (${projectCounts?.active ?? projects.filter(project => project.status !== "delivered").length})`],
             ...(reviewsEnabled ? [["reviews", `Ready for review (${projectCounts?.reviews ?? projects.filter(project => ["review", "client_review"].includes(project.status)).length})`]] : []),
             ["delivered", `Delivered (${projectCounts?.delivered ?? projects.filter(project => project.status === "delivered").length})`],
+            ...(trashEnabled
+              ? [["trash", projectCounts?.trashed === undefined ? "Trash" : `Trash (${projectCounts.trashed})`]]
+              : []),
           ].map(([value, label]) => (
             <Link
               key={value}
@@ -218,6 +256,7 @@ export function ProjectLibrary({
                 className={`project-card ${review ? "project-card--review" : ""} ${adminQueue ? "project-card--admin" : ""}`}
               >
                 {adminQueue ? (
+                  <>
                   <header className="project-card__header--admin">
                     <div className="project-card__header-main">
                       <span
@@ -231,7 +270,7 @@ export function ProjectLibrary({
                       </span>
                       <div className="min-w-0">
                         <h3>
-                          {reviewsEnabled ? <Link to={`${basePath}/${project.id}`}>{project.title}</Link> : project.title}
+                          {reviewsEnabled && view !== "trash" ? <Link to={`${basePath}/${project.id}`}>{project.title}</Link> : project.title}
                         </h3>
                         <p className="project-card__creator">
                           {project.channelName}
@@ -252,7 +291,7 @@ export function ProjectLibrary({
                       </div>
                     </div>
                     <div className="project-card__header-actions">
-                      {showMarkRead ? (() => {
+                      {showMarkRead && view !== "trash" ? (() => {
                         const unreadEvents = notifications
                           ? (notifications.feed?.events ?? []).filter(
                               (event) =>
@@ -293,21 +332,116 @@ export function ProjectLibrary({
                       >
                         {projectStatusLabel(project.status)}
                       </span>
-                      {reviewsEnabled ? (
-                        <Link
-                          to={`${basePath}/${project.id}`}
-                          className={`review-button ${review ? "review-button--primary" : ""}`}
-                        >
-                          {review ? "Review cut" : "View project"}
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Link>
+                      {view === "trash" ? (
+                        <>
+                          {onRestoreProject ? (
+                            <button
+                              type="button"
+                              className="review-button review-button--compact"
+                              disabled={busyTrashProjectId === project.id}
+                              onClick={() => runTrashAction(project.id, project.updatedAt, onRestoreProject)}
+                            >
+                              <RotateCcw size={14} aria-hidden="true" />
+                              {busyTrashProjectId === project.id ? "Restoring…" : "Restore"}
+                            </button>
+                          ) : null}
+                          {onPermanentlyDeleteProject ? (
+                            <button
+                              type="button"
+                              className="review-button review-button--compact text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                              disabled={busyTrashProjectId === project.id}
+                              onClick={() => {
+                                setTrashActionError(null);
+                                setPendingTrashAction({ projectId: project.id, kind: "permanent" });
+                              }}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              Delete permanently
+                            </button>
+                          ) : null}
+                        </>
                       ) : (
-                        <span className="review-button" aria-label="Project details unavailable">
-                          Project details unavailable
-                        </span>
+                        <>
+                          {reviewsEnabled ? (
+                            <Link
+                              to={`${basePath}/${project.id}`}
+                              className={`review-button ${review ? "review-button--primary" : ""}`}
+                            >
+                              {review ? "Review cut" : "View project"}
+                              <ArrowRight size={15} aria-hidden="true" />
+                            </Link>
+                          ) : (
+                            <span className="review-button" aria-label="Project details unavailable">
+                              Project details unavailable
+                            </span>
+                          )}
+                          {onTrashProject ? (
+                            <button
+                              type="button"
+                              className="review-button review-button--compact review-button--quiet hover:bg-rose-50 hover:text-rose-700"
+                              disabled={busyTrashProjectId === project.id}
+                              onClick={() => {
+                                setTrashActionError(null);
+                                setPendingTrashAction({ projectId: project.id, kind: "trash" });
+                              }}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              Delete
+                            </button>
+                          ) : null}
+                        </>
                       )}
                     </div>
                   </header>
+                  {adminQueue && pendingTrashAction?.projectId === project.id ? (
+                    <div
+                      role="alertdialog"
+                      aria-label={pendingTrashAction.kind === "permanent" ? "Confirm permanent deletion" : "Confirm move to Trash"}
+                      className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-950"
+                    >
+                      <span>
+                        {pendingTrashAction.kind === "permanent"
+                          ? `Permanently delete “${project.title}”? This removes the project, review history, and messages forever.`
+                          : `Move “${project.title}” to Trash? You can restore it or permanently delete it later.`}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="review-button review-button--compact"
+                          disabled={busyTrashProjectId === project.id}
+                          onClick={() => setPendingTrashAction(null)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="review-button review-button--compact bg-rose-600 border-rose-600 text-white hover:bg-rose-700 hover:text-white"
+                          disabled={busyTrashProjectId === project.id}
+                          onClick={() =>
+                            runTrashAction(
+                              project.id,
+                              project.updatedAt,
+                              pendingTrashAction.kind === "permanent" ? onPermanentlyDeleteProject : onTrashProject,
+                            )
+                          }
+                        >
+                          {busyTrashProjectId === project.id
+                            ? pendingTrashAction.kind === "permanent"
+                              ? "Deleting…"
+                              : "Moving…"
+                            : pendingTrashAction.kind === "permanent"
+                              ? "Delete permanently"
+                              : "Move to Trash"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {adminQueue && trashActionError?.projectId === project.id ? (
+                    <p role="alert" className="mt-2 text-sm font-medium text-rose-700">
+                      {trashActionError.message}
+                    </p>
+                  ) : null}
+                  </>
                 ) : (
                   <>
                     <header>
@@ -368,7 +502,7 @@ export function ProjectLibrary({
                     </li>
                   ))}
                 </ol>
-                {adminQueue ? (
+                {adminQueue && view !== "trash" ? (
                   <div className="admin-queue-actions">
                     {onAssign && reviewsEnabled ? (
                       <ProjectAssignment
@@ -489,20 +623,24 @@ export function ProjectLibrary({
           <h3>
             {params.get("q")
               ? "No projects match your search"
-              : view === "reviews"
-                ? "You’re all caught up"
-                : staff
-                  ? "No assigned projects yet"
-                  : "Your next video starts here"}
+              : view === "trash"
+                ? "Trash is empty"
+                : view === "reviews"
+                  ? "You’re all caught up"
+                  : staff
+                    ? "No assigned projects yet"
+                    : "Your next video starts here"}
           </h3>
           <p>
             {params.get("q")
               ? "Try a different project name, or clear the search."
-              : view === "reviews"
-                ? "When a new cut is ready, it will appear here for your feedback."
-                : staff
-                  ? "An administrator can add you to a project’s team. Assigned projects will appear here."
-                  : "Choose Start project to share your idea and get your first edit underway."}
+              : view === "trash"
+                ? "Deleted projects stay in Trash until you restore them or permanently delete them."
+                : view === "reviews"
+                  ? "When a new cut is ready, it will appear here for your feedback."
+                  : staff
+                    ? "An administrator can add you to a project’s team. Assigned projects will appear here."
+                    : "Choose Start project to share your idea and get your first edit underway."}
           </p>
           {view !== "all" || params.get("q") ? (
             <Link to={params.get("perPage") ? `${basePath}?perPage=${encodeURIComponent(params.get("perPage")!)}` : basePath} className="review-button">

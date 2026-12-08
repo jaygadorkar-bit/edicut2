@@ -550,6 +550,7 @@ export const workspaceProjects = pgTable("workspace_projects", {
   billingStatus: varchar("billing_status", { length: 32 }).notNull().default("quote_requested"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (table) => [
   index("workspace_projects_owner_updated_idx").on(table.ownerId, table.updatedAt),
   index("workspace_projects_owner_status_idx").on(table.ownerId, table.status),

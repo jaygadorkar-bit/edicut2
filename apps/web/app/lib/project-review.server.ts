@@ -113,7 +113,7 @@ export async function requireReviewActor(
     features,
   };
 }
-const projectColumns = sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, p.notes, p.updated_at AS "updatedAt"`;
+const projectColumns = sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, p.notes, p.updated_at AS "updatedAt", p.deleted_at AS "deletedAt"`;
 const versionColumns = sql`v.id, v.project_id AS "projectId", v.title, v.note, v.author_name AS "authorName", v.actor_key AS "actorKey", v.duration_ms AS "durationMs", v.bytes::double precision AS bytes, v.mime, v.provider, v.youtube_id AS "youtubeId", v.decision, v.created_at AS "createdAt", v.updated_at AS "updatedAt"`;
 export const canAssignReviewTeam = (actor: ReviewActor) =>
   actor.admin || actor.role === "project_manager";
@@ -873,8 +873,9 @@ export async function loadAssignedProjects(
 ) {
   const safePageSize = Math.min(50, Math.max(1, Math.trunc(pageSize) || 25));
   try {
+    const isTrashView = view === "trash" && actor.admin;
     const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
-    const filter = sql`${projectReviewAccessSql(actor)} AND ${query ? sql`(p.title ILIKE ${pattern} OR p.channel_name ILIKE ${pattern})` : sql`true`} AND ${view === "unassigned" ? sql`p.status<>'delivered' AND NOT EXISTS(SELECT 1 FROM project_review_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=p.id AND u.active AND u.deleted_at IS NULL AND u.role='editor')` : view === "reviews" ? sql`p.status IN ('review','client_review')` : view === "delivered" ? sql`p.status='delivered'` : view === "active" ? sql`p.status<>'delivered'` : sql`true`}`;
+    const filter = sql`${projectReviewAccessSql(actor, "read", isTrashView)} AND ${query ? sql`(p.title ILIKE ${pattern} OR p.channel_name ILIKE ${pattern})` : sql`true`} AND ${isTrashView ? sql`p.deleted_at IS NOT NULL` : view === "unassigned" ? sql`p.status<>'delivered' AND NOT EXISTS(SELECT 1 FROM project_review_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=p.id AND u.active AND u.deleted_at IS NULL AND u.role='editor')` : view === "reviews" ? sql`p.status IN ('review','client_review')` : view === "delivered" ? sql`p.status='delivered'` : view === "active" ? sql`p.status<>'delivered'` : sql`true`}`;
     const count =
       reviewRows<{ total: number }>(
         await db.execute(
@@ -885,10 +886,10 @@ export async function loadAssignedProjects(
       page = Math.min(Math.max(1, requestedPage), pageCount);
     const columns = includeBrief
       ? projectColumns
-      : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt"`;
+      : sql`p.id, p.owner_id AS "ownerId", p.title, p.channel_name AS "channelName", p.package_slug AS "packageSlug", p.billing_status AS "billingStatus", p.status, p.deadline, NULL::text AS notes, p.updated_at AS "updatedAt", p.deleted_at AS "deletedAt"`;
     const projects = reviewRows<ReviewProject>(
       await db.execute(
-        sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY p.updated_at DESC LIMIT ${safePageSize} OFFSET ${(page - 1) * safePageSize}`,
+        sql`SELECT ${columns} FROM workspace_projects p WHERE ${filter} ORDER BY ${isTrashView ? sql`p.deleted_at DESC, ` : sql``}p.updated_at DESC LIMIT ${safePageSize} OFFSET ${(page - 1) * safePageSize}`,
       ),
     );
     return { projects, count, page, pageCount, pageSize: safePageSize };
@@ -952,4 +953,163 @@ export async function loadAssignedProjectSummary(
     if (isMissingReviewSchema(error)) return emptyAssignedProjectSummary;
     throw error;
   }
+}
+
+export async function loadTrashedProjectCount(
+  db: DatabaseClient,
+  actor: ReviewActor,
+): Promise<number> {
+  if (!actor.admin) return 0;
+  try {
+    const row = reviewRows<{ total: number }>(
+      await db.execute(
+        sql`SELECT count(*)::integer AS total FROM workspace_projects p WHERE p.deleted_at IS NOT NULL AND ${projectReviewAccessSql(actor, "read", true)}`,
+      ),
+    )[0];
+    return Number(row?.total) || 0;
+  } catch (error) {
+    if (isMissingReviewSchema(error)) return 0;
+    throw error;
+  }
+}
+
+function parseExpectedUpdatedAt(expectedUpdatedAt?: string | null): Date | null {
+  if (!expectedUpdatedAt) return null;
+  const parsed = new Date(expectedUpdatedAt);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export async function trashAdminProject(
+  db: DatabaseClient,
+  actor: ReviewActor,
+  projectId: string,
+  expectedUpdatedAt?: string | null,
+): Promise<ReviewResult> {
+  if (!actor.admin) return { error: "Only administrators can delete projects." };
+  if (!isWorkspaceRecordId(projectId)) return { error: "Choose a valid project." };
+  const expectedDate = parseExpectedUpdatedAt(expectedUpdatedAt);
+  const expectedClause = expectedDate
+    ? sql`AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', ${expectedDate.toISOString()}::timestamptz)`
+    : sql``;
+  const updated = reviewRows<{ id: string }>(
+    await db.execute(sql`
+      UPDATE workspace_projects
+      SET deleted_at = now(), updated_at = now()
+      WHERE id = ${projectId}::uuid
+        AND deleted_at IS NULL
+        ${expectedClause}
+      RETURNING id
+    `),
+  );
+  if (updated[0]) return { success: "Project moved to Trash." };
+
+  const current = reviewRows<{ id: string; deletedAt: Date | string | null }>(
+    await db.execute(
+      sql`SELECT id, deleted_at AS "deletedAt" FROM workspace_projects WHERE id = ${projectId}::uuid LIMIT 1`,
+    ),
+  )[0];
+  if (!current) return { error: "Project not found." };
+  if (current.deletedAt) return { error: "Project is already in Trash." };
+  return { error: "This project was updated in another tab. Refresh and try again." };
+}
+
+export async function restoreAdminProject(
+  db: DatabaseClient,
+  actor: ReviewActor,
+  projectId: string,
+  expectedUpdatedAt?: string | null,
+): Promise<ReviewResult> {
+  if (!actor.admin) return { error: "Only administrators can restore projects." };
+  if (!isWorkspaceRecordId(projectId)) return { error: "Choose a valid project." };
+  const expectedDate = parseExpectedUpdatedAt(expectedUpdatedAt);
+  const expectedClause = expectedDate
+    ? sql`AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', ${expectedDate.toISOString()}::timestamptz)`
+    : sql``;
+  const updated = reviewRows<{ id: string }>(
+    await db.execute(sql`
+      UPDATE workspace_projects
+      SET deleted_at = NULL, updated_at = now()
+      WHERE id = ${projectId}::uuid
+        AND deleted_at IS NOT NULL
+        ${expectedClause}
+      RETURNING id
+    `),
+  );
+  if (updated[0]) return { success: "Project restored from Trash." };
+
+  const current = reviewRows<{ id: string; deletedAt: Date | string | null }>(
+    await db.execute(
+      sql`SELECT id, deleted_at AS "deletedAt" FROM workspace_projects WHERE id = ${projectId}::uuid LIMIT 1`,
+    ),
+  )[0];
+  if (!current) return { error: "Project not found." };
+  if (!current.deletedAt) return { error: "Project is already active." };
+  return { error: "This project was updated in another tab. Refresh and try again." };
+}
+
+export async function permanentlyDeleteAdminProject(
+  db: DatabaseClient,
+  actor: ReviewActor,
+  projectId: string,
+  expectedUpdatedAt?: string | null,
+): Promise<ReviewResult> {
+  if (!actor.admin) return { error: "Only administrators can permanently delete projects." };
+  if (!isWorkspaceRecordId(projectId)) return { error: "Choose a valid project." };
+  const expectedDate = parseExpectedUpdatedAt(expectedUpdatedAt);
+
+  return db.transaction(async (tx) => {
+    const locked = reviewRows<{ id: string; deletedAt: Date | string | null; updatedAt: Date | string }>(
+      await tx.execute(sql`
+        SELECT id, deleted_at AS "deletedAt", updated_at AS "updatedAt"
+        FROM workspace_projects
+        WHERE id = ${projectId}::uuid
+        FOR UPDATE
+      `),
+    )[0];
+    if (!locked) return { error: "Project not found." };
+    if (!locked.deletedAt) return { error: "Move this project to Trash before permanently deleting it." };
+    if (
+      expectedDate &&
+      Math.trunc(new Date(locked.updatedAt).getTime()) !== Math.trunc(expectedDate.getTime())
+    ) {
+      return { error: "This project was updated in another tab. Refresh and try again." };
+    }
+
+    const payoutRef = reviewRows<{ id: string }>(
+      await tx.execute(sql`
+        SELECT id
+        FROM affiliate_payout_items
+        WHERE source_type = 'project' AND source_id = ${projectId}::uuid
+        LIMIT 1
+      `),
+    )[0];
+    if (payoutRef) {
+      return { error: "This project is linked to an affiliate payout and cannot be permanently deleted." };
+    }
+
+    const intakes = reviewRows<{ subscriptionId: string; reservedUnits: number }>(
+      await tx.execute(sql`
+        SELECT subscription_id AS "subscriptionId", reserved_units AS "reservedUnits"
+        FROM project_intakes
+        WHERE project_id = ${projectId}::uuid
+        FOR UPDATE
+      `),
+    );
+    for (const intake of intakes) {
+      const units = Number(intake.reservedUnits) || 0;
+      if (units > 0) {
+        await tx.execute(sql`
+          UPDATE purchase_entitlements
+          SET used_units = GREATEST(0, used_units - ${units})
+          WHERE subscription_id = ${intake.subscriptionId}::uuid
+        `);
+      }
+    }
+
+    await tx.execute(sql`
+      DELETE FROM workspace_projects
+      WHERE id = ${projectId}::uuid
+    `);
+    return { success: "Project permanently deleted." };
+  });
 }
